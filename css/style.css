@@ -1,1 +1,181 @@
-あ
+body {
+  font-family: sans-serif;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 20px;
+  background: #f5efe4;
+  color: #30251b;
+}
+section {
+  background: white;
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: 12px;
+}
+button, select {
+  padding: 12px;
+  margin: 4px;
+  font-size: 16px;
+  border-radius: 8px;
+  border: 1px solid #b9a58c;
+  background: #fff8ed;
+  color: #30251b;
+}
+select {
+  display: block;
+  width: 100%;
+  margin: 8px 0 16px;
+}
+button:disabled { opacity: 0.45; }
+label {
+  display: block;
+  font-weight: bold;
+  margin-top: 12px;
+}
+.status, .progress {
+  font-weight: bold;
+  color: #79552b;
+}
+.menu-box, .dialogue, .info-box {
+  padding: 12px;
+  background: #f9f3e9;
+  border-radius: 8px;
+  line-height: 1.8;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.adventurer {
+  border: 1px solid #dfd0bb;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.adventurer h3 { margin-top: 0; }
+.dialogue { margin-top: 10px; }
+.info-box p { margin: 5px 0; }
+.cook-box {
+  border: 1px dashed #b9a58c;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.cook-box h3 { margin-top: 0; }
+.market-option {
+  margin: 14px 0;
+}
+.market-option p {
+  margin: 2px 6px 0;
+  font-size: 13px;
+  color: #79552b;
+  line-height: 1.6;
+}
+.owned-summary {
+  font-size: 13px;
+  color: #79552b;
+}
+.loan-group-label {
+  margin: 10px 0 2px;
+  font-weight: bold;
+  color: #79552b;
+}
+
+/* 同じ名前の料理ができたときの、選択の表示 */
+.choice-box {
+  border: 2px solid #c9a15b;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 12px 0;
+  background: #fff6e0;
+}
+.choice-box h3 { margin-top: 0; }
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.compare-table th,
+.compare-table td {
+  border: 1px solid #dfd0bb;
+  padding: 6px 4px;
+  text-align: center;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.compare-table th { background: #efe4d2; }
+.compare-table tr.diff td {
+  background: #fde9b8;
+  font-weight: bold;
+}
+
+/* 好みの表 */
+.pref-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 6px 0 10px;
+  font-size: 13px;
+  white-space: normal;
+}
+.pref-table th,
+.pref-table td {
+  border: 1px solid #dfd0bb;
+  padding: 4px 2px;
+  text-align: center;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.pref-table th {
+  width: 22%;
+  background: #efe4d2;
+  font-weight: bold;
+}
+.pref-table td.pref-empty {
+  border: none;
+  background: transparent;
+}
+.pref-name {
+  display: block;
+  font-size: 11px;
+  color: #79552b;
+}
+.pref-score {
+  display: block;
+  font-size: 16px;
+  font-weight: bold;
+}
+.rating-5 { background: #cfe9c6; }
+.rating-4 { background: #e6f2d3; }
+.rating-3 { background: #f4f0e6; }
+.rating-m1 { background: #f8dcd6; }
+.rating-m2 { background: #f0b8af; }
+.rating-unknown { background: #fbf8f1; color: #9a8c78; }
+.pref-legend {
+  font-size: 12px;
+  color: #79552b;
+  line-height: 1.6;
+}
+
+#log {
+  white-space: pre-line;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.error {
+  color: #a12622;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.save-status {
+  font-size: 13px;
+  color: #53734c;
+}
+#fatalError {
+  background: #fde8e6;
+  border: 2px solid #a12622;
+  border-radius: 8px;
+  padding: 12px;
+  white-space: pre-line;
+}
+[hidden] { display: none !important; }
