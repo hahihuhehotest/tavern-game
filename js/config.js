@@ -1,0 +1,516 @@
+// ===== このファイルについて =====
+// ゲームの「仕組みの設定」をまとめたファイル。
+// 項目の値の一覧、画面に出す言葉、セリフなどが入っている。
+// 数字だけの設定（最初の所持金など）は、data/settings.json で変えられる。
+// （ここに書いてある数字は、settings.json がないときの標準値）
+
+const GAME_VERSION = "0.32";
+
+// セーブデータの形式のバージョン（形式を変えたときに上げる）
+const STATE_VERSION = 1;
+
+// セーブデータの保存先
+const SAVE_STORAGE_KEY = "tavernGame_save_v1";
+
+// ===== data/settings.json で変えられる数字（標準値） =====
+let INITIAL_MONEY = 1000;
+let INITIAL_DEBT = 3000;
+let INITIAL_REPUTATION = 0;
+
+// 朝の行動を選んだときの、仮の効果
+let MORNING_BONUS_MONEY = 100;
+let MORNING_BONUS_REPUTATION = 1;
+
+// 最初から持っている食材・調味料のレア度の上限（この数以下のものを持って始める）
+let INITIAL_OWNED_MAX_RARITY = 1;
+
+// 最初から持っている酒・料理（"all" で全部、または ID の一覧）
+let INITIAL_OWNED_DRINKS = "all";
+let INITIAL_OWNED_DISHES = "all";
+
+// 市場の「買い物をする」で入手できる食材・調味料のレア度の上限
+let SHOPPING_MAX_RARITY = 3;
+
+// 商会の「食材を仕入れる」で手に入る食材のレア度の範囲
+let PURCHASE_MIN_RARITY = 2;
+let PURCHASE_MAX_RARITY = 4;
+
+// 借金の上限、借りる・返済するときに選べる金額
+let LOAN_MAX_DEBT = 10000;
+let LOAN_AMOUNTS = [500, 1000];
+
+// 料理（または酒）の各項目の評価点の平均が、これ以上なら注文する（料理と酒は別々に判定）
+let ORDER_AVERAGE = 2.5;
+
+// 料理（または酒）の平均がこれ以上なら、「好物」と判定する
+let FAVORITE_AVERAGE = 3.5;
+
+// 注文した料理（または酒）1つにつき、会話で情報が1項目進む。
+// 進む段階の数は、普通なら NORMAL、好物なら FAVORITE（確定は3段階目）
+let STAGE_ADVANCE_NORMAL = 1;
+let STAGE_ADVANCE_FAVORITE = 2;
+
+// 冒険者が来店したとき、好みを何項目ぶん話してくれるか（料理か酒のどちらかを、合計でこの数だけ）
+let HINT_COUNT = 1;
+
+// ===== 食材・調味料のファイルの設定 =====
+// 食材：ファイル名と、そのファイルの食材が決める「食材の種類」
+const INGREDIENT_FILES = [
+  { file: "meat", main: "肉" },
+  { file: "fish", main: "魚" },
+  { file: "grain", main: "穀物" },
+  { file: "vegetable", main: "野菜" }
+];
+
+// 調味料：ファイル名と、確定させる料理の項目（field）、
+// 調味料データの value と料理の値の対応表
+const SEASONING_FILES = [
+  {
+    file: "taste",
+    field: "richness",
+    label: "濃さ",
+    values: {
+      heavy: "こってり",
+      strong: "濃いめ",
+      normal: "普通",
+      light: "あっさり"
+    }
+  },
+  {
+    file: "cooking",
+    field: "cooking",
+    label: "調理法",
+    values: {
+      grill: "焼き物",
+      soup: "汁物",
+      stew: "煮込み",
+      raw: "生"
+    }
+  },
+  {
+    file: "style",
+    field: "style",
+    label: "スタンス",
+    values: {
+      bold: "豪快",
+      refined: "精緻",
+      simple: "素朴",
+      avant_garde: "前衛的"
+    }
+  }
+];
+
+// 料理名の最後につける、調理法の表記
+// 例：大マグロの濃厚醤油焼き ／ 鶏肉の〇〇仕立て
+const COOKING_NAME_SUFFIX = {
+  "焼き物": "焼き",
+  "汁物": "汁",
+  "煮込み": "煮込み",
+  "生": "仕立て"
+};
+
+// ===== 朝の行動の設定 =====
+// type：cook（酒場で仕込み）、market（市場）、commerce（商会）、normal（それ以外）
+// 毎日選べる行動（不要なものは、その行を消す）
+const MORNING_ACTIONS = [
+  { label: "酒場で仕込みをする", type: "cook" },
+  { label: "市場に行く", type: "market" },
+  { label: "商会に行く", type: "commerce" },
+  { label: "広場に行く", type: "normal" },
+  { label: "開拓本部に行く", type: "normal" }
+];
+
+// 日数が2の倍数の日だけ追加される行動
+const EVEN_DAY_MORNING_ACTIONS = [
+  { label: "裏路地に行く", type: "normal" }
+];
+
+// 市場で選べる行動
+// 「店の宣伝をする」は、今は選択肢を出すだけで、効果は未実装
+const MARKET_OPTIONS = [
+  {
+    id: "shopping",
+    label: "買い物をする",
+    description: "レア度の低い食材か調味料を1つ入手する"
+  },
+  {
+    id: "gossip",
+    label: "世間話を聞く",
+    description: "ランダムな冒険者の情報が1つ分かる（酒場で話を聞くのと同じ効果）"
+  },
+  {
+    id: "advertise",
+    label: "店の宣伝をする",
+    description: "宣伝の効果を発揮する（例：肉に力を入れていると宣伝すれば、一定の間、肉好きな冒険者が来店しやすくなる）"
+  }
+];
+
+// 商会で選べる行動（レア度の範囲を説明に出すので、設定を読み込んだあとに作る）
+// 「酒を仕入れる」「情報を買う」は、今は選択肢を出すだけで、効果は未実装
+function getCommerceOptions() {
+  return [
+    {
+      id: "buyIngredient",
+      label: "食材を仕入れる",
+      description: "少しレアな食材が手に入る（レア度" +
+        PURCHASE_MIN_RARITY + "〜" + PURCHASE_MAX_RARITY + "）"
+    },
+    {
+      id: "buyDrink",
+      label: "酒を仕入れる",
+      description: "条件を満たした酒が購入できる（条件が未定のため、今は選択肢だけ）"
+    },
+    {
+      id: "buyInfo",
+      label: "情報を買う",
+      description: "（今は選択肢だけ）"
+    },
+    {
+      id: "loan",
+      label: "融資の相談",
+      description: "借金の返済か、追加の借入を行う"
+    }
+  ];
+}
+
+// ===== 世間話のセリフ =====
+// {n}：冒険者の名前、{t}：話題（例：あっさりした料理）
+// 好みの評価ごとに、言い回しを複数用意して、ランダムに選ぶ
+const GOSSIP_PREFERENCE_TEXTS = {
+  love: [
+    "{n}は{t}が大好物らしいぜ。",
+    "{n}は{t}に目がないと聞いたぞ。"
+  ],
+  like: [
+    "{n}は{t}が好きと聞いたぞ。",
+    "{n}は{t}が好みらしいな。"
+  ],
+  neutral: [
+    "{n}は{t}には、こだわりがないらしい。"
+  ],
+  dislike: [
+    "{n}は{t}があまり好きじゃないらしいぜ。"
+  ],
+  hate: [
+    "{n}は{t}が大の苦手だと聞いたぞ。",
+    "{n}の前で{t}の話はしないほうがいいぜ。"
+  ]
+};
+
+// 世間話の話題の言い方（ここにない値は、値の名前をそのまま使う）
+const GOSSIP_TOPIC_TEXTS = {
+  dish: {
+    richness: {
+      "こってり": "こってりした料理",
+      "濃いめ": "濃いめの味の料理",
+      "普通": "普通の濃さの料理",
+      "あっさり": "あっさりした料理"
+    },
+    cooking: {
+      "焼き物": "焼き物",
+      "汁物": "汁物",
+      "煮込み": "煮込み料理",
+      "生": "生の料理"
+    },
+    style: {
+      "豪快": "豪快な料理",
+      "精緻": "精緻な料理",
+      "素朴": "素朴な料理",
+      "前衛的": "前衛的な料理"
+    }
+  },
+  drink: {
+    type: {
+      "麦": "麦の酒",
+      "米": "米の酒",
+      "果実": "果実の酒",
+      "その他": "変わり種の酒"
+    },
+    alcohol: {
+      "高": "強い酒",
+      "普通": "ほどほどの強さの酒",
+      "低": "軽い酒",
+      "なし": "酒の入っていない飲み物"
+    },
+    smell: {
+      "芳醇": "芳醇な香りの酒",
+      "穏やか": "穏やかな香りの酒",
+      "軽快": "軽快な香りの酒",
+      "繊細": "繊細な香りの酒"
+    },
+    mouthfeel: {
+      "キレ": "キレのある酒",
+      "コク": "コクのある酒",
+      "ツヤ": "ツヤのある口当たりの酒",
+      "ピュア": "ピュアな口当たりの酒"
+    }
+  }
+};
+
+// 世間話で、能力が分かるときのセリフ（値が高い high、ふつう mid、低い low）
+const GOSSIP_ABILITY_TEXTS = {
+  stamina: {
+    high: "{n}は、なかなかへこたれないタフな奴だぜ。",
+    mid: "{n}の体力は、人並みってところだな。",
+    low: "{n}は、すぐに息が上がっちまうらしい。"
+  },
+  magic: {
+    high: "{n}は、物覚えが早いと評判だぞ。",
+    mid: "{n}の理解力は、人並みだな。",
+    low: "{n}は、難しい話は苦手らしいぜ。"
+  },
+  speed: {
+    high: "{n}の動きは俊敏だったぞ。",
+    mid: "{n}の足は、普通ってところだな。",
+    low: "{n}は、動きがのんびりしてるな。"
+  },
+  experience: {
+    high: "{n}は、場数を踏んだ手練れだぜ。",
+    mid: "{n}は、そこそこ経験を積んでるな。",
+    low: "{n}は、まだまだこれからの奴だな。"
+  }
+};
+
+// 世間話で、性格が分かるときのセリフ
+const GOSSIP_PERSONALITY_TEXTS = {
+  bravery: {
+    brave: "{n}は、怖いもの知らずの勇敢な奴だ。",
+    normal: "{n}は、勇敢でも臆病でもない、普通の奴だな。",
+    cautious: "{n}は、石橋を叩いて渡る慎重派だぜ。"
+  },
+  judgment: {
+    intuition: "{n}は、直感でパッと決めるタイプだな。",
+    normal: "{n}の判断は、普通ってところだ。",
+    deliberation: "{n}は、じっくり考え込んでから動くタイプだぜ。"
+  }
+};
+
+// ===== 好みの評価の設定 =====
+// 評価点（冒険者データ adventurers.json には、この数字を書く）
+// 大好き5、好き4、普通3、嫌い-1、大嫌い-2
+const VALID_RATINGS = [5, 4, 3, -1, -2];
+
+const RATING_LABELS = {
+  "5": "大好き",
+  "4": "好き",
+  "3": "普通",
+  "-1": "嫌い",
+  "-2": "大嫌い"
+};
+
+// セリフの種類を分けるための区分
+const RATING_TIERS = {
+  "5": "love",
+  "4": "like",
+  "3": "neutral",
+  "-1": "dislike",
+  "-2": "hate"
+};
+
+// 好みに関するセリフ（各区分に複数用意して、ランダムに選ぶ）
+// {s}：話題にする項目（食材は食材の名前、それ以外は「この濃さ」のような言い方）
+// {eat}：料理なら「食べる」、酒なら「飲む」
+// ate：その料理（酒）を注文した場合 ／ skip：注文しなかった場合
+const HINT_TEXTS = {
+  ate: {
+    love: [
+      "{s}は大好きなんだ。",
+      "{s}は大のお気に入りなんだ。"
+    ],
+    like: [
+      "{s}は好きなんだよ。",
+      "{s}は好みだな。"
+    ],
+    neutral: [
+      "{s}は、まあ普通かな。",
+      "{s}に特にこだわりはないな。"
+    ],
+    dislike: [
+      "{eat}けど、{s}はあまり好みじゃないな。"
+    ],
+    hate: [
+      "{eat}けど、{s}は大の苦手なんだ…。"
+    ]
+  },
+  skip: {
+    love: [
+      "{s}は大好きなんだが…今回はやめておく。"
+    ],
+    like: [
+      "{s}は好きなんだが…今回はやめておく。"
+    ],
+    neutral: [
+      "{s}は悪くないんだが…今回はやめておく。"
+    ],
+    dislike: [
+      "{s}は苦手だ。今回はやめておく。"
+    ],
+    hate: [
+      "{s}は大嫌いだ。今回はやめておく。",
+      "{s}だけは勘弁してくれ。今回はやめておく。"
+    ]
+  }
+};
+
+// {s} に入れる言葉。食材（main）は、出した食材の名前をそのまま言う
+const HINT_SUBJECTS = {
+  dish: {
+    richness: "この濃さ",
+    cooking: "この調理法",
+    style: "この料理のスタンス"
+  },
+  drink: {
+    type: "この種類の酒",
+    alcohol: "この度数",
+    smell: "この酒の香り",
+    mouthfeel: "この口当たり"
+  }
+};
+
+// 酒の度数が「嫌い」「大嫌い」のときだけ使うセリフ
+// 好みの値より強すぎる（over）か、物足りない（under）かで言い方が変わる
+// （香りと口当たりは強弱の順番がないので、他の項目と同じ言い方をする）
+const DRINK_DIRECTION_TEXTS = {
+  alcohol: {
+    over: {
+      ate: {
+        dislike: ["{eat}けど、この酒は強すぎるな。"],
+        hate: ["{eat}けど、こんなに強い酒は受け付けないな。"]
+      },
+      skip: {
+        dislike: ["この酒は強すぎる。今回はやめておく。"],
+        hate: ["こんなに強い酒はごめんだ。今回はやめておく。"]
+      }
+    },
+    under: {
+      ate: {
+        dislike: ["{eat}けど、この酒は少し物足りないな。"],
+        hate: ["{eat}けど、こんなに薄い酒は酒とは呼べないな。"]
+      },
+      skip: {
+        dislike: ["この酒は物足りないな。今回はやめておく。"],
+        hate: ["こんなに薄い酒では話にならない。今回はやめておく。"]
+      }
+    }
+  }
+};
+
+// 酒の度数の順番（弱い→強い）。「強すぎる／物足りない」の判定に使う
+const DRINK_ORDER = {
+  alcohol: ["なし", "低", "普通", "高"]
+};
+
+// ===== 冒険者の項目 =====
+// 能力の項目
+// key は冒険者データ（adventurers.json）の名前、label は画面に出す名前
+// （「理解力」の key は、データを変えなくて済むよう、以前のまま magic にしてある）
+const abilityFields = [
+  { key: "stamina", label: "体力" },
+  { key: "magic", label: "理解力" },
+  { key: "speed", label: "速さ" },
+  { key: "experience", label: "経験" }
+];
+
+const personalityFields = [
+  {
+    key: "bravery",
+    label: "勇敢さ",
+    values: {
+      brave: "勇敢",
+      normal: "普通",
+      cautious: "慎重"
+    }
+  },
+  {
+    key: "judgment",
+    label: "判断傾向",
+    values: {
+      intuition: "直感",
+      normal: "普通",
+      deliberation: "熟考"
+    }
+  }
+];
+
+const validRanks = ["S", "A", "B", "C", "D", "E", "F", "G"];
+const validBravery = ["brave", "normal", "cautious"];
+const validJudgment = ["intuition", "normal", "deliberation"];
+
+// ===== 料理・酒の項目と値 =====
+// 料理の値の一覧
+// main：食材、richness：濃さ、cooking：調理法、style：スタンス
+const validDishValues = {
+  main: ["肉", "魚", "穀物", "野菜"],
+  richness: ["こってり", "濃いめ", "普通", "あっさり"],
+  cooking: ["焼き物", "汁物", "煮込み", "生"],
+  style: ["豪快", "精緻", "素朴", "前衛的"]
+};
+
+const dishFieldLabels = {
+  main: "食材",
+  richness: "濃さ",
+  cooking: "調理法",
+  style: "スタンス"
+};
+
+// 飲み物の値の一覧
+// type：種類、alcohol：アルコール度数、smell：香り、mouthfeel：口当たり
+const validDrinkValues = {
+  type: ["麦", "米", "果実", "その他"],
+  alcohol: ["高", "普通", "低", "なし"],
+  smell: ["芳醇", "穏やか", "軽快", "繊細"],
+  mouthfeel: ["キレ", "コク", "ツヤ", "ピュア"]
+};
+
+const drinkFieldLabels = {
+  type: "種類",
+  alcohol: "アルコール度数",
+  smell: "香り",
+  mouthfeel: "口当たり"
+};
+
+// 好みの対象（料理と酒）
+// storeKey：調査状況を保存する名前、heading：冒険者の情報の見出し、prefix：判明メッセージの前につける言葉
+// tableLabels：好みの表の行の名前（スマホの幅に収まるよう短くしてある）
+const PREF_CATEGORIES = {
+  dish: {
+    storeKey: "foodPref",
+    values: validDishValues,
+    labels: dishFieldLabels,
+    tableLabels: {
+      main: "食材",
+      richness: "濃さ",
+      cooking: "調理法",
+      style: "スタンス"
+    },
+    heading: "料理の好み",
+    prefix: ""
+  },
+  drink: {
+    storeKey: "drinkPref",
+    values: validDrinkValues,
+    labels: drinkFieldLabels,
+    tableLabels: {
+      type: "種類",
+      alcohol: "度数",
+      smell: "香り",
+      mouthfeel: "口当たり"
+    },
+    heading: "酒の好み",
+    prefix: "酒の"
+  }
+};
+
+const PREF_CATEGORY_NAMES = ["dish", "drink"];
+
+// ===== 共通の小さな関数 =====
+
+// 配列からランダムに1つ選ぶ
+function pickRandom(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+// 評価点から評価の名前（大好き など）を返す
+function getRatingLabel(rating) {
+  return RATING_LABELS[String(rating)];
+}
