@@ -1,0 +1,285 @@
+// ===== このファイルについて =====
+// 冒険者まわりの判定と処理（好みの評価、注文の判定、好みの調査、情報の判明）。
+
+// 冒険者が、ある項目のある値につけている評価点を返す
+// （料理データの値が一覧にない場合は、「普通」の3点として扱う）
+function getRating(adventurer, category, key, value) {
+  const rating = adventurer.preferences[category][key][value];
+  return typeof rating === "number" ? rating : 3;
+}
+
+// 料理（または酒）の、各項目の評価点の平均を返す
+function averageRating(adventurer, category, item) {
+  const keys = Object.keys(PREF_CATEGORIES[category].values);
+  let sum = 0;
+
+  keys.forEach(function(key) {
+    sum += getRating(adventurer, category, key, item[key]);
+  });
+
+  return sum / keys.length;
+}
+
+// メニューと冒険者の好みの相性を調べる
+// 料理と酒を別々に判定する
+//   平均が ORDER_AVERAGE 以上 → 注文する
+//   平均が FAVORITE_AVERAGE 以上 → 好物
+// どちらかでも注文すれば会話できる
+// advances：会話で進む情報の段階（注文した料理・酒1つにつき1項目ぶん）
+function evaluateMenu(adventurer, menu) {
+  const dishAverage = averageRating(adventurer, "dish", menu.dish);
+  const drinkAverage = averageRating(adventurer, "drink", menu.drink);
+
+  const dishOrdered = dishAverage >= ORDER_AVERAGE;
+  const drinkOrdered = drinkAverage >= ORDER_AVERAGE;
+  const dishFavorite = dishAverage >= FAVORITE_AVERAGE;
+  const drinkFavorite = drinkAverage >= FAVORITE_AVERAGE;
+
+  const advances = [];
+
+  if (dishOrdered) {
+    advances.push(
+      dishFavorite ? STAGE_ADVANCE_FAVORITE : STAGE_ADVANCE_NORMAL
+    );
+  }
+
+  if (drinkOrdered) {
+    advances.push(
+      drinkFavorite ? STAGE_ADVANCE_FAVORITE : STAGE_ADVANCE_NORMAL
+    );
+  }
+
+  const ordered = dishOrdered || drinkOrdered;
+
+  return {
+    dishAverage: dishAverage,
+    drinkAverage: drinkAverage,
+    dishOrdered: dishOrdered,
+    drinkOrdered: drinkOrdered,
+    dishFavorite: dishFavorite,
+    drinkFavorite: drinkFavorite,
+    advances: advances,
+    ordered: ordered,
+    canTalk: ordered
+  };
+}
+
+// 料理（または酒）の状態を、言葉で返す（記録のテスト表示用）
+function getItemStateLabel(ordered, favorite) {
+  if (!ordered) return "注文せず";
+  return favorite ? "好物" : "注文";
+}
+
+// 来店時の反応の文（冒険者の名前のあとに続く）
+function buildReactionLine(evaluation) {
+  if (!evaluation.ordered) {
+    return "は料理も酒も口に合わなかったようだ。注文はせず、そっぽを向いている。";
+  }
+
+  let dishText = "料理が口に合わなかったようだ";
+  if (evaluation.dishOrdered) {
+    dishText = evaluation.dishFavorite
+      ? "料理が大のお気に入りの様子だ"
+      : "料理を注文した";
+  }
+
+  let drinkText = "酒は口に合わなかったようだ";
+  if (evaluation.drinkOrdered) {
+    drinkText = evaluation.drinkFavorite
+      ? "酒が大のお気に入りの様子だ"
+      : "酒を注文した";
+  }
+
+  const anyFavorite = evaluation.dishFavorite || evaluation.drinkFavorite;
+
+  return "は" + dishText + "。" + drinkText + "。" +
+    (anyFavorite
+      ? "上機嫌で、いろいろ話してくれそうだ。"
+      : "話しかけられそうだ。");
+}
+
+// 今回の料理（または酒）で、まだ評価が分からない項目を返す
+function getRevealablePrefKeys(adventurer, category, item) {
+  const info = PREF_CATEGORIES[category];
+
+  return Object.keys(info.values).filter(function(key) {
+    const served = item[key];
+
+    // 料理データの値が一覧にない場合は調べられない
+    if (!info.values[key].includes(served)) return false;
+
+    return knowledge[adventurer.id][info.storeKey][key][served] === null;
+  });
+}
+
+// 酒の度数について、出した酒が「強すぎる(over)」か「物足りない(under)」かを返す
+// 冒険者が最も高く評価している値を基準にする（基準と同じ値なら null）
+function getDrinkDirection(adventurer, key, served) {
+  const order = DRINK_ORDER[key];
+  const ratings = adventurer.preferences.drink[key];
+
+  let bestIndex = 0;
+  let bestRating = -Infinity;
+
+  order.forEach(function(value, i) {
+    if (ratings[value] > bestRating) {
+      bestRating = ratings[value];
+      bestIndex = i;
+    }
+  });
+
+  const servedIndex = order.indexOf(served);
+
+  if (servedIndex === bestIndex) {
+    return null;
+  }
+
+  return servedIndex > bestIndex ? "over" : "under";
+}
+
+// セリフを作る
+function buildHintText(adventurer, category, key, served, rating, ordered) {
+  const tier = RATING_TIERS[String(rating)];
+  const mode = ordered ? "ate" : "skip";
+  const eat = category === "dish" ? "食べる" : "飲む";
+
+  let templates = null;
+
+  // 酒の度数が嫌い／大嫌いのときは、強すぎる／物足りないを言い分ける
+  if (
+    category === "drink" &&
+    key === "alcohol" &&
+    (tier === "dislike" || tier === "hate")
+  ) {
+    const direction = getDrinkDirection(adventurer, key, served);
+
+    if (direction !== null) {
+      templates = DRINK_DIRECTION_TEXTS[key][direction][mode][tier];
+    }
+  }
+
+  if (templates === null) {
+    templates = HINT_TEXTS[mode][tier];
+  }
+
+  const subject = HINT_SUBJECTS[category][key] || served;
+
+  return pickRandom(templates)
+    .split("{s}").join(subject)
+    .split("{eat}").join(eat);
+}
+
+// 好みを1項目だけ判明させる。料理か酒のどちらかから選ぶ。判明できる項目がなければ null
+// evaluation：その料理・酒を注文したかどうかの判定結果
+function discoverPreference(adventurer, menu, evaluation) {
+  const items = { dish: menu.dish, drink: menu.drink };
+  const orderedFlags = {
+    dish: evaluation.dishOrdered,
+    drink: evaluation.drinkOrdered
+  };
+
+  // 判明できる項目が残っている側（料理・酒）だけを候補にする
+  const candidates = PREF_CATEGORY_NAMES.filter(function(category) {
+    return getRevealablePrefKeys(
+      adventurer, category, items[category]
+    ).length > 0;
+  });
+
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  const category = pickRandom(candidates);
+  const info = PREF_CATEGORIES[category];
+  const keys = getRevealablePrefKeys(adventurer, category, items[category]);
+  const key = pickRandom(keys);
+
+  const served = items[category][key];
+  const rating = adventurer.preferences[category][key][served];
+  const label = info.prefix + info.labels[key];
+
+  knowledge[adventurer.id][info.storeKey][key][served] = rating;
+  saveGame();
+
+  return {
+    category: category,
+    key: key,
+    text: buildHintText(
+      adventurer, category, key, served, rating, orderedFlags[category]
+    ),
+    summary: label + "「" + served + "」は" +
+      getRatingLabel(rating) + "（" + rating + "）だと分かった。"
+  };
+}
+
+// まだ確定していない（3段階に達していない）情報項目の一覧
+function getAvailableFields(adventurer) {
+  return abilityFields.concat(personalityFields).filter(function(field) {
+    return knowledge[adventurer.id][field.key] < 3;
+  });
+}
+
+// 情報項目を amount 段階だけ進める
+// 確定（3段階）より先には進まない。性格（勇敢さ・判断傾向）は段階に関係なく1回で確定する
+function advanceField(adventurer, field, amount) {
+  const isAbility = field.key in adventurer.abilities;
+  const before = knowledge[adventurer.id][field.key];
+
+  let after = 3;
+  if (isAbility) {
+    after = Math.min(3, before + amount);
+  }
+
+  knowledge[adventurer.id][field.key] = after;
+
+  // 情報を更新した直後に保存
+  saveGame();
+
+  if (!isAbility) {
+    const valueName = field.values[getFieldValue(adventurer, field)];
+    return field.label + "は「" + valueName + "」だと確定した。";
+  }
+
+  const display = getFieldDisplay(adventurer, field);
+
+  if (after === 1) {
+    return field.label + "について、" + display +
+      "くらいの力がありそうだと分かった。";
+  }
+
+  if (after === 2) {
+    return field.label + "について、" +
+      (before === 0 ? "詳しく話を聞いた。" : "さらに話を聞いた。") +
+      "推定値が " + display + " に絞られた。";
+  }
+
+  return field.label + "の正確な能力値が " + display + " と判明した。";
+}
+
+// advances（例：[1, 2]）の数だけ、別々の情報項目を、それぞれの段階ぶん進める
+function discoverByAdvances(adventurer, advances) {
+  const messages = [];
+  const available = getAvailableFields(adventurer);
+
+  // 進められる項目が足りないときは、大きい段階を優先して使う
+  const amounts = advances.slice();
+  if (available.length < amounts.length) {
+    amounts.sort(function(a, b) { return b - a; });
+  }
+
+  amounts.forEach(function(amount) {
+    if (available.length === 0) return;
+
+    const pickedIndex = Math.floor(Math.random() * available.length);
+    const field = available[pickedIndex];
+    available.splice(pickedIndex, 1);
+
+    messages.push(advanceField(adventurer, field, amount));
+  });
+
+  if (messages.length === 0) {
+    messages.push("この冒険者について、能力と性格の情報はすべて判明している。");
+  }
+
+  return messages;
+}
