@@ -1,1 +1,25 @@
-あ
+{
+  "initial_money": 1000,
+  "initial_debt": 3000,
+  "initial_reputation": 0,
+
+  "morning_bonus_money": 100,
+  "morning_bonus_reputation": 1,
+
+  "initial_owned_max_rarity": 1,
+  "initial_owned_drinks": "all",
+  "initial_owned_dishes": "all",
+
+  "shopping_max_rarity": 3,
+  "purchase_min_rarity": 2,
+  "purchase_max_rarity": 4,
+
+  "loan_max_debt": 10000,
+  "loan_amounts": [500, 1000],
+
+  "order_average": 2.5,
+  "favorite_average": 3.5,
+  "stage_advance_normal": 1,
+  "stage_advance_favorite": 2,
+  "hint_count": 1
+}
