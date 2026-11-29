@@ -1,0 +1,528 @@
+// ===== このファイルについて =====
+// data/ フォルダの、マスターデータ（変わらないデータ）の読み込みと、形式のチェック。
+
+// マスターデータ
+let adventurers = [];
+let ingredients = [];
+let seasonings = [];
+let drinks = [];
+
+// 料理データ
+// data/dishes.json に書いた料理（あれば）と、ゲーム中に作った料理が入る
+// 作った料理には generated: true が付く
+let dishes = [];
+
+// JSONファイルを読み込む（10秒で打ち切り、失敗の理由を分かりやすく返す）
+// ファイルが見つからないときは、エラーに httpStatus（404 など）が付く
+async function fetchJson(path, label) {
+  const controller = new AbortController();
+  const timer = setTimeout(function() {
+    controller.abort();
+  }, 10000);
+
+  try {
+    const response = await fetch(path, {
+      signal: controller.signal,
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      const httpError = new Error(
+        label + "データを取得できませんでした。HTTP " + response.status +
+        "（" + path + " の場所と名前を確認してください）"
+      );
+      httpError.httpStatus = response.status;
+      throw httpError;
+    }
+
+    return await response.json();
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(
+        label + "データの取得が10秒以内に終わりませんでした。"
+      );
+    }
+
+    if (error instanceof SyntaxError) {
+      throw new Error(
+        label + "データのJSON形式が正しくありません。" +
+        "カンマの抜けや余分なカンマ、ダブルクォートの閉じ忘れを確認してください。" +
+        "（" + path + "：" + error.message + "）"
+      );
+    }
+
+    if (error instanceof TypeError) {
+      throw new Error(
+        label + "データを取得できませんでした。" +
+        "ファイルを直接開いている場合は、ローカルサーバーやGitHub Pagesなど経由で開いてください。"
+      );
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ===== ゲーム設定（data/settings.json） =====
+
+// 設定を読み込んで、config.js の標準値を上書きする（ファイルがなければ標準値のまま）
+async function loadSettings() {
+  let data = null;
+
+  try {
+    data = await fetchJson("./data/settings.json", "ゲーム設定");
+  } catch (error) {
+    if (error.httpStatus === 404) {
+      dataWarnings.push(
+        "data/settings.json が見つからないので、標準の設定で始めます。"
+      );
+      return;
+    }
+
+    throw error;
+  }
+
+  if (!isPlainObject(data)) {
+    throw new Error("ゲーム設定（settings.json）が、{ } の形式ではありません。");
+  }
+
+  // 数字の設定を読む（数字でない・範囲外のときは、標準値のまま警告を出す）
+  function readNumber(key, fallback, min, integer) {
+    if (!(key in data)) return fallback;
+
+    const value = data[key];
+
+    if (
+      typeof value !== "number" ||
+      !Number.isFinite(value) ||
+      (min !== undefined && value < min) ||
+      (integer && !Number.isInteger(value))
+    ) {
+      dataWarnings.push(
+        "settings.json の " + key + " の値が正しくないので、標準の値（" +
+        fallback + "）を使います。"
+      );
+      return fallback;
+    }
+
+    return value;
+  }
+
+  INITIAL_MONEY = readNumber("initial_money", INITIAL_MONEY, 0, true);
+  INITIAL_DEBT = readNumber("initial_debt", INITIAL_DEBT, 0, true);
+  INITIAL_REPUTATION = readNumber("initial_reputation", INITIAL_REPUTATION);
+
+  MORNING_BONUS_MONEY = readNumber("morning_bonus_money", MORNING_BONUS_MONEY, 0, true);
+  MORNING_BONUS_REPUTATION = readNumber("morning_bonus_reputation", MORNING_BONUS_REPUTATION);
+
+  INITIAL_OWNED_MAX_RARITY = readNumber(
+    "initial_owned_max_rarity", INITIAL_OWNED_MAX_RARITY, 0
+  );
+
+  SHOPPING_MAX_RARITY = readNumber("shopping_max_rarity", SHOPPING_MAX_RARITY, 0);
+  PURCHASE_MIN_RARITY = readNumber("purchase_min_rarity", PURCHASE_MIN_RARITY, 0);
+  PURCHASE_MAX_RARITY = readNumber("purchase_max_rarity", PURCHASE_MAX_RARITY, 0);
+
+  LOAN_MAX_DEBT = readNumber("loan_max_debt", LOAN_MAX_DEBT, 0, true);
+
+  ORDER_AVERAGE = readNumber("order_average", ORDER_AVERAGE);
+  FAVORITE_AVERAGE = readNumber("favorite_average", FAVORITE_AVERAGE);
+
+  STAGE_ADVANCE_NORMAL = readNumber(
+    "stage_advance_normal", STAGE_ADVANCE_NORMAL, 0, true
+  );
+  STAGE_ADVANCE_FAVORITE = readNumber(
+    "stage_advance_favorite", STAGE_ADVANCE_FAVORITE, 0, true
+  );
+  HINT_COUNT = readNumber("hint_count", HINT_COUNT, 0, true);
+
+  // 借りる・返済するときの金額（1以上の整数の一覧）
+  if ("loan_amounts" in data) {
+    const amounts = data.loan_amounts;
+
+    if (
+      Array.isArray(amounts) &&
+      amounts.length > 0 &&
+      amounts.every(function(n) {
+        return Number.isInteger(n) && n > 0;
+      })
+    ) {
+      LOAN_AMOUNTS = amounts;
+    } else {
+      dataWarnings.push(
+        "settings.json の loan_amounts は、1以上の整数の一覧にしてください。標準の値を使います。"
+      );
+    }
+  }
+
+  // 最初から持っている酒・料理（"all" か、IDの一覧）
+  ["initial_owned_drinks", "initial_owned_dishes"].forEach(function(key) {
+    if (!(key in data)) return;
+
+    const value = data[key];
+    const valid =
+      value === "all" ||
+      (Array.isArray(value) && value.every(function(id) {
+        return typeof id === "string";
+      }));
+
+    if (!valid) {
+      dataWarnings.push(
+        "settings.json の " + key + " は、\"all\" か、IDの一覧にしてください。標準の値（all）を使います。"
+      );
+      return;
+    }
+
+    if (key === "initial_owned_drinks") {
+      INITIAL_OWNED_DRINKS = value;
+    } else {
+      INITIAL_OWNED_DISHES = value;
+    }
+  });
+}
+
+// ===== 冒険者 =====
+
+async function loadAdventurers() {
+  const data = await fetchJson("./data/adventurers.json", "冒険者");
+
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new Error("冒険者データが空か、配列形式ではありません。");
+  }
+
+  const ids = new Set();
+
+  data.forEach(function(a) {
+    if (
+      !a.id || !a.name || !a.race ||
+      !a.purpose || !a.dialogue
+    ) {
+      throw new Error(
+        "冒険者に id、name、race、purpose、dialogue が必要です。"
+      );
+    }
+
+    if (ids.has(a.id)) {
+      throw new Error("冒険者IDが重複しています：" + a.id);
+    }
+    ids.add(a.id);
+
+    if (!validRanks.includes(a.rank)) {
+      throw new Error(a.name + "のランクが不正です。");
+    }
+
+    if (!a.abilities || !a.personality) {
+      throw new Error(
+        a.name + "に abilities または personality がありません。"
+      );
+    }
+
+    abilityFields.forEach(function(field) {
+      const value = a.abilities[field.key];
+
+      if (
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 1 ||
+        value > 10 ||
+        !Number.isInteger(value)
+      ) {
+        throw new Error(
+          a.name + "の" + field.label + "は1～10の整数にしてください。"
+        );
+      }
+    });
+
+    if (!validBravery.includes(a.personality.bravery)) {
+      throw new Error(a.name + "の勇敢さの設定が不正です。");
+    }
+
+    if (!validJudgment.includes(a.personality.judgment)) {
+      throw new Error(a.name + "の判断傾向の設定が不正です。");
+    }
+
+    // 料理・酒の好み（各項目の、すべての値に評価点が必要）
+    if (
+      !a.preferences ||
+      !a.preferences.dish ||
+      !a.preferences.drink
+    ) {
+      throw new Error(
+        a.name + "に preferences（dish と drink）がありません。"
+      );
+    }
+
+    PREF_CATEGORY_NAMES.forEach(function(category) {
+      const info = PREF_CATEGORIES[category];
+      const prefs = a.preferences[category];
+
+      Object.keys(info.values).forEach(function(key) {
+        const ratings = prefs[key];
+
+        if (!ratings || typeof ratings !== "object") {
+          throw new Error(
+            a.name + "の" + info.heading + "に「" + info.labels[key] +
+            "」（" + key + "）の評価がありません。"
+          );
+        }
+
+        info.values[key].forEach(function(value) {
+          if (!VALID_RATINGS.includes(ratings[value])) {
+            throw new Error(
+              a.name + "の" + info.heading + "（" + info.labels[key] +
+              "「" + value + "」）の評価点が不正です：" + ratings[value] +
+              "（5、4、3、-1、-2のいずれか）"
+            );
+          }
+        });
+      });
+    });
+  });
+
+  adventurers = data;
+}
+
+// ===== 食材・調味料 =====
+
+// 食材・調味料の1件分を、読み込める形に整える
+// id の前後の空白は取り除き、rarity が文字列でも数字に直す（どちらも警告を出す）
+function normalizeMaterial(item, where) {
+  if (
+    !item ||
+    typeof item.id !== "string" ||
+    !item.name ||
+    !item.food_text
+  ) {
+    throw new Error(where + "に id、name、food_text が必要です。");
+  }
+
+  const id = item.id.trim();
+
+  if (id === "") {
+    throw new Error(where + "の「" + item.name + "」の id が空です。");
+  }
+
+  if (id !== item.id) {
+    dataWarnings.push(
+      where + "の id「" + item.id +
+      "」の前後に空白があったので、取り除いて読み込みました。"
+    );
+  }
+
+  const rarity = Number(item.rarity);
+
+  if (!Number.isFinite(rarity)) {
+    throw new Error(
+      where + "の「" + item.name + "」の rarity が数字ではありません。"
+    );
+  }
+
+  if (typeof item.rarity === "string") {
+    dataWarnings.push(
+      where + "の「" + item.name + "」の rarity が文字列でした。数字（" +
+      rarity + "）として読み込みました。"
+    );
+  }
+
+  return {
+    id: id,
+    name: item.name,
+    rarity: rarity,
+    food_text: item.food_text,
+    description: item.description || ""
+  };
+}
+
+// 食材データを読み込む（data/ingredients/ の4ファイル）
+async function loadIngredients() {
+  const list = [];
+  const ids = new Set();
+
+  for (const def of INGREDIENT_FILES) {
+    const data = await fetchJson(
+      "./data/ingredients/" + def.file + ".json",
+      "食材（" + def.file + ".json）"
+    );
+
+    if (!Array.isArray(data)) {
+      throw new Error(
+        "食材データ（" + def.file + ".json）が配列形式ではありません。"
+      );
+    }
+
+    data.forEach(function(item) {
+      const material = normalizeMaterial(
+        item,
+        "食材（" + def.file + ".json）"
+      );
+
+      if (ids.has(material.id)) {
+        throw new Error("食材のIDが重複しています：" + material.id);
+      }
+      ids.add(material.id);
+
+      material.main = def.main;
+      list.push(material);
+    });
+  }
+
+  if (list.length === 0) {
+    throw new Error("食材が1つもありません。");
+  }
+
+  ingredients = list;
+}
+
+// 調味料データを読み込む（data/seasonings/ の3ファイル）
+async function loadSeasonings() {
+  const list = [];
+  const ids = new Set();
+
+  for (const def of SEASONING_FILES) {
+    const data = await fetchJson(
+      "./data/seasonings/" + def.file + ".json",
+      "調味料（" + def.file + ".json）"
+    );
+
+    if (!Array.isArray(data)) {
+      throw new Error(
+        "調味料データ（" + def.file + ".json）が配列形式ではありません。"
+      );
+    }
+
+    data.forEach(function(item) {
+      const material = normalizeMaterial(
+        item,
+        "調味料（" + def.file + ".json）"
+      );
+
+      if (ids.has(material.id)) {
+        throw new Error("調味料のIDが重複しています：" + material.id);
+      }
+      ids.add(material.id);
+
+      const dishValue = def.values[item.value];
+
+      if (!dishValue) {
+        throw new Error(
+          "調味料「" + material.name + "」（" + def.file +
+          ".json）の value が不正です：" + item.value +
+          "（" + Object.keys(def.values).join("、") + "のいずれか）"
+        );
+      }
+
+      material.field = def.field;
+      material.fieldLabel = def.label;
+      material.dishValue = dishValue;
+      list.push(material);
+    });
+  }
+
+  if (list.length === 0) {
+    throw new Error("調味料が1つもありません。");
+  }
+
+  seasonings = list;
+}
+
+// ===== 酒 =====
+
+// 飲み物データを読み込む
+async function loadDrinks() {
+  const data = await fetchJson("./data/drinks.json", "飲み物");
+
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new Error("飲み物データが空か、配列形式ではありません。");
+  }
+
+  const ids = new Set();
+
+  data.forEach(function(d) {
+    if (
+      !d.id || !d.name || !d.type ||
+      !d.alcohol || !d.smell || !d.mouthfeel
+    ) {
+      throw new Error(
+        "飲み物に id、name、type、alcohol、smell、mouthfeel が必要です。"
+      );
+    }
+
+    if (ids.has(d.id)) {
+      throw new Error("飲み物IDが重複しています：" + d.id);
+    }
+    ids.add(d.id);
+
+    Object.keys(validDrinkValues).forEach(function(key) {
+      if (!validDrinkValues[key].includes(d[key])) {
+        throw new Error(
+          d.name + "の " + key + " が不正です：" + d[key] +
+          "（" + validDrinkValues[key].join("、") + "のいずれか）"
+        );
+      }
+    });
+  });
+
+  drinks = data;
+}
+
+// ===== 料理（data/dishes.json は、なくても動く） =====
+
+// あらかじめ書いておいた料理を読み込む
+async function loadPresetDishes() {
+  let data = [];
+
+  try {
+    data = await fetchJson("./data/dishes.json", "料理");
+  } catch (error) {
+    if (error.httpStatus === 404) {
+      data = [];
+    } else {
+      throw error;
+    }
+  }
+
+  if (!Array.isArray(data)) {
+    throw new Error("料理データが配列形式ではありません。");
+  }
+
+  const ids = new Set();
+
+  data.forEach(function(d) {
+    if (
+      !d.id || !d.name || !d.main ||
+      !d.richness || !d.cooking || !d.style
+    ) {
+      throw new Error(
+        "料理に id、name、main、richness、cooking、style が必要です。"
+      );
+    }
+
+    if (ids.has(d.id)) {
+      throw new Error("料理IDが重複しています：" + d.id);
+    }
+    ids.add(d.id);
+
+    // 好みと照合できない値は、エラーにせず警告だけ出す（評価は「普通」として扱う）
+    Object.keys(validDishValues).forEach(function(key) {
+      if (!validDishValues[key].includes(d[key])) {
+        dataWarnings.push(
+          "料理「" + d.name + "」の" + dishFieldLabels[key] +
+          "「" + d[key] + "」は、冒険者の好みと一致しない値です（" +
+          validDishValues[key].join("、") + "のいずれかにすると照合されます）。"
+        );
+      }
+    });
+  });
+
+  dishes = data;
+
+  // 手持ちの料理を決める（存在しないIDは無視）
+  if (INITIAL_OWNED_DISHES === "all") {
+    ownedDishIds = dishes.map(function(d) { return d.id; });
+  } else {
+    ownedDishIds = INITIAL_OWNED_DISHES.filter(function(id) {
+      return ids.has(id);
+    });
+  }
+}
