@@ -1,0 +1,324 @@
+// ===== このファイルについて =====
+// 画面の表示まわり（記録、状態、冒険者の情報など）。
+
+function addLog(message) {
+  const log = document.getElementById("log");
+  log.textContent += "\n" + message;
+}
+
+function setSaveStatus(message) {
+  document.getElementById("saveStatus").textContent = message;
+}
+
+// 営業準備の画面に、赤字でメッセージを出す
+function showPrepMessage(message) {
+  const el = document.getElementById("prepMessage");
+  el.textContent = message;
+  el.hidden = false;
+}
+
+function clearPrepMessage() {
+  const el = document.getElementById("prepMessage");
+  el.textContent = "";
+  el.hidden = true;
+}
+
+function updateHandledCount() {
+  document.getElementById("talkCount").textContent =
+    "対応済み：" + handledCount + " / " + adventurers.length + "人";
+}
+
+// 画面の状態（日数・所持金など）と、今の段階に合った画面の表示を更新し、ゲームを保存する
+function updateStatus() {
+  document.getElementById("day").textContent = day;
+  document.getElementById("money").textContent = money;
+  document.getElementById("debt").textContent = debt;
+  document.getElementById("reputation").textContent = reputation;
+
+  const phaseNames = {
+    morning: "朝の行動",
+    cooking: "酒場で仕込み",
+    market: "市場",
+    commerce: "商会",
+    preparation: "営業準備",
+    tavern: "酒場の営業"
+  };
+
+  document.getElementById("phase").textContent = phaseNames[phase];
+  document.getElementById("morningSection").hidden = phase !== "morning";
+  document.getElementById("cookingSection").hidden = phase !== "cooking";
+  document.getElementById("marketSection").hidden = phase !== "market";
+  document.getElementById("commerceSection").hidden = phase !== "commerce";
+  document.getElementById("preparationSection").hidden =
+    phase !== "preparation";
+  document.getElementById("tavernSection").hidden = phase !== "tavern";
+
+  if (phase === "morning") {
+    renderMorningActions();
+  }
+
+  saveGame();
+}
+
+// ===== 冒険者の情報の表示 =====
+
+// 評価点に応じた、表のセルの色分け用のクラス名を返す（未判明は unknown）
+function getRatingClass(rating) {
+  if (rating === null) return "rating-unknown";
+  return rating < 0 ? "rating-m" + (-rating) : "rating-" + rating;
+}
+
+// 好みの表を作る（1行が1項目、セルに「値の名前」と「評価点」を出す）
+// 例：食材 ｜ 肉 5 ｜ 魚 4 ｜ 穀物 ？ ｜ 野菜 ？
+function createPrefTable(adventurer, category) {
+  const info = PREF_CATEGORIES[category];
+  const keys = Object.keys(info.values);
+
+  const table = document.createElement("table");
+  table.className = "pref-table";
+
+  // 一番多い値の数（足りない行は空のセルでそろえる）
+  let maxColumns = 0;
+  keys.forEach(function(key) {
+    maxColumns = Math.max(maxColumns, info.values[key].length);
+  });
+
+  keys.forEach(function(key) {
+    const row = document.createElement("tr");
+
+    const th = document.createElement("th");
+    th.textContent = info.tableLabels[key];
+    row.appendChild(th);
+
+    const entry = knowledge[adventurer.id][info.storeKey][key];
+
+    info.values[key].forEach(function(value) {
+      const rating = entry[value];
+
+      const td = document.createElement("td");
+      td.className = getRatingClass(rating);
+
+      const name = document.createElement("span");
+      name.className = "pref-name";
+      name.textContent = value;
+
+      const score = document.createElement("span");
+      score.className = "pref-score";
+      score.textContent = rating === null ? "？" : String(rating);
+
+      td.appendChild(name);
+      td.appendChild(score);
+      row.appendChild(td);
+    });
+
+    for (let i = info.values[key].length; i < maxColumns; i++) {
+      const empty = document.createElement("td");
+      empty.className = "pref-empty";
+      row.appendChild(empty);
+    }
+
+    table.appendChild(row);
+  });
+
+  return table;
+}
+
+// 評価点の見方（凡例）の文を作る
+function createRatingLegend() {
+  const legend = document.createElement("p");
+  legend.className = "pref-legend";
+
+  const parts = VALID_RATINGS.map(function(rating) {
+    return rating + "：" + getRatingLabel(rating);
+  });
+  parts.push("？：未判明");
+
+  legend.textContent = "評価点　" + parts.join("　");
+  return legend;
+}
+
+function getFieldValue(adventurer, field) {
+  if (field.key in adventurer.abilities) {
+    return adventurer.abilities[field.key];
+  }
+  return adventurer.personality[field.key];
+}
+
+function getAbilityRange(value, stage) {
+  if (stage >= 3) {
+    return String(value);
+  }
+
+  const width = stage === 1 ? 4 : 3;
+  const minStart = Math.max(1, value - width + 1);
+  const maxStart = Math.min(value, 11 - width);
+
+  const lower = Math.floor(
+    Math.random() * (maxStart - minStart + 1)
+  ) + minStart;
+
+  return lower + "〜" + (lower + width - 1);
+}
+
+function getPersonalityHint(value, field, stage) {
+  const isBravery = field.key === "bravery";
+
+  if (stage >= 3) {
+    return field.values[value] + "（確定）";
+  }
+
+  if (isBravery) {
+    if (value === "brave") {
+      return stage === 1 ? "勇敢〜普通の傾向" : "勇敢寄り";
+    }
+    if (value === "cautious") {
+      return stage === 1 ? "普通〜慎重の傾向" : "慎重寄り";
+    }
+    return stage === 1 ? "勇敢さは中間的な傾向" : "普通寄り";
+  }
+
+  if (value === "intuition") {
+    return stage === 1 ? "直感〜普通の傾向" : "直感寄り";
+  }
+  if (value === "deliberation") {
+    return stage === 1 ? "普通〜熟考の傾向" : "熟考寄り";
+  }
+  return stage === 1 ? "判断傾向は中間的" : "普通寄り";
+}
+
+function getFieldDisplay(adventurer, field) {
+  const stage = knowledge[adventurer.id][field.key];
+
+  if (stage === 0) {
+    return "不明";
+  }
+
+  const value = getFieldValue(adventurer, field);
+
+  if (field.key in adventurer.abilities) {
+    return getAbilityRange(value, stage);
+  }
+
+  return getPersonalityHint(value, field, stage);
+}
+
+function renderAdventurerInfo(adventurer, container) {
+  container.replaceChildren();
+
+  const rank = document.createElement("p");
+  rank.textContent = "ランク：" + adventurer.rank;
+  container.appendChild(rank);
+
+  const abilityHeading = document.createElement("p");
+  abilityHeading.textContent = "能力";
+  abilityHeading.style.fontWeight = "bold";
+  container.appendChild(abilityHeading);
+
+  abilityFields.forEach(function(field) {
+    const line = document.createElement("p");
+    line.textContent =
+      field.label + "：" + getFieldDisplay(adventurer, field);
+    container.appendChild(line);
+  });
+
+  const personalityHeading = document.createElement("p");
+  personalityHeading.textContent = "性格";
+  personalityHeading.style.fontWeight = "bold";
+  container.appendChild(personalityHeading);
+
+  personalityFields.forEach(function(field) {
+    const line = document.createElement("p");
+    line.textContent =
+      field.label + "：" + getFieldDisplay(adventurer, field);
+    container.appendChild(line);
+  });
+
+  // 料理の好み・酒の好み（表で表示）
+  PREF_CATEGORY_NAMES.forEach(function(category) {
+    const info = PREF_CATEGORIES[category];
+
+    const heading = document.createElement("p");
+    heading.textContent = info.heading;
+    heading.style.fontWeight = "bold";
+    container.appendChild(heading);
+
+    container.appendChild(createPrefTable(adventurer, category));
+  });
+
+  container.appendChild(createRatingLegend());
+}
+
+function renderAdventurers() {
+  const list = document.getElementById("adventurerList");
+  list.replaceChildren();
+
+  adventurers.forEach(function(adventurer, index) {
+    const card = document.createElement("div");
+    card.className = "adventurer";
+    card.id = "adventurerCard" + index;
+    card.hidden = true;
+
+    const progress = document.createElement("p");
+    progress.className = "progress";
+    progress.textContent =
+      "冒険者 " + (index + 1) + " / " + adventurers.length;
+
+    const heading = document.createElement("h3");
+    heading.textContent = adventurer.name;
+
+    const race = document.createElement("p");
+    race.textContent = "種族：" + adventurer.race;
+
+    const infoHeading = document.createElement("h4");
+    infoHeading.textContent = "冒険者の情報";
+
+    const info = document.createElement("div");
+    info.className = "info-box";
+    info.id = "info" + index;
+    renderAdventurerInfo(adventurer, info);
+
+    // 料理と酒への反応（来店時に表示）
+    const reaction = document.createElement("div");
+    reaction.id = "reaction" + index;
+    reaction.className = "dialogue";
+    reaction.hidden = true;
+
+    const button = document.createElement("button");
+    button.id = "talkButton" + index;
+    button.textContent = "話しかける";
+    button.hidden = true;
+    button.addEventListener("click", function() {
+      talkTo(index);
+    });
+
+    const dialogue = document.createElement("div");
+    dialogue.id = "dialogue" + index;
+    dialogue.className = "dialogue";
+    dialogue.hidden = true;
+
+    const nextButton = document.createElement("button");
+    nextButton.id = "nextButton" + index;
+    nextButton.textContent = "次の冒険者へ";
+    nextButton.hidden = true;
+    nextButton.addEventListener("click", function() {
+      nextAdventurer(index);
+    });
+
+    card.appendChild(progress);
+    card.appendChild(heading);
+    card.appendChild(race);
+    card.appendChild(infoHeading);
+    card.appendChild(info);
+    card.appendChild(reaction);
+    card.appendChild(button);
+    card.appendChild(dialogue);
+    card.appendChild(nextButton);
+    list.appendChild(card);
+  });
+
+  updateHandledCount();
+
+  document.getElementById("allTalkedMessage").textContent =
+    "今日の冒険者" + adventurers.length +
+    "人への対応が終わりました。営業を終了できます。";
+}
