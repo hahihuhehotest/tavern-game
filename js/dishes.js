@@ -1,0 +1,564 @@
+// ===== このファイルについて =====
+// 酒場での仕込み（食材と調味料から料理を作る）と、料理の管理（並び順、選択欄、同名の料理の選択）。
+
+// ===== 食材・調味料の選択欄 =====
+
+// 食材の選択欄を作る（持っている食材だけ。食材の種類ごとにグループ分け）
+function renderIngredientSelect() {
+  const select = document.getElementById("ingredientSelect");
+  select.replaceChildren();
+
+  INGREDIENT_FILES.forEach(function(def) {
+    const group = document.createElement("optgroup");
+    group.label = def.main;
+
+    ingredients.forEach(function(item) {
+      if (item.main !== def.main) return;
+      if (!ownedIngredientIds.includes(item.id)) return;
+
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.name + "（レア度" + item.rarity + "）";
+      group.appendChild(option);
+    });
+
+    if (group.children.length > 0) {
+      select.appendChild(group);
+    }
+  });
+
+  if (select.options.length > 0) {
+    select.selectedIndex = 0;
+  }
+}
+
+// 調味料の選択欄を作る（持っている調味料だけ。確定させる項目ごとにグループ分け）
+function renderSeasoningSelect() {
+  const select = document.getElementById("seasoningSelect");
+  select.replaceChildren();
+
+  SEASONING_FILES.forEach(function(def) {
+    const group = document.createElement("optgroup");
+    group.label = def.label;
+
+    seasonings.forEach(function(item) {
+      if (item.field !== def.field) return;
+      if (!ownedSeasoningIds.includes(item.id)) return;
+
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.name + "（レア度" + item.rarity + "）";
+      group.appendChild(option);
+    });
+
+    if (group.children.length > 0) {
+      select.appendChild(group);
+    }
+  });
+
+  if (select.options.length > 0) {
+    select.selectedIndex = 0;
+  }
+}
+
+function getSelectedIngredient() {
+  const id = document.getElementById("ingredientSelect").value;
+
+  return ingredients.find(function(item) {
+    return item.id === id;
+  });
+}
+
+function getSelectedSeasoning() {
+  const id = document.getElementById("seasoningSelect").value;
+
+  return seasonings.find(function(item) {
+    return item.id === id;
+  });
+}
+
+// 選んでいる食材・調味料の説明を表示する
+function updateCookDetails() {
+  const ingredient = getSelectedIngredient();
+  const seasoning = getSelectedSeasoning();
+
+  document.getElementById("ingredientDetail").textContent = ingredient
+    ? ingredient.name + "\n" + ingredient.description +
+      "\n確定する項目：食材＝" + ingredient.main
+    : "食材を選んでください。";
+
+  document.getElementById("seasoningDetail").textContent = seasoning
+    ? seasoning.name + "\n" + seasoning.description +
+      "\n確定する項目：" + seasoning.fieldLabel + "＝" + seasoning.dishValue
+    : "調味料を選んでください。";
+}
+
+// 持っている食材・調味料の数を表示する
+function updateOwnedMaterialSummary() {
+  document.getElementById("ownedMaterialSummary").textContent =
+    "持っている食材：" + ownedIngredientIds.length + " / " +
+    ingredients.length + "種　調味料：" + ownedSeasoningIds.length +
+    " / " + seasonings.length + "種";
+}
+
+// ===== 料理の生成 =====
+
+// 料理名を作る
+// 「食材」の「調味料」「調理法」（例：大マグロの濃厚醤油焼き）
+// food_text の最後の「の」は、つなぎの「の」と重ならないよう取り除く
+function buildDishName(ingredient, seasoning, cooking) {
+  const ingredientText = ingredient.food_text.replace(/の$/, "");
+  const seasoningText = seasoning.food_text.replace(/の$/, "");
+
+  return ingredientText + "の" + seasoningText + COOKING_NAME_SUFFIX[cooking];
+}
+
+// 食材と調味料から、料理を1つ作る
+// 食材で「食材」、調味料で濃さ・調理法・スタンスのどれか1つが確定し、残りはランダム
+function generateDish(ingredient, seasoning) {
+  const dish = {
+    main: ingredient.main,
+    richness: null,
+    cooking: null,
+    style: null
+  };
+
+  dish[seasoning.field] = seasoning.dishValue;
+
+  const fixedFields = ["main", seasoning.field];
+
+  ["richness", "cooking", "style"].forEach(function(field) {
+    if (dish[field] === null) {
+      dish[field] = pickRandom(validDishValues[field]);
+    }
+  });
+
+  generatedCounter++;
+
+  dish.id = "generated_" + generatedCounter;
+  dish.name = buildDishName(ingredient, seasoning, dish.cooking);
+  dish.generated = true;
+  dish.ingredientId = ingredient.id;
+  dish.seasoningId = seasoning.id;
+
+  return {
+    dish: dish,
+    fixedFields: fixedFields
+  };
+}
+
+// 作った料理を、手持ちに加えて保存する。営業準備の選択欄にも追加し、選んだ状態にする
+function addGeneratedDish(dish) {
+  dishes.push(dish);
+  ownedDishIds.push(dish.id);
+  saveGame();
+
+  renderDishSelect();
+  document.getElementById("dishSelect").value = dish.id;
+  updateMenuPreview();
+  renderOwnedDishList();
+}
+
+// 2つの料理の、4つの項目がすべて同じか
+function dishValuesEqual(a, b) {
+  return Object.keys(dishFieldLabels).every(function(field) {
+    return a[field] === b[field];
+  });
+}
+
+// すでに持っている「作った料理」から、同じ名前のものを探す
+function findOwnedGeneratedDishByName(name) {
+  return getOwnedDishes().find(function(d) {
+    return d.generated && d.name === name;
+  });
+}
+
+// ===== 料理の並び順・選択欄 =====
+
+// 料理を並べるための目安（小さいほど先に並ぶ）を、4つ返す
+//   1. 食材の種類（肉・魚・穀物・野菜の順）
+//   2. メイン食材（食材データに書いた順。作った料理だけ。ほかは最後）
+//   3. 味付け（調味料データの順。作った料理だけ。ほかは最後）
+//   4. 調理法（焼き物・汁物・煮込み・生の順）
+function getDishSortKey(dish) {
+  const mainIndex = validDishValues.main.indexOf(dish.main);
+
+  const ingredientIndex = ingredients.findIndex(function(item) {
+    return item.id === dish.ingredientId;
+  });
+
+  const seasoningIndex = seasonings.findIndex(function(item) {
+    return item.id === dish.seasoningId;
+  });
+
+  const cookingIndex = validDishValues.cooking.indexOf(dish.cooking);
+
+  return [
+    mainIndex === -1 ? 99 : mainIndex,
+    ingredientIndex === -1 ? 9999 : ingredientIndex,
+    seasoningIndex === -1 ? 9999 : seasoningIndex,
+    cookingIndex === -1 ? 99 : cookingIndex
+  ];
+}
+
+// 料理の並べ替え用の比較（目安が同じなら、名前の順）
+function compareDishes(a, b) {
+  const keyA = getDishSortKey(a);
+  const keyB = getDishSortKey(b);
+
+  for (let i = 0; i < keyA.length; i++) {
+    if (keyA[i] !== keyB[i]) {
+      return keyA[i] - keyB[i];
+    }
+  }
+
+  return a.name.localeCompare(b.name, "ja");
+}
+
+// 料理の一覧を、食材の種類（肉・魚・穀物・野菜）ごとに分ける
+// 一覧にない種類の料理は、「その他」にまとめる
+function groupDishesByMain(list) {
+  const groups = [];
+
+  validDishValues.main.forEach(function(main) {
+    const items = list.filter(function(d) { return d.main === main; });
+
+    if (items.length > 0) {
+      groups.push({ label: main, items: items });
+    }
+  });
+
+  const others = list.filter(function(d) {
+    return !validDishValues.main.includes(d.main);
+  });
+
+  if (others.length > 0) {
+    groups.push({ label: "その他", items: others });
+  }
+
+  return groups;
+}
+
+// 手持ちの料理を、並べ替えて返す（食材の種類 → メイン食材 → 味付け → 調理法の順）
+function getOwnedDishes() {
+  return dishes
+    .filter(function(d) {
+      return ownedDishIds.includes(d.id);
+    })
+    .sort(compareDishes);
+}
+
+// 手持ちの料理を選択欄に反映する（食材の種類ごとにグループ分け）
+function renderDishSelect() {
+  const select = document.getElementById("dishSelect");
+  select.replaceChildren();
+
+  groupDishesByMain(getOwnedDishes()).forEach(function(groupInfo) {
+    const group = document.createElement("optgroup");
+    group.label = groupInfo.label;
+
+    groupInfo.items.forEach(function(d) {
+      const option = document.createElement("option");
+      option.value = d.id;
+      option.textContent = d.name;
+      group.appendChild(option);
+    });
+
+    select.appendChild(group);
+  });
+
+  // 先頭の料理を選んだ状態にしておく
+  if (select.options.length > 0) {
+    select.selectedIndex = 0;
+  }
+}
+
+// 選択中の料理を返す。選ばれていなければ先頭の手持ち料理を返す
+function getSelectedDish() {
+  const owned = getOwnedDishes();
+  const id = document.getElementById("dishSelect").value;
+
+  const found = owned.find(function(d) {
+    return d.id === id;
+  });
+
+  return found || owned[0];
+}
+
+function dishToText(dish) {
+  return dish.name + "\n" +
+    "食材：" + dish.main + "\n" +
+    "濃さ：" + dish.richness + "\n" +
+    "調理法：" + dish.cooking + "\n" +
+    "スタンス：" + dish.style;
+}
+
+// ===== 仕込みの画面 =====
+
+// 仕込みの画面に、赤字でメッセージを出す
+function showCookMessage(message) {
+  const el = document.getElementById("cookMessage");
+  el.textContent = message;
+  el.hidden = false;
+}
+
+function clearCookMessage() {
+  const el = document.getElementById("cookMessage");
+  el.textContent = "";
+  el.hidden = true;
+}
+
+// 仕込みの画面の「手持ちの料理」の一覧を更新する
+// 食材の種類（肉・魚・穀物・野菜）ごとに、見出しをつけて並べる
+function renderOwnedDishList() {
+  const el = document.getElementById("ownedDishList");
+  const owned = getOwnedDishes();
+
+  if (owned.length === 0) {
+    el.textContent = "（まだ料理がありません）";
+    return;
+  }
+
+  el.textContent = groupDishesByMain(owned).map(function(group) {
+    return "【" + group.label + "】\n" +
+      group.items.map(function(d) { return "・" + d.name; }).join("\n");
+  }).join("\n\n");
+}
+
+// 「料理を作る」「仕込みを終える」ボタンの、押せる／押せないを切り替える
+// 料理を作れるのは1回だけ。同じ名前の料理の選択中は、仕込みも終えられない
+function updateCookingControls() {
+  document.getElementById("cookButton").disabled =
+    cookedThisVisit || pendingDish !== null;
+
+  document.getElementById("finishCookingButton").disabled =
+    pendingDish !== null;
+
+  document.getElementById("cookNote").textContent = cookedThisVisit
+    ? "今日の仕込みは済みました。「仕込みを終える」を押して、営業準備に進んでください。"
+    : "仕込みで料理を作れるのは、1日に1回です。";
+}
+
+// 作った料理の結果を表示する
+function showCookResult(dish, fixedFields, headline) {
+  const lines = [headline];
+
+  Object.keys(dishFieldLabels).forEach(function(field) {
+    lines.push(
+      dishFieldLabels[field] + "：" + dish[field] +
+      (fixedFields.includes(field) ? "（確定）" : "（ランダム）")
+    );
+  });
+
+  const resultBox = document.getElementById("cookResult");
+  resultBox.textContent = lines.join("\n");
+  resultBox.hidden = false;
+}
+
+// 同じ名前の料理の選択を、閉じる
+function hideDishChoice() {
+  pendingDish = null;
+  document.getElementById("dishChoiceBox").hidden = true;
+  updateCookingControls();
+}
+
+// 同じ名前で中身が違う料理ができたとき、前の料理と今回の料理を並べて、選んでもらう
+function startDishChoice(existing, result) {
+  pendingDish = {
+    existing: existing,
+    newDish: result.dish,
+    fixedFields: result.fixedFields
+  };
+
+  document.getElementById("dishChoiceName").textContent =
+    "「" + result.dish.name +
+    "」が、すでにあります。違いを見て、残すほうを選んでください。";
+
+  const table = document.getElementById("dishCompareTable");
+  table.replaceChildren();
+
+  const head = document.createElement("tr");
+  ["項目", "前に作った料理", "今回できた料理"].forEach(function(text) {
+    const th = document.createElement("th");
+    th.textContent = text;
+    head.appendChild(th);
+  });
+  table.appendChild(head);
+
+  Object.keys(dishFieldLabels).forEach(function(field) {
+    const row = document.createElement("tr");
+
+    if (existing[field] !== result.dish[field]) {
+      row.className = "diff";
+    }
+
+    const label = document.createElement("th");
+    label.textContent = dishFieldLabels[field];
+    row.appendChild(label);
+
+    const oldCell = document.createElement("td");
+    oldCell.textContent = existing[field];
+    row.appendChild(oldCell);
+
+    const newCell = document.createElement("td");
+    newCell.textContent = result.dish[field];
+    row.appendChild(newCell);
+
+    table.appendChild(row);
+  });
+
+  document.getElementById("cookResult").hidden = true;
+  document.getElementById("dishChoiceBox").hidden = false;
+  updateCookingControls();
+}
+
+// 「前の料理を残す」「今回の料理に入れ替える」ボタンの処理
+// keepNew が true なら、前の料理を手放して、今回の料理に入れ替える
+function resolveDishChoice(keepNew) {
+  if (!pendingDish) return;
+
+  const existing = pendingDish.existing;
+  const newDish = pendingDish.newDish;
+  const fixedFields = pendingDish.fixedFields;
+
+  hideDishChoice();
+
+  if (keepNew) {
+    dishes = dishes.filter(function(d) { return d.id !== existing.id; });
+    ownedDishIds = ownedDishIds.filter(function(id) {
+      return id !== existing.id;
+    });
+
+    addGeneratedDish(newDish);
+
+    showCookResult(
+      newDish,
+      fixedFields,
+      "「" + newDish.name + "」を、今回できた料理に入れ替えた。"
+    );
+    addLog(
+      day + "日目：同じ名前の料理「" + newDish.name +
+      "」を、今回できた料理に入れ替えた。"
+    );
+  } else {
+    saveGame();
+
+    showCookResult(
+      existing,
+      [],
+      "前に作った「" + existing.name + "」を残した。（今回の料理は持たなかった）"
+    );
+    addLog(
+      day + "日目：同じ名前の料理「" + existing.name +
+      "」は、前に作ったほうを残した。"
+    );
+  }
+
+  renderOwnedDishList();
+}
+
+// 仕込みの画面を開いたときの準備
+// （持っている食材・調味料の選択欄を作り直し、「今日はまだ料理を作っていない」状態にする）
+function updateCookingScreen() {
+  cookedThisVisit = false;
+  hideDishChoice();
+  document.getElementById("cookResult").hidden = true;
+  clearCookMessage();
+  renderIngredientSelect();
+  renderSeasoningSelect();
+  updateOwnedMaterialSummary();
+  renderOwnedDishList();
+  updateCookDetails();
+}
+
+// 「この組み合わせで料理を作る」ボタンの処理（仕込みで作れるのは1回だけ）
+function cookDish() {
+  if (phase !== "cooking") return;
+
+  if (cookedThisVisit) {
+    showCookMessage("仕込みで料理を作れるのは、1日に1回です。");
+    return;
+  }
+
+  if (pendingDish) {
+    showCookMessage(
+      "先に、前の料理と今回の料理のどちらを残すか選んでください。"
+    );
+    return;
+  }
+
+  const ingredient = getSelectedIngredient();
+  const seasoning = getSelectedSeasoning();
+
+  if (!ingredient || !seasoning) {
+    showCookMessage("食材と調味料を選んでください。");
+    return;
+  }
+
+  clearCookMessage();
+
+  const result = generateDish(ingredient, seasoning);
+  const dish = result.dish;
+  const existing = findOwnedGeneratedDishByName(dish.name);
+
+  // ここで、今日の仕込みの1回を使ったことにする
+  cookedThisVisit = true;
+
+  // 名前も中身も全く同じ料理：増やさない
+  if (existing && dishValuesEqual(existing, dish)) {
+    saveGame();
+
+    showCookResult(
+      dish,
+      result.fixedFields,
+      "「" + dish.name +
+      "」ができたが、すでに持っている料理と全く同じだったので、増えなかった。"
+    );
+    addLog(
+      day + "日目：" + ingredient.name + "と" + seasoning.name +
+      "で、すでに持っている「" + dish.name + "」と同じ料理ができた。（増えなかった）"
+    );
+    updateCookingControls();
+    return;
+  }
+
+  // 名前は同じで、中身が違う料理：どちらを残すか選んでもらう
+  if (existing) {
+    addLog(
+      day + "日目：" + ingredient.name + "と" + seasoning.name +
+      "で、同じ名前の料理「" + dish.name +
+      "」ができた。どちらを残すか選んでください。"
+    );
+    startDishChoice(existing, result);
+    return;
+  }
+
+  // 新しい名前の料理：そのまま手持ちに加える
+  addGeneratedDish(dish);
+
+  showCookResult(
+    dish,
+    result.fixedFields,
+    "「" + dish.name + "」ができた。"
+  );
+
+  addLog(
+    day + "日目：" + ingredient.name + "と" + seasoning.name +
+    "で、料理「" + dish.name + "」を作った。"
+  );
+
+  updateCookingControls();
+}
+
+// 「仕込みを終える」ボタンの処理（営業準備へ進む）
+function finishCooking() {
+  if (phase !== "cooking") return;
+  if (pendingDish) return;
+
+  addLog(day + "日目：仕込みを終えた。");
+
+  phase = "preparation";
+  updateMenuPreview();
+  updatePreparationState();
+  updateStatus();
+}
