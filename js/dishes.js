@@ -8,11 +8,11 @@ function renderIngredientSelect() {
   const select = document.getElementById("ingredientSelect");
   select.replaceChildren();
 
-  INGREDIENT_FILES.forEach(function(def) {
+  INGREDIENT_FILES.forEach(function (def) {
     const group = document.createElement("optgroup");
     group.label = def.main;
 
-    ingredients.forEach(function(item) {
+    ingredients.forEach(function (item) {
       if (item.main !== def.main) return;
       if (!ownedIngredientIds.includes(item.id)) return;
 
@@ -37,11 +37,11 @@ function renderSeasoningSelect() {
   const select = document.getElementById("seasoningSelect");
   select.replaceChildren();
 
-  SEASONING_FILES.forEach(function(def) {
+  SEASONING_FILES.forEach(function (def) {
     const group = document.createElement("optgroup");
     group.label = def.label;
 
-    seasonings.forEach(function(item) {
+    seasonings.forEach(function (item) {
       if (item.field !== def.field) return;
       if (!ownedSeasoningIds.includes(item.id)) return;
 
@@ -64,7 +64,7 @@ function renderSeasoningSelect() {
 function getSelectedIngredient() {
   const id = document.getElementById("ingredientSelect").value;
 
-  return ingredients.find(function(item) {
+  return ingredients.find(function (item) {
     return item.id === id;
   });
 }
@@ -72,7 +72,7 @@ function getSelectedIngredient() {
 function getSelectedSeasoning() {
   const id = document.getElementById("seasoningSelect").value;
 
-  return seasonings.find(function(item) {
+  return seasonings.find(function (item) {
     return item.id === id;
   });
 }
@@ -83,22 +83,186 @@ function updateCookDetails() {
   const seasoning = getSelectedSeasoning();
 
   document.getElementById("ingredientDetail").textContent = ingredient
-    ? ingredient.name + "\n" + ingredient.description +
-      "\n確定する項目：食材＝" + ingredient.main
+    ? ingredient.name +
+      "\n" +
+      ingredient.description +
+      "\n確定する項目：食材＝" +
+      ingredient.main
     : "食材を選んでください。";
 
-  document.getElementById("seasoningDetail").textContent = seasoning
-    ? seasoning.name + "\n" + seasoning.description +
-      "\n確定する項目：" + seasoning.fieldLabel + "＝" + seasoning.dishValue
+  let seasoningText = seasoning
+    ? seasoning.name +
+      "\n" +
+      seasoning.description +
+      "\n確定する項目：" +
+      seasoning.fieldLabel +
+      "＝" +
+      seasoning.dishValue
     : "調味料を選んでください。";
+
+  if (ingredient && seasoning) {
+    const predictedRarity = calculateDishRarity(ingredient, seasoning);
+    const predictedConsumption = buildDishConsumption(
+      ingredient.main,
+      predictedRarity,
+    );
+    seasoningText +=
+      "\n予想レア度：" +
+      predictedRarity +
+      "・予想消費：" +
+      formatConsumption(predictedConsumption) +
+      "・予想利益：" +
+      calculateDishProfit(predictedConsumption, predictedRarity) +
+      " G";
+  }
+
+  document.getElementById("seasoningDetail").textContent = seasoningText;
 }
 
 // 持っている食材・調味料の数を表示する
 function updateOwnedMaterialSummary() {
   document.getElementById("ownedMaterialSummary").textContent =
-    "持っている食材：" + ownedIngredientIds.length + " / " +
-    ingredients.length + "種　調味料：" + ownedSeasoningIds.length +
-    " / " + seasonings.length + "種";
+    "持っている食材：" +
+    ownedIngredientIds.length +
+    " / " +
+    ingredients.length +
+    "種　調味料：" +
+    ownedSeasoningIds.length +
+    " / " +
+    seasonings.length +
+    "種";
+}
+
+// ===== レア度・消費食材・利益 =====
+// ルール（マスターの4品と整合するようにした）：
+//   ・レア度は1〜5。料理のレア度 ＝ 食材と調味料のレア度のうち高いほう
+//   ・消費の合計 ＝ レア度×2＋1 単位。ほとんどがメイン食材で、残り1単位は付け合わせ
+//     （メインが野菜のときは穀物、それ以外は野菜）
+//   ・食材1単位＝10G相当。利益 ＝ 消費合計×10G×倍率
+//     倍率はレア度1:1.5、2:2.0、3:2.5、4:2.75、5:3.0
+//     例：レア度1→45G、2→100G、3→175G、5→330G（マスターの竜のテールスープ300Gは手設定の例外）
+
+const MAIN_TO_CONSUMPTION_KEY = {
+  肉: "meat",
+  魚: "fish",
+  穀物: "grain",
+  野菜: "vegetable",
+};
+
+const CONSUMPTION_KEY_TO_MAIN = {
+  meat: "肉",
+  fish: "魚",
+  grain: "穀物",
+  vegetable: "野菜",
+};
+
+const PROFIT_MULTIPLIER_BY_RARITY = [1.5, 2.0, 2.5, 2.75, 3.0];
+const INGREDIENT_UNIT_PRICE_G = 10;
+
+function clampRarity(value) {
+  const n = Number(value);
+  if (!isFinite(n)) return 1;
+  return Math.max(1, Math.min(5, Math.round(n)));
+}
+
+function calculateDishRarity(ingredient, seasoning) {
+  const ingredientRarity = ingredient ? clampRarity(ingredient.rarity) : 1;
+  const seasoningRarity = seasoning ? clampRarity(seasoning.rarity) : 1;
+  return Math.max(ingredientRarity, seasoningRarity);
+}
+
+function buildDishConsumption(main, rarity) {
+  const total = clampRarity(rarity) * 2 + 1;
+  const consumption = { meat: 0, fish: 0, grain: 0, vegetable: 0 };
+  const mainKey = MAIN_TO_CONSUMPTION_KEY[main];
+  if (mainKey) {
+    consumption[mainKey] = total - 1;
+  }
+  // 付け合わせ1単位
+  const sideKey = main === "野菜" ? "grain" : "vegetable";
+  consumption[sideKey] += 1;
+  return consumption;
+}
+
+function getConsumptionTotal(consumption) {
+  if (!consumption) return 0;
+  return ["meat", "fish", "grain", "vegetable"].reduce(function (sum, key) {
+    return sum + (Number(consumption[key]) || 0);
+  }, 0);
+}
+
+function getProfitMultiplier(rarity) {
+  return PROFIT_MULTIPLIER_BY_RARITY[clampRarity(rarity) - 1];
+}
+
+function calculateDishProfit(consumption, rarity) {
+  const total = getConsumptionTotal(consumption);
+  return Math.round(
+    total * INGREDIENT_UNIT_PRICE_G * getProfitMultiplier(rarity),
+  );
+}
+
+function formatConsumption(consumption) {
+  if (!consumption) return "—";
+  return (
+    ["meat", "fish", "grain", "vegetable"]
+      .filter(function (key) {
+        return (Number(consumption[key]) || 0) > 0;
+      })
+      .map(function (key) {
+        return CONSUMPTION_KEY_TO_MAIN[key] + consumption[key];
+      })
+      .join("・") || "—"
+  );
+}
+
+// 古いセーブデータ（レア度・消費・利益がない料理）の救済。
+// なければ素材から計算し直し、それも無理ならレア度1として補う。マスターの手設定値は上書きしない
+function normalizeDish(dish) {
+  if (!dish) return dish;
+
+  if (typeof dish.rarity !== "number") {
+    const ingredient = dish.ingredientId
+      ? ingredients.find(function (item) {
+          return item.id === dish.ingredientId;
+        })
+      : null;
+    const seasoning = dish.seasoningId
+      ? seasonings.find(function (item) {
+          return item.id === dish.seasoningId;
+        })
+      : null;
+    dish.rarity =
+      ingredient || seasoning ? calculateDishRarity(ingredient, seasoning) : 1;
+  }
+  dish.rarity = clampRarity(dish.rarity);
+
+  if (!dish.consumption) {
+    dish.consumption = buildDishConsumption(dish.main, dish.rarity);
+  }
+  if (typeof dish.profit !== "number") {
+    dish.profit = calculateDishProfit(dish.consumption, dish.rarity);
+  }
+  return dish;
+}
+
+function getDishRarity(dish) {
+  return normalizeDish(dish).rarity;
+}
+
+function getDishConsumption(dish) {
+  return normalizeDish(dish).consumption;
+}
+
+function getDishProfit(dish) {
+  return normalizeDish(dish).profit;
+}
+
+function consumptionEqual(a, b) {
+  if (!a || !b) return a === b;
+  return ["meat", "fish", "grain", "vegetable"].every(function (key) {
+    return (Number(a[key]) || 0) === (Number(b[key]) || 0);
+  });
 }
 
 // ===== 料理の生成 =====
@@ -120,14 +284,14 @@ function generateDish(ingredient, seasoning) {
     main: ingredient.main,
     richness: null,
     cooking: null,
-    style: null
+    style: null,
   };
 
   dish[seasoning.field] = seasoning.dishValue;
 
   const fixedFields = ["main", seasoning.field];
 
-  ["richness", "cooking", "style"].forEach(function(field) {
+  ["richness", "cooking", "style"].forEach(function (field) {
     if (dish[field] === null) {
       dish[field] = pickRandom(validDishValues[field]);
     }
@@ -140,10 +304,13 @@ function generateDish(ingredient, seasoning) {
   dish.generated = true;
   dish.ingredientId = ingredient.id;
   dish.seasoningId = seasoning.id;
+  dish.rarity = calculateDishRarity(ingredient, seasoning);
+  dish.consumption = buildDishConsumption(dish.main, dish.rarity);
+  dish.profit = calculateDishProfit(dish.consumption, dish.rarity);
 
   return {
     dish: dish,
-    fixedFields: fixedFields
+    fixedFields: fixedFields,
   };
 }
 
@@ -159,16 +326,22 @@ function addGeneratedDish(dish) {
   renderOwnedDishList();
 }
 
-// 2つの料理の、4つの項目がすべて同じか
+// 2つの料理の、4つの項目＋レア度・消費・利益がすべて同じか
 function dishValuesEqual(a, b) {
-  return Object.keys(dishFieldLabels).every(function(field) {
+  const fieldsEqual = Object.keys(dishFieldLabels).every(function (field) {
     return a[field] === b[field];
   });
+  return (
+    fieldsEqual &&
+    getDishRarity(a) === getDishRarity(b) &&
+    consumptionEqual(getDishConsumption(a), getDishConsumption(b)) &&
+    getDishProfit(a) === getDishProfit(b)
+  );
 }
 
 // すでに持っている「作った料理」から、同じ名前のものを探す
 function findOwnedGeneratedDishByName(name) {
-  return getOwnedDishes().find(function(d) {
+  return getOwnedDishes().find(function (d) {
     return d.generated && d.name === name;
   });
 }
@@ -176,18 +349,18 @@ function findOwnedGeneratedDishByName(name) {
 // ===== 料理の並び順・選択欄 =====
 
 // 料理を並べるための目安（小さいほど先に並ぶ）を、4つ返す
-//   1. 食材の種類（肉・魚・穀物・野菜の順）
-//   2. メイン食材（食材データに書いた順。作った料理だけ。ほかは最後）
-//   3. 味付け（調味料データの順。作った料理だけ。ほかは最後）
-//   4. 調理法（焼き物・汁物・煮込み・生の順）
+// 1. 食材の種類（肉・魚・穀物・野菜の順）
+// 2. メイン食材（食材データに書いた順。作った料理だけ。ほかは最後）
+// 3. 味付け（調味料データの順。作った料理だけ。ほかは最後）
+// 4. 調理法（焼き物・汁物・煮込み・生の順）
 function getDishSortKey(dish) {
   const mainIndex = validDishValues.main.indexOf(dish.main);
 
-  const ingredientIndex = ingredients.findIndex(function(item) {
+  const ingredientIndex = ingredients.findIndex(function (item) {
     return item.id === dish.ingredientId;
   });
 
-  const seasoningIndex = seasonings.findIndex(function(item) {
+  const seasoningIndex = seasonings.findIndex(function (item) {
     return item.id === dish.seasoningId;
   });
 
@@ -197,7 +370,7 @@ function getDishSortKey(dish) {
     mainIndex === -1 ? 99 : mainIndex,
     ingredientIndex === -1 ? 9999 : ingredientIndex,
     seasoningIndex === -1 ? 9999 : seasoningIndex,
-    cookingIndex === -1 ? 99 : cookingIndex
+    cookingIndex === -1 ? 99 : cookingIndex,
   ];
 }
 
@@ -220,15 +393,17 @@ function compareDishes(a, b) {
 function groupDishesByMain(list) {
   const groups = [];
 
-  validDishValues.main.forEach(function(main) {
-    const items = list.filter(function(d) { return d.main === main; });
+  validDishValues.main.forEach(function (main) {
+    const items = list.filter(function (d) {
+      return d.main === main;
+    });
 
     if (items.length > 0) {
       groups.push({ label: main, items: items });
     }
   });
 
-  const others = list.filter(function(d) {
+  const others = list.filter(function (d) {
     return !validDishValues.main.includes(d.main);
   });
 
@@ -242,9 +417,10 @@ function groupDishesByMain(list) {
 // 手持ちの料理を、並べ替えて返す（食材の種類 → メイン食材 → 味付け → 調理法の順）
 function getOwnedDishes() {
   return dishes
-    .filter(function(d) {
+    .filter(function (d) {
       return ownedDishIds.includes(d.id);
     })
+    .map(normalizeDish)
     .sort(compareDishes);
 }
 
@@ -253,14 +429,20 @@ function renderDishSelect() {
   const select = document.getElementById("dishSelect");
   select.replaceChildren();
 
-  groupDishesByMain(getOwnedDishes()).forEach(function(groupInfo) {
+  groupDishesByMain(getOwnedDishes()).forEach(function (groupInfo) {
     const group = document.createElement("optgroup");
     group.label = groupInfo.label;
 
-    groupInfo.items.forEach(function(d) {
+    groupInfo.items.forEach(function (d) {
       const option = document.createElement("option");
       option.value = d.id;
-      option.textContent = d.name;
+      option.textContent =
+        d.name +
+        "（レア度" +
+        getDishRarity(d) +
+        "・利益" +
+        getDishProfit(d) +
+        " G）";
       group.appendChild(option);
     });
 
@@ -278,7 +460,7 @@ function getSelectedDish() {
   const owned = getOwnedDishes();
   const id = document.getElementById("dishSelect").value;
 
-  const found = owned.find(function(d) {
+  const found = owned.find(function (d) {
     return d.id === id;
   });
 
@@ -286,11 +468,31 @@ function getSelectedDish() {
 }
 
 function dishToText(dish) {
-  return dish.name + "\n" +
-    "食材：" + dish.main + "\n" +
-    "濃さ：" + dish.richness + "\n" +
-    "調理法：" + dish.cooking + "\n" +
-    "スタンス：" + dish.style;
+  return (
+    dish.name +
+    "\n" +
+    "食材：" +
+    dish.main +
+    "\n" +
+    "濃さ：" +
+    dish.richness +
+    "\n" +
+    "調理法：" +
+    dish.cooking +
+    "\n" +
+    "スタンス：" +
+    dish.style +
+    "\n" +
+    "レア度：" +
+    getDishRarity(dish) +
+    "\n" +
+    "消費食材：" +
+    formatConsumption(getDishConsumption(dish)) +
+    "\n" +
+    "利益：" +
+    getDishProfit(dish) +
+    " G"
+  );
 }
 
 // ===== 仕込みの画面 =====
@@ -319,10 +521,28 @@ function renderOwnedDishList() {
     return;
   }
 
-  el.textContent = groupDishesByMain(owned).map(function(group) {
-    return "【" + group.label + "】\n" +
-      group.items.map(function(d) { return "・" + d.name; }).join("\n");
-  }).join("\n\n");
+  el.textContent = groupDishesByMain(owned)
+    .map(function (group) {
+      return (
+        "【" +
+        group.label +
+        "】\n" +
+        group.items
+          .map(function (d) {
+            return (
+              "・" +
+              d.name +
+              "（レア度" +
+              getDishRarity(d) +
+              "・利益" +
+              getDishProfit(d) +
+              " G）"
+            );
+          })
+          .join("\n")
+      );
+    })
+    .join("\n\n");
 }
 
 // 「料理を作る」「仕込みを終える」ボタンの、押せる／押せないを切り替える
@@ -343,12 +563,18 @@ function updateCookingControls() {
 function showCookResult(dish, fixedFields, headline) {
   const lines = [headline];
 
-  Object.keys(dishFieldLabels).forEach(function(field) {
+  Object.keys(dishFieldLabels).forEach(function (field) {
     lines.push(
-      dishFieldLabels[field] + "：" + dish[field] +
-      (fixedFields.includes(field) ? "（確定）" : "（ランダム）")
+      dishFieldLabels[field] +
+        "：" +
+        dish[field] +
+        (fixedFields.includes(field) ? "（確定）" : "（ランダム）"),
     );
   });
+
+  lines.push("レア度：" + getDishRarity(dish));
+  lines.push("消費食材：" + formatConsumption(getDishConsumption(dish)));
+  lines.push("利益：" + getDishProfit(dish) + " G");
 
   const resultBox = document.getElementById("cookResult");
   resultBox.textContent = lines.join("\n");
@@ -367,25 +593,26 @@ function startDishChoice(existing, result) {
   pendingDish = {
     existing: existing,
     newDish: result.dish,
-    fixedFields: result.fixedFields
+    fixedFields: result.fixedFields,
   };
 
   document.getElementById("dishChoiceName").textContent =
-    "「" + result.dish.name +
+    "「" +
+    result.dish.name +
     "」が、すでにあります。違いを見て、残すほうを選んでください。";
 
   const table = document.getElementById("dishCompareTable");
   table.replaceChildren();
 
   const head = document.createElement("tr");
-  ["項目", "前に作った料理", "今回できた料理"].forEach(function(text) {
+  ["項目", "前に作った料理", "今回できた料理"].forEach(function (text) {
     const th = document.createElement("th");
     th.textContent = text;
     head.appendChild(th);
   });
   table.appendChild(head);
 
-  Object.keys(dishFieldLabels).forEach(function(field) {
+  Object.keys(dishFieldLabels).forEach(function (field) {
     const row = document.createElement("tr");
 
     if (existing[field] !== result.dish[field]) {
@@ -407,6 +634,40 @@ function startDishChoice(existing, result) {
     table.appendChild(row);
   });
 
+  // レア度・消費食材・利益も比べられるようにする
+  [
+    {
+      label: "レア度",
+      oldValue: getDishRarity(existing),
+      newValue: getDishRarity(result.dish),
+    },
+    {
+      label: "消費食材",
+      oldValue: formatConsumption(getDishConsumption(existing)),
+      newValue: formatConsumption(getDishConsumption(result.dish)),
+    },
+    {
+      label: "利益",
+      oldValue: getDishProfit(existing) + " G",
+      newValue: getDishProfit(result.dish) + " G",
+    },
+  ].forEach(function (extra) {
+    const row = document.createElement("tr");
+    if (extra.oldValue !== extra.newValue) {
+      row.className = "diff";
+    }
+    const label = document.createElement("th");
+    label.textContent = extra.label;
+    row.appendChild(label);
+    const oldCell = document.createElement("td");
+    oldCell.textContent = extra.oldValue;
+    row.appendChild(oldCell);
+    const newCell = document.createElement("td");
+    newCell.textContent = extra.newValue;
+    row.appendChild(newCell);
+    table.appendChild(row);
+  });
+
   document.getElementById("cookResult").hidden = true;
   document.getElementById("dishChoiceBox").hidden = false;
   updateCookingControls();
@@ -424,8 +685,10 @@ function resolveDishChoice(keepNew) {
   hideDishChoice();
 
   if (keepNew) {
-    dishes = dishes.filter(function(d) { return d.id !== existing.id; });
-    ownedDishIds = ownedDishIds.filter(function(id) {
+    dishes = dishes.filter(function (d) {
+      return d.id !== existing.id;
+    });
+    ownedDishIds = ownedDishIds.filter(function (id) {
       return id !== existing.id;
     });
 
@@ -434,11 +697,13 @@ function resolveDishChoice(keepNew) {
     showCookResult(
       newDish,
       fixedFields,
-      "「" + newDish.name + "」を、今回できた料理に入れ替えた。"
+      "「" + newDish.name + "」を、今回できた料理に入れ替えた。",
     );
     addLog(
-      day + "日目：同じ名前の料理「" + newDish.name +
-      "」を、今回できた料理に入れ替えた。"
+      day +
+        "日目：同じ名前の料理「" +
+        newDish.name +
+        "」を、今回できた料理に入れ替えた。",
     );
   } else {
     saveGame();
@@ -446,11 +711,15 @@ function resolveDishChoice(keepNew) {
     showCookResult(
       existing,
       [],
-      "前に作った「" + existing.name + "」を残した。（今回の料理は持たなかった）"
+      "前に作った「" +
+        existing.name +
+        "」を残した。（今回の料理は持たなかった）",
     );
     addLog(
-      day + "日目：同じ名前の料理「" + existing.name +
-      "」は、前に作ったほうを残した。"
+      day +
+        "日目：同じ名前の料理「" +
+        existing.name +
+        "」は、前に作ったほうを残した。",
     );
   }
 
@@ -482,7 +751,7 @@ function cookDish() {
 
   if (pendingDish) {
     showCookMessage(
-      "先に、前の料理と今回の料理のどちらを残すか選んでください。"
+      "先に、前の料理と今回の料理のどちらを残すか選んでください。",
     );
     return;
   }
@@ -511,12 +780,19 @@ function cookDish() {
     showCookResult(
       dish,
       result.fixedFields,
-      "「" + dish.name +
-      "」ができたが、すでに持っている料理と全く同じだったので、増えなかった。"
+      "「" +
+        dish.name +
+        "」ができたが、すでに持っている料理と全く同じだったので、増えなかった。",
     );
     addLog(
-      day + "日目：" + ingredient.name + "と" + seasoning.name +
-      "で、すでに持っている「" + dish.name + "」と同じ料理ができた。（増えなかった）"
+      day +
+        "日目：" +
+        ingredient.name +
+        "と" +
+        seasoning.name +
+        "で、すでに持っている「" +
+        dish.name +
+        "」と同じ料理ができた。（増えなかった）",
     );
     updateCookingControls();
     return;
@@ -525,9 +801,14 @@ function cookDish() {
   // 名前は同じで、中身が違う料理：どちらを残すか選んでもらう
   if (existing) {
     addLog(
-      day + "日目：" + ingredient.name + "と" + seasoning.name +
-      "で、同じ名前の料理「" + dish.name +
-      "」ができた。どちらを残すか選んでください。"
+      day +
+        "日目：" +
+        ingredient.name +
+        "と" +
+        seasoning.name +
+        "で、同じ名前の料理「" +
+        dish.name +
+        "」ができた。どちらを残すか選んでください。",
     );
     startDishChoice(existing, result);
     return;
@@ -536,15 +817,17 @@ function cookDish() {
   // 新しい名前の料理：そのまま手持ちに加える
   addGeneratedDish(dish);
 
-  showCookResult(
-    dish,
-    result.fixedFields,
-    "「" + dish.name + "」ができた。"
-  );
+  showCookResult(dish, result.fixedFields, "「" + dish.name + "」ができた。");
 
   addLog(
-    day + "日目：" + ingredient.name + "と" + seasoning.name +
-    "で、料理「" + dish.name + "」を作った。"
+    day +
+      "日目：" +
+      ingredient.name +
+      "と" +
+      seasoning.name +
+      "で、料理「" +
+      dish.name +
+      "」を作った。",
   );
 
   updateCookingControls();
