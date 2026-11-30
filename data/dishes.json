@@ -5,7 +5,10 @@
     "main": "肉",
     "richness": "こってり",
     "cooking": "汁物",
-    "style": "素朴"
+    "style": "素朴",
+    "rarity": 5,
+    "consumption": { "meat": 6, "fish": 0, "grain": 2, "vegetable": 2 },
+    "profit": 300
   },
   {
     "id": "grilled_fish",
@@ -13,7 +16,10 @@
     "main": "魚",
     "richness": "あっさり",
     "cooking": "焼き物",
-    "style": "精緻"
+    "style": "精緻",
+    "rarity": 2,
+    "consumption": { "meat": 0, "fish": 4, "grain": 0, "vegetable": 1 },
+    "profit": 100
   },
   {
     "id": "grain_stew",
@@ -21,7 +27,10 @@
     "main": "穀物",
     "richness": "普通",
     "cooking": "煮込み",
-    "style": "豪快"
+    "style": "豪快",
+    "rarity": 1,
+    "consumption": { "meat": 0, "fish": 0, "grain": 2, "vegetable": 1 },
+    "profit": 45
   },
   {
     "id": "veggie_salad",
@@ -29,6 +38,9 @@
     "main": "野菜",
     "richness": "濃いめ",
     "cooking": "生",
-    "style": "前衛的"
+    "style": "前衛的",
+    "rarity": 3,
+    "consumption": { "meat": 0, "fish": 0, "grain": 2, "vegetable": 5 },
+    "profit": 175
   }
 ]
