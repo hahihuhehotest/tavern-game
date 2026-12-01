@@ -6,7 +6,9 @@
 // ===== 売上・利益 =====
 // 利益のルール：注文されたものだけ、そのまま利益になる（好物かどうかは金額に影響しない）。
 // 料理の利益は dishes.js の getDishProfit(dish)（レア度・消費から計算済み）。
-// 酒の利益は drinks の profit。1人の注文は来店時に1回だけ数える（talkTo では数えない）。
+// 酒の利益は1人分あたりで、マスターの profit を使う（getDrinkProfit）。
+// 仕入れ値は1本あたりで、マスターの cost を仕入れのときに支払う（morning.js）。
+// 1人の注文は来店時に1回だけ数える（talkTo では数えない）。
 // そのときに倉庫から1人分減らす（consumeDrinkServing）。残りが無ければ酒の注文は無し扱い。
 // その日の合計は openTavern() でリセットし、endDay() で精算ログを出す。
 var todaysSales = {
@@ -21,8 +23,9 @@ function resetTodaysSales() {
   todaysSales = { dish: 0, drink: 0, total: 0, dishOrders: 0, drinkOrders: 0 };
 }
 
+// 酒1人分あたりの利益。マスターの profit をそのまま使う（金額はマスターで決める）
+// profit が無い酒は 0
 function getDrinkProfit(drink) {
-  // 酒マスターに profit がまだ無い場合は 0。後で酒にも利益を付けたらここが拾う
   return drink && typeof drink.profit === "number" ? drink.profit : 0;
 }
 
@@ -179,9 +182,8 @@ function drinkToText(drink) {
     countDrinkBottles(drink.id) +
     "本）\n" +
     "利益：" +
-    (typeof drink.profit === "number"
-      ? drink.profit + " G"
-      : "未設定（酒マスターに profit が無いため 0 Gとして扱う）")
+    getDrinkProfit(drink) +
+    " G（1人分あたり）"
   );
 }
 
