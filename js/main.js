@@ -5,35 +5,46 @@
 // ボタンなどの登録
 function setupEventListeners() {
   // 営業準備
-  document.getElementById("openTavernButton").addEventListener("click", openTavern);
+  document
+    .getElementById("openTavernButton")
+    .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
 
   // 仕込み
   document.getElementById("cookButton").addEventListener("click", cookDish);
-  document.getElementById("finishCookingButton").addEventListener("click", finishCooking);
+  document
+    .getElementById("finishCookingButton")
+    .addEventListener("click", finishCooking);
 
   // 同じ名前の料理ができたときの、選択ボタン
-  document.getElementById("keepOldDishButton").addEventListener(
-    "click",
-    function() { resolveDishChoice(false); }
-  );
+  document
+    .getElementById("keepOldDishButton")
+    .addEventListener("click", function () {
+      resolveDishChoice(false);
+    });
 
-  document.getElementById("keepNewDishButton").addEventListener(
-    "click",
-    function() { resolveDishChoice(true); }
-  );
+  document
+    .getElementById("keepNewDishButton")
+    .addEventListener("click", function () {
+      resolveDishChoice(true);
+    });
 
   // 市場・商会から営業準備へ進むボタン
-  document.getElementById("finishMarketButton").addEventListener("click", finishMarket);
-  document.getElementById("finishCommerceButton").addEventListener("click", finishCommerce);
+  document
+    .getElementById("finishMarketButton")
+    .addEventListener("click", finishMarket);
+  document
+    .getElementById("finishCommerceButton")
+    .addEventListener("click", finishCommerce);
 
   // 食材・調味料を選び直したときに、説明を更新する
-  ["ingredientSelect", "seasoningSelect"].forEach(function(id) {
+  ["ingredientSelect", "seasoningSelect"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", updateCookDetails);
   });
 
-  // 料理・飲み物を選び直したときに、メニューの表示を更新する
-  ["dishSelect", "drinkSelect"].forEach(function(id) {
+  // 料理を選び直したときに、メニューの表示を更新する
+  // （酒は選ぶものではなくなったので、対象は料理だけ）
+  ["dishSelect"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", updateMenuPreview);
   });
 }
@@ -62,25 +73,43 @@ async function initGame() {
     updateStatus();
 
     addLog(
-      "データを読み込みました。（冒険者" + adventurers.length +
-      "人、食材" + ingredients.length +
-      "種、調味料" + seasonings.length +
-      "種、飲み物" + drinks.length + "種）"
+      "データを読み込みました。（冒険者" +
+        adventurers.length +
+        "人、食材" +
+        ingredients.length +
+        "種、調味料" +
+        seasonings.length +
+        "種、飲み物" +
+        drinks.length +
+        "種）",
     );
 
     addLog(
-      (isNewGame ? "新しいゲームを始めました。" : "前回の続きから始めました。") +
-      "（" + day + "日目、所持金 " + money + " G、借金 " + debt + " G）"
+      (isNewGame
+        ? "新しいゲームを始めました。"
+        : "前回の続きから始めました。") +
+        "（" +
+        day +
+        "日目、所持金 " +
+        money +
+        " G、借金 " +
+        debt +
+        " G）",
     );
 
     addLog(
-      "持っている食材：" + ownedIngredientIds.length +
-      "種、調味料：" + ownedSeasoningIds.length +
-      "種、酒：" + ownedDrinkIds.length +
-      "種、料理：" + getOwnedDishes().length + "品。"
+      "持っている食材：" +
+        ownedIngredientIds.length +
+        "種、調味料：" +
+        ownedSeasoningIds.length +
+        "種、酒：" +
+        ownedDrinkIds.length +
+        "種、料理：" +
+        getOwnedDishes().length +
+        "品。",
     );
 
-    dataWarnings.forEach(function(warning) {
+    dataWarnings.forEach(function (warning) {
       addLog("【データ警告】" + warning);
     });
   } catch (error) {
@@ -90,9 +119,13 @@ async function initGame() {
     document.getElementById("loadErrorMessage").textContent = error.message;
 
     [
-      "morningSection", "cookingSection", "marketSection",
-      "commerceSection", "preparationSection", "tavernSection"
-    ].forEach(function(id) {
+      "morningSection",
+      "cookingSection",
+      "marketSection",
+      "commerceSection",
+      "preparationSection",
+      "tavernSection",
+    ].forEach(function (id) {
       document.getElementById(id).hidden = true;
     });
 
