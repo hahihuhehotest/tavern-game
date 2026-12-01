@@ -4,6 +4,7 @@
 // セーブデータは1つにまとめて保存する（state）：
 //   player      ：日数、所持金、借金、評判
 //   items       ：食材・調味料・酒ごとの { unlocked（解禁）, owned（所持） }
+//   drinkWarehouse：酒の倉庫。10スロット、各スロットに酒瓶1本（1本＝10人分）
 //   dishes      ：作った料理
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
 //   flags       ：全体のフラグ（まだ使っていない）
@@ -57,32 +58,173 @@ let ownedDishIds = [];
 
 function isInitialOwnedDrink(id) {
   if (INITIAL_OWNED_DRINKS === "all") return true;
-  return Array.isArray(INITIAL_OWNED_DRINKS) && INITIAL_OWNED_DRINKS.includes(id);
+  return (
+    Array.isArray(INITIAL_OWNED_DRINKS) && INITIAL_OWNED_DRINKS.includes(id)
+  );
+}
+
+// ===== 酒の倉庫 =====
+// 酒は料理と違い、在庫（瓶）で管理する。B方式：瓶1本で1スロットを使う。
+// 倉庫は10スロット、最大で酒瓶10本まで（全部違う種類なら10種類まで）。
+// 1本は10人分。注文で1人分減り、0になった瓶はスロットから消える。
+// 仕入れのタイミングは食材と同じ（朝の行動）。仕入れたら addDrinkBottle() で倉庫に入れる。
+const DRINK_WAREHOUSE_SLOTS = 10;
+const DRINK_SERVINGS_PER_BOTTLE = 10;
+
+function createEmptyDrinkWarehouse() {
+  return Array(DRINK_WAREHOUSE_SLOTS).fill(null);
+}
+
+// 倉庫の空きスロットに瓶を1本置く（保存はしない、内部用）。置けたら true
+function placeDrinkBottle(warehouse, drinkId) {
+  const index = warehouse.indexOf(null);
+  if (index === -1) return false;
+  warehouse[index] = {
+    drinkId: drinkId,
+    servingsLeft: DRINK_SERVINGS_PER_BOTTLE,
+  };
+  return true;
+}
+
+// 保存データの倉庫を整える。倉庫そのものが無い古いセーブでは、
+// 持っている酒から1本ずつ入れて引き継ぐ（全部飲み切った空の倉庫は、そのまま空にする）
+function normalizeDrinkWarehouse(raw, fallbackOwnedDrinkIds) {
+  const warehouse = createEmptyDrinkWarehouse();
+
+  if (Array.isArray(raw)) {
+    for (let i = 0; i < Math.min(raw.length, DRINK_WAREHOUSE_SLOTS); i++) {
+      const entry = raw[i];
+      if (!isPlainObject(entry)) continue;
+      if (
+        !drinks.some(function (d) {
+          return d.id === entry.drinkId;
+        })
+      )
+        continue;
+      if (
+        !Number.isInteger(entry.servingsLeft) ||
+        entry.servingsLeft < 1 ||
+        entry.servingsLeft > DRINK_SERVINGS_PER_BOTTLE
+      ) {
+        continue;
+      }
+      warehouse[i] = {
+        drinkId: entry.drinkId,
+        servingsLeft: entry.servingsLeft,
+      };
+    }
+    return warehouse;
+  }
+
+  (fallbackOwnedDrinkIds || []).forEach(function (id) {
+    placeDrinkBottle(warehouse, id);
+  });
+  return warehouse;
+}
+
+function getDrinkWarehouse() {
+  if (!state || !Array.isArray(state.drinkWarehouse))
+    return createEmptyDrinkWarehouse();
+  return state.drinkWarehouse;
+}
+
+function isDrinkWarehouseFull() {
+  return getDrinkWarehouse().indexOf(null) === -1;
+}
+
+// その酒の残り（瓶の本数と、合計の人分）
+function countDrinkBottles(drinkId) {
+  return getDrinkWarehouse().filter(function (slot) {
+    return slot && slot.drinkId === drinkId;
+  }).length;
+}
+
+function getDrinkServingsLeft(drinkId) {
+  return getDrinkWarehouse().reduce(function (sum, slot) {
+    return sum + (slot && slot.drinkId === drinkId ? slot.servingsLeft : 0);
+  }, 0);
+}
+
+// 倉庫に入っている酒のID一覧（重複なし、残りがあるものだけ）
+function getWarehouseDrinkIds() {
+  const ids = [];
+  getDrinkWarehouse().forEach(function (slot) {
+    if (slot && slot.servingsLeft > 0 && !ids.includes(slot.drinkId)) {
+      ids.push(slot.drinkId);
+    }
+  });
+  return ids;
+}
+
+// 酒瓶を1本、倉庫に仕入れる。倉庫が一杯か、無い酒なら false
+function addDrinkBottle(drinkId) {
+  if (!state) return false;
+  if (
+    !drinks.some(function (d) {
+      return d.id === drinkId;
+    })
+  )
+    return false;
+  if (!placeDrinkBottle(getDrinkWarehouse(), drinkId)) return false;
+
+  const record = state.items && state.items.drinks[drinkId];
+  if (record) {
+    record.owned = true;
+    record.unlocked = true;
+  }
+  refreshOwnedLists();
+  saveGame();
+  return true;
+}
+
+// 酒を1人分出す。出した瓶が空になったらスロットを空ける。出せなければ false
+function consumeDrinkServing(drinkId) {
+  if (!state) return false;
+  const warehouse = getDrinkWarehouse();
+  const slot = warehouse.find(function (s) {
+    return s && s.drinkId === drinkId && s.servingsLeft > 0;
+  });
+  if (!slot) return false;
+
+  slot.servingsLeft--;
+  if (slot.servingsLeft <= 0) {
+    warehouse[warehouse.indexOf(slot)] = null;
+  }
+  saveGame();
+  return true;
 }
 
 // 新しいゲームの、最初の状態を作る
 function createNewState() {
   const items = { ingredients: {}, seasonings: {}, drinks: {} };
 
-  ingredients.forEach(function(item) {
+  ingredients.forEach(function (item) {
     items.ingredients[item.id] = {
       unlocked: true,
-      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY
+      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY,
     };
   });
 
-  seasonings.forEach(function(item) {
+  seasonings.forEach(function (item) {
     items.seasonings[item.id] = {
       unlocked: true,
-      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY
+      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY,
     };
   });
 
-  drinks.forEach(function(item) {
+  drinks.forEach(function (item) {
     items.drinks[item.id] = {
       unlocked: true,
-      owned: isInitialOwnedDrink(item.id)
+      owned: isInitialOwnedDrink(item.id),
     };
+  });
+
+  // 最初から持っている酒は、倉庫に1本ずつ入れておく（10本まで）
+  const drinkWarehouse = createEmptyDrinkWarehouse();
+  drinks.forEach(function (item) {
+    if (isInitialOwnedDrink(item.id)) {
+      placeDrinkBottle(drinkWarehouse, item.id);
+    }
   });
 
   return {
@@ -91,13 +233,14 @@ function createNewState() {
       day: 1,
       money: INITIAL_MONEY,
       debt: INITIAL_DEBT,
-      reputation: INITIAL_REPUTATION
+      reputation: INITIAL_REPUTATION,
     },
     items: items,
+    drinkWarehouse: drinkWarehouse,
     dishes: { counter: 0, list: [] },
     adventurers: {},
     flags: {},
-    world: { activeEffects: [] }
+    world: { activeEffects: [] },
   };
 }
 
@@ -117,7 +260,9 @@ function normalizeState(saved) {
     day: Number.isInteger(p.day) && p.day >= 1 ? p.day : 1,
     money: Number.isFinite(p.money) ? p.money : INITIAL_MONEY,
     debt: Number.isFinite(p.debt) && p.debt >= 0 ? p.debt : INITIAL_DEBT,
-    reputation: Number.isFinite(p.reputation) ? p.reputation : INITIAL_REPUTATION
+    reputation: Number.isFinite(p.reputation)
+      ? p.reputation
+      : INITIAL_REPUTATION,
   };
 
   const savedItems = isPlainObject(s.items) ? s.items : {};
@@ -126,26 +271,41 @@ function normalizeState(saved) {
   [
     ["ingredients", ingredients],
     ["seasonings", seasonings],
-    ["drinks", drinks]
-  ].forEach(function(pair) {
+    ["drinks", drinks],
+  ].forEach(function (pair) {
     const kind = pair[0];
     const master = pair[1];
     const savedKind = isPlainObject(savedItems[kind]) ? savedItems[kind] : {};
 
-    master.forEach(function(item) {
-      const record = isPlainObject(savedKind[item.id]) ? savedKind[item.id] : {};
+    master.forEach(function (item) {
+      const record = isPlainObject(savedKind[item.id])
+        ? savedKind[item.id]
+        : {};
 
       result.items[kind][item.id] = {
         unlocked: typeof record.unlocked === "boolean" ? record.unlocked : true,
-        owned: typeof record.owned === "boolean" ? record.owned : false
+        owned: typeof record.owned === "boolean" ? record.owned : false,
       };
     });
   });
 
+  // 酒の倉庫（無い古いセーブでは、持っている酒から引き継ぐ）
+  const ownedDrinkIdsForFallback = drinks
+    .filter(function (item) {
+      return result.items.drinks[item.id].owned;
+    })
+    .map(function (item) {
+      return item.id;
+    });
+  result.drinkWarehouse = normalizeDrinkWarehouse(
+    s.drinkWarehouse,
+    ownedDrinkIdsForFallback,
+  );
+
   const savedDishes = isPlainObject(s.dishes) ? s.dishes : {};
   result.dishes = {
     counter: Number.isInteger(savedDishes.counter) ? savedDishes.counter : 0,
-    list: Array.isArray(savedDishes.list) ? savedDishes.list : []
+    list: Array.isArray(savedDishes.list) ? savedDishes.list : [],
   };
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
@@ -153,7 +313,7 @@ function normalizeState(saved) {
 
   result.world = Object.assign(
     { activeEffects: [] },
-    isPlainObject(s.world) ? s.world : {}
+    isPlainObject(s.world) ? s.world : {},
   );
 
   if (!Array.isArray(result.world.activeEffects)) {
@@ -185,7 +345,7 @@ function ensureAdventurerState(a) {
 
   const k = s.knowledge;
 
-  abilityFields.concat(personalityFields).forEach(function(field) {
+  abilityFields.concat(personalityFields).forEach(function (field) {
     const stage = k[field.key];
 
     if (!Number.isInteger(stage) || stage < 0 || stage > 3) {
@@ -194,7 +354,7 @@ function ensureAdventurerState(a) {
   });
 
   // 性格（勇敢さ・判断傾向）は1回で確定するので、途中段階のものは確定に直す
-  personalityFields.forEach(function(field) {
+  personalityFields.forEach(function (field) {
     if (k[field.key] > 0) {
       k[field.key] = 3;
     }
@@ -204,12 +364,12 @@ function ensureAdventurerState(a) {
   // 項目ごと・値ごとに、判明した評価点を保存する（未判明は null）
   // 例：foodPref.main = { "肉": 5, "魚": null, "穀物": null, "野菜": null }
   // 保存してある評価点が、今の冒険者データの評価点と違う場合は、未判明に戻す
-  PREF_CATEGORY_NAMES.forEach(function(category) {
+  PREF_CATEGORY_NAMES.forEach(function (category) {
     const info = PREF_CATEGORIES[category];
     const savedStore = k[info.storeKey];
     const store = {};
 
-    Object.keys(info.values).forEach(function(key) {
+    Object.keys(info.values).forEach(function (key) {
       const savedEntry =
         isPlainObject(savedStore) && isPlainObject(savedStore[key])
           ? savedStore[key]
@@ -217,14 +377,12 @@ function ensureAdventurerState(a) {
 
       const entry = {};
 
-      info.values[key].forEach(function(value) {
+      info.values[key].forEach(function (value) {
         const rating = savedEntry[value];
         const actual = a.preferences[category][key][value];
 
         entry[value] =
-          VALID_RATINGS.includes(rating) && rating === actual
-            ? rating
-            : null;
+          VALID_RATINGS.includes(rating) && rating === actual ? rating : null;
       });
 
       store[key] = entry;
@@ -242,13 +400,13 @@ function ensureOwnedStarters() {
   function ensureOne(kind, list) {
     if (list.length === 0) return;
 
-    const hasOwned = list.some(function(item) {
+    const hasOwned = list.some(function (item) {
       return state.items[kind][item.id].owned;
     });
 
     if (hasOwned) return;
 
-    const lowest = list.slice().sort(function(a, b) {
+    const lowest = list.slice().sort(function (a, b) {
       const ra = typeof a.rarity === "number" ? a.rarity : 0;
       const rb = typeof b.rarity === "number" ? b.rarity : 0;
       return ra - rb;
@@ -260,14 +418,38 @@ function ensureOwnedStarters() {
   ensureOne("ingredients", ingredients);
   ensureOne("seasonings", seasonings);
   ensureOne("drinks", drinks);
+
+  // 倉庫が空っぽなら、持っている酒のうち一番レア度の低いものを1本入れておく
+  if (
+    state.drinkWarehouse &&
+    getDrinkWarehouse().every(function (slot) {
+      return slot === null;
+    })
+  ) {
+    const ownedDrinks = drinks.filter(function (item) {
+      return state.items.drinks[item.id] && state.items.drinks[item.id].owned;
+    });
+    if (ownedDrinks.length > 0) {
+      const lowest = ownedDrinks.slice().sort(function (a, b) {
+        const ra = typeof a.rarity === "number" ? a.rarity : 0;
+        const rb = typeof b.rarity === "number" ? b.rarity : 0;
+        return ra - rb;
+      })[0];
+      placeDrinkBottle(state.drinkWarehouse, lowest.id);
+    }
+  }
 }
 
 // state の所持情報から、持っているもののIDの一覧を作り直す
 function refreshOwnedLists() {
   function ownedIds(kind, list) {
     return list
-      .filter(function(item) { return state.items[kind][item.id].owned; })
-      .map(function(item) { return item.id; });
+      .filter(function (item) {
+        return state.items[kind][item.id].owned;
+      })
+      .map(function (item) {
+        return item.id;
+      });
   }
 
   ownedIngredientIds = ownedIds("ingredients", ingredients);
@@ -286,15 +468,21 @@ function isItemUnlocked(kind, id) {
 }
 
 // 食材・調味料・酒を、1つ手に入れる（kind：ingredients、seasonings、drinks）
+// 酒の場合は「手に入れる＝倉庫に瓶を1本仕入れる」。倉庫が一杯なら false を返す
 function giveItem(kind, id) {
+  if (kind === "drinks") {
+    return addDrinkBottle(id);
+  }
+
   const record = state.items[kind][id];
-  if (!record) return;
+  if (!record) return false;
 
   record.owned = true;
   record.unlocked = true;
 
   refreshOwnedLists();
   saveGame();
+  return true;
 }
 
 // 保存してある、作った料理を読み込んで、手持ちに加える
@@ -302,12 +490,12 @@ function loadGeneratedDishesFromState() {
   let maxCounter = state.dishes.counter;
   let skipped = 0;
 
-  state.dishes.list.forEach(function(d) {
+  state.dishes.list.forEach(function (d) {
     const valid =
       d &&
       typeof d.id === "string" &&
       typeof d.name === "string" &&
-      Object.keys(validDishValues).every(function(key) {
+      Object.keys(validDishValues).every(function (key) {
         return validDishValues[key].includes(d[key]);
       });
 
@@ -316,7 +504,11 @@ function loadGeneratedDishesFromState() {
       return;
     }
 
-    if (dishes.some(function(x) { return x.id === d.id; })) {
+    if (
+      dishes.some(function (x) {
+        return x.id === d.id;
+      })
+    ) {
       return;
     }
 
@@ -329,7 +521,10 @@ function loadGeneratedDishesFromState() {
       style: d.style,
       generated: true,
       ingredientId: d.ingredientId || "",
-      seasoningId: d.seasoningId || ""
+      seasoningId: d.seasoningId || "",
+      rarity: typeof d.rarity === "number" ? d.rarity : undefined,
+      consumption: isPlainObject(d.consumption) ? d.consumption : undefined,
+      profit: typeof d.profit === "number" ? d.profit : undefined,
     });
     ownedDishIds.push(d.id);
 
@@ -343,8 +538,9 @@ function loadGeneratedDishesFromState() {
 
   if (skipped > 0) {
     dataWarnings.push(
-      "保存してあった、作った料理のうち " + skipped +
-      " 品は、今のデータの値と合わなかったため、読み込みませんでした。"
+      "保存してあった、作った料理のうち " +
+        skipped +
+        " 品は、今のデータの値と合わなかったため、読み込みませんでした。",
     );
   }
 }
@@ -362,10 +558,10 @@ function saveGame() {
 
   state.dishes.counter = generatedCounter;
   state.dishes.list = dishes
-    .filter(function(d) {
+    .filter(function (d) {
       return d.generated && ownedDishIds.includes(d.id);
     })
-    .map(function(d) {
+    .map(function (d) {
       return {
         id: d.id,
         name: d.name,
@@ -374,7 +570,10 @@ function saveGame() {
         cooking: d.cooking,
         style: d.style,
         ingredientId: d.ingredientId || "",
-        seasoningId: d.seasoningId || ""
+        seasoningId: d.seasoningId || "",
+        rarity: typeof d.rarity === "number" ? d.rarity : undefined,
+        consumption: isPlainObject(d.consumption) ? d.consumption : undefined,
+        profit: typeof d.profit === "number" ? d.profit : undefined,
       };
     });
 
@@ -414,8 +613,12 @@ function loadGame() {
   // 冒険者ごとの状態（データから消えた冒険者は外す）
   knowledge = {};
 
-  Object.keys(state.adventurers).forEach(function(id) {
-    if (!adventurers.some(function(a) { return a.id === id; })) {
+  Object.keys(state.adventurers).forEach(function (id) {
+    if (
+      !adventurers.some(function (a) {
+        return a.id === id;
+      })
+    ) {
       delete state.adventurers[id];
     }
   });
@@ -448,7 +651,7 @@ function resetKnowledge() {
     return;
   }
 
-  adventurers.forEach(function(a) {
+  adventurers.forEach(function (a) {
     if (isPlainObject(state.adventurers[a.id])) {
       state.adventurers[a.id].knowledge = {};
     }
@@ -464,20 +667,28 @@ function resetKnowledge() {
 
 // 所持品をリセットする（持っている食材・調味料・酒を最初の状態に戻し、作った料理も消す）
 function resetOwnedItems() {
-  if (!confirm(
-    "持っている食材・調味料・酒を最初の状態に戻し、作った料理もすべて消します。よろしいですか？"
-  )) {
+  if (
+    !confirm(
+      "持っている食材・調味料・酒を最初の状態に戻し、作った料理もすべて消します。よろしいですか？",
+    )
+  ) {
     return;
   }
 
-  state.items = createNewState().items;
+  const freshState = createNewState();
+  state.items = freshState.items;
+  state.drinkWarehouse = freshState.drinkWarehouse;
   ensureOwnedStarters();
   refreshOwnedLists();
 
   // 作った料理を消す
-  dishes = dishes.filter(function(d) { return !d.generated; });
-  ownedDishIds = ownedDishIds.filter(function(id) {
-    return dishes.some(function(d) { return d.id === id; });
+  dishes = dishes.filter(function (d) {
+    return !d.generated;
+  });
+  ownedDishIds = ownedDishIds.filter(function (id) {
+    return dishes.some(function (d) {
+      return d.id === id;
+    });
   });
   generatedCounter = 0;
   pendingDish = null;
@@ -488,7 +699,9 @@ function resetOwnedItems() {
   renderDrinkSelect();
   updateMenuPreview();
 
-  addLog("持っている食材・調味料・酒を最初の状態に戻し、作った料理を消しました。");
+  addLog(
+    "持っている食材・調味料・酒を最初の状態に戻し、作った料理を消しました。",
+  );
 
   if (phase === "cooking") {
     updateCookingScreen();
@@ -497,9 +710,11 @@ function resetOwnedItems() {
 
 // セーブデータをすべて消して、最初からやり直す
 function resetAllGame() {
-  if (!confirm(
-    "セーブデータをすべて消して、最初からやり直します。よろしいですか？"
-  )) {
+  if (
+    !confirm(
+      "セーブデータをすべて消して、最初からやり直します。よろしいですか？",
+    )
+  ) {
     return;
   }
 
