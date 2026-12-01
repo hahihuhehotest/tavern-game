@@ -78,6 +78,7 @@ function morning(action) {
 // 食材・調味料から、ランダムに1つ手に入れる
 // 酒も同じタイミングで仕入れる：解禁されている酒からランダムに1本、倉庫に入れる
 // （酒は瓶が消耗品なので、すでに持っている種類でも候補になる。倉庫が一杯なら候補にしない）
+// 酒は仕入れ値（マスターの cost、1本あたり）を支払う。お金が足りない酒は候補にしない
 // 手に入れたものを返す（買えるものがなければ null）
 function buyRandomMaterial() {
   const candidates = [];
@@ -113,7 +114,12 @@ function buyRandomMaterial() {
   if (!isDrinkWarehouseFull()) {
     drinks.forEach(function (item) {
       const rarity = typeof item.rarity === "number" ? item.rarity : 0;
-      if (rarity <= SHOPPING_MAX_RARITY && isItemUnlocked("drinks", item.id)) {
+      const cost = typeof item.cost === "number" ? item.cost : 0;
+      if (
+        rarity <= SHOPPING_MAX_RARITY &&
+        isItemUnlocked("drinks", item.id) &&
+        money >= cost
+      ) {
         candidates.push({
           kind: "drinks",
           kindLabel: "酒",
@@ -132,6 +138,12 @@ function buyRandomMaterial() {
   // 酒は倉庫に入れる。万一入らなかった（一杯になった）場合は、買えなかったことにする
   if (giveItem(picked.kind, picked.item.id) === false) {
     return null;
+  }
+
+  // 酒は仕入れ値を支払う（食材・調味料は今まで通り無料）
+  if (picked.kind === "drinks" && typeof picked.item.cost === "number") {
+    money -= picked.item.cost;
+    updateStatus();
   }
 
   return picked;
@@ -336,6 +348,9 @@ function chooseMarketOption(option) {
         "」（レア度" +
         bought.item.rarity +
         "）を1本手に入れた。" +
+        (typeof bought.item.cost === "number"
+          ? "仕入れ値" + bought.item.cost + " Gを支払った。"
+          : "") +
         "倉庫に入れた（その酒の残りは合計" +
         getDrinkServingsLeft(bought.item.id) +
         "人分・" +
@@ -416,7 +431,8 @@ function buyRareIngredient() {
 // 商会の「酒を仕入れる」：解禁されていて、レア度が PURCHASE_MIN_RARITY 以上
 // PURCHASE_MAX_RARITY 以下の酒から、ランダムに1本、倉庫に仕入れる
 // 酒は消耗品なので、すでに持っている種類でも仕入れられる（食材と違うところ）
-// 仕入れた酒を返す（仕入れられるものがない・倉庫が一杯なら null）
+// 仕入れ値（マスターの cost、1本あたり）を支払う。お金が足りない酒は候補にしない
+// 仕入れた酒を返す（仕入れられるものがない・買えない・倉庫が一杯なら null）
 function buyDrinkBottle() {
   if (isDrinkWarehouseFull()) {
     return null;
@@ -424,10 +440,12 @@ function buyDrinkBottle() {
 
   const candidates = drinks.filter(function (item) {
     const rarity = typeof item.rarity === "number" ? item.rarity : 0;
+    const cost = typeof item.cost === "number" ? item.cost : 0;
     return (
       rarity >= PURCHASE_MIN_RARITY &&
       rarity <= PURCHASE_MAX_RARITY &&
-      isItemUnlocked("drinks", item.id)
+      isItemUnlocked("drinks", item.id) &&
+      money >= cost
     );
   });
 
@@ -441,7 +459,25 @@ function buyDrinkBottle() {
     return null;
   }
 
+  if (typeof picked.cost === "number") {
+    money -= picked.cost;
+    updateStatus();
+  }
+
   return picked;
+}
+
+// 商会で仕入れられる範囲の酒が1つでもあるか（お金は見ない）
+// 「買える酒が無い」のか「お金が足りない」のかを、メッセージで言い分けるために使う
+function hasPurchasableDrinkInRange() {
+  return drinks.some(function (item) {
+    const rarity = typeof item.rarity === "number" ? item.rarity : 0;
+    return (
+      rarity >= PURCHASE_MIN_RARITY &&
+      rarity <= PURCHASE_MAX_RARITY &&
+      isItemUnlocked("drinks", item.id)
+    );
+  });
 }
 
 // 商会の画面を開いたときの準備（選択肢を出し、結果と融資の画面は隠す）
@@ -522,7 +558,11 @@ function chooseCommerceOption(option) {
         bought.name +
         "」（レア度" +
         bought.rarity +
-        "）を1本仕入れた。倉庫に入れた（その酒の残りは合計" +
+        "）を1本仕入れた。" +
+        (typeof bought.cost === "number"
+          ? "仕入れ値" + bought.cost + " Gを支払った。"
+          : "") +
+        "倉庫に入れた（その酒の残りは合計" +
         getDrinkServingsLeft(bought.id) +
         "人分・" +
         countDrinkBottles(bought.id) +
@@ -530,6 +570,8 @@ function chooseCommerceOption(option) {
         (bought.description ? "\n" + bought.description : "");
     } else if (isDrinkWarehouseFull()) {
       message = "酒の倉庫が一杯です。（10本まで）";
+    } else if (hasPurchasableDrinkInRange()) {
+      message = "仕入れられる酒はあるが、お金が足りない。";
     } else {
       message =
         "商会に行ったが、仕入れられる酒（レア度" +
