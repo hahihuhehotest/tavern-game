@@ -1,244 +1,267 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>酒場経営ゲーム</title>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>酒場経営ゲーム</title>
 
-  <!-- エラー表示用（これが先に動くので、あとのファイルにエラーがあっても表示できる） -->
-  <script>
-    function showFatalError(message) {
-      var box = document.getElementById("fatalError");
-      if (!box) return;
+    <!-- エラー表示用（これが先に動くので、あとのファイルにエラーがあっても表示できる） -->
+    <script>
+      function showFatalError(message) {
+        var box = document.getElementById("fatalError");
+        if (!box) return;
 
-      var text = "【エラー】" + message;
+        var text = "【エラー】" + message;
 
-      if (box.hidden) {
-        box.hidden = false;
-        box.textContent = text;
-      } else {
-        box.textContent = box.textContent + "\n\n" + text;
+        if (box.hidden) {
+          box.hidden = false;
+          box.textContent = text;
+        } else {
+          box.textContent = box.textContent + "\n\n" + text;
+        }
       }
-    }
 
-    window.addEventListener("error", function(event) {
-      var file = (event.filename || "").split("?")[0].split("/").pop();
+      window.addEventListener("error", function (event) {
+        var file = (event.filename || "").split("?")[0].split("/").pop();
 
-      showFatalError(
-        event.message +
-        "\n（" + (file || "index.html") + " の " +
-        (event.lineno || "?") + " 行目付近）"
-      );
-    });
+        showFatalError(
+          event.message +
+            "\n（" +
+            (file || "index.html") +
+            " の " +
+            (event.lineno || "?") +
+            " 行目付近）",
+        );
+      });
 
-    window.addEventListener("unhandledrejection", function(event) {
-      var reason = event.reason;
+      window.addEventListener("unhandledrejection", function (event) {
+        var reason = event.reason;
 
-      showFatalError(
-        "処理中にエラーが起きました：" +
-        (reason && reason.message ? reason.message : String(reason))
-      );
-    });
-  </script>
-</head>
-<body>
-  <p id="fatalError" class="error" hidden></p>
+        showFatalError(
+          "処理中にエラーが起きました：" +
+            (reason && reason.message ? reason.message : String(reason)),
+        );
+      });
+    </script>
+  </head>
+  <body>
+    <p id="fatalError" class="error" hidden></p>
 
-  <h1>酒場経営ゲーム</h1>
-  <p id="versionLabel"></p>
+    <h1>酒場経営ゲーム</h1>
+    <p id="versionLabel"></p>
 
-  <section>
-    <h2>酒場の状態</h2>
-    <p>日数：<span id="day">1</span>日目</p>
-    <p>所持金：<span id="money">1000</span> G</p>
-    <p>借金：<span id="debt">0</span> G</p>
-    <p>評判：<span id="reputation">0</span></p>
-    <p>現在の段階：<span id="phase" class="status">読み込み中</span></p>
-    <p id="saveStatus" class="save-status">ゲームの状態は、自動で保存されます。</p>
-    <button onclick="resetKnowledge()">調査情報をリセット</button>
-    <button onclick="resetOwnedItems()">所持品をリセット</button>
-    <button onclick="resetAllGame()">最初からやり直す</button>
-  </section>
+    <section>
+      <h2>酒場の状態</h2>
+      <p>日数：<span id="day">1</span>日目</p>
+      <p>所持金：<span id="money">1000</span> G</p>
+      <p>借金：<span id="debt">0</span> G</p>
+      <p>評判：<span id="reputation">0</span></p>
+      <p>現在の段階：<span id="phase" class="status">読み込み中</span></p>
+      <p id="saveStatus" class="save-status">
+        ゲームの状態は、自動で保存されます。
+      </p>
+      <button onclick="resetKnowledge()">調査情報をリセット</button>
+      <button onclick="resetOwnedItems()">所持品をリセット</button>
+      <button onclick="resetAllGame()">最初からやり直す</button>
+    </section>
 
-  <section id="loadError" hidden>
-    <h2>データの読み込みに失敗しました</h2>
-    <p id="loadErrorMessage" class="error"></p>
-    <p>data/ の中のファイル名と内容を確認してください（settings.json、adventurers.json、drinks.json、ingredients/ の4ファイル、seasonings/ の3ファイル）。</p>
-  </section>
+    <section id="loadError" hidden>
+      <h2>データの読み込みに失敗しました</h2>
+      <p id="loadErrorMessage" class="error"></p>
+      <p>
+        data/
+        の中のファイル名と内容を確認してください（settings.json、adventurers.json、drinks.json、ingredients/
+        の4ファイル、seasonings/ の3ファイル）。
+      </p>
+    </section>
 
-  <section id="morningSection" hidden>
-    <h2>朝の行動</h2>
-    <p>今日の行動を1つ選んでください。</p>
-    <div id="morningActions"></div>
-    <p id="morningResult">今日の行動を選んでください。</p>
-  </section>
+    <section id="morningSection" hidden>
+      <h2>朝の行動</h2>
+      <p>今日の行動を1つ選んでください。</p>
+      <div id="morningActions"></div>
+      <p id="morningResult">今日の行動を選んでください。</p>
+    </section>
 
-  <section id="cookingSection" hidden>
-    <h2>酒場で仕込み</h2>
-    <p>食材で食材の種類が決まり、調味料で濃さ・調理法・スタンスのどれか1つが決まります。残りはランダムです。</p>
-    <p id="cookNote" class="owned-summary"></p>
-    <p id="ownedMaterialSummary" class="owned-summary"></p>
+    <section id="cookingSection" hidden>
+      <h2>酒場で仕込み</h2>
+      <p>
+        食材で食材の種類が決まり、調味料で濃さ・調理法・スタンスのどれか1つが決まります。残りはランダムです。
+      </p>
+      <p id="cookNote" class="owned-summary"></p>
+      <p id="ownedMaterialSummary" class="owned-summary"></p>
 
-    <div class="cook-box">
-      <label for="ingredientSelect">食材</label>
-      <select id="ingredientSelect"></select>
-      <div id="ingredientDetail" class="info-box"></div>
+      <div class="cook-box">
+        <label for="ingredientSelect">食材</label>
+        <select id="ingredientSelect"></select>
+        <div id="ingredientDetail" class="info-box"></div>
 
-      <label for="seasoningSelect">調味料</label>
-      <select id="seasoningSelect"></select>
-      <div id="seasoningDetail" class="info-box"></div>
+        <label for="seasoningSelect">調味料</label>
+        <select id="seasoningSelect"></select>
+        <div id="seasoningDetail" class="info-box"></div>
 
-      <button id="cookButton" type="button">この組み合わせで料理を作る</button>
-      <p id="cookMessage" class="error" hidden></p>
-      <div id="cookResult" class="menu-box" hidden></div>
+        <button id="cookButton" type="button">
+          この組み合わせで料理を作る
+        </button>
+        <p id="cookMessage" class="error" hidden></p>
+        <div id="cookResult" class="menu-box" hidden></div>
 
-      <div id="dishChoiceBox" class="choice-box" hidden>
-        <h3>同じ名前の料理があります</h3>
-        <p id="dishChoiceName"></p>
-        <table id="dishCompareTable" class="compare-table"></table>
-        <button id="keepOldDishButton" type="button">前の料理を残す</button>
-        <button id="keepNewDishButton" type="button">今回の料理に入れ替える</button>
+        <div id="dishChoiceBox" class="choice-box" hidden>
+          <h3>同じ名前の料理があります</h3>
+          <p id="dishChoiceName"></p>
+          <table id="dishCompareTable" class="compare-table"></table>
+          <button id="keepOldDishButton" type="button">前の料理を残す</button>
+          <button id="keepNewDishButton" type="button">
+            今回の料理に入れ替える
+          </button>
+        </div>
       </div>
-    </div>
 
-    <h3>手持ちの料理</h3>
-    <div id="ownedDishList" class="info-box"></div>
+      <h3>手持ちの料理</h3>
+      <div id="ownedDishList" class="info-box"></div>
 
-    <button id="finishCookingButton" type="button">仕込みを終える</button>
-  </section>
+      <button id="finishCookingButton" type="button">仕込みを終える</button>
+    </section>
 
-  <section id="marketSection" hidden>
-    <h2>市場</h2>
-    <p id="marketPrompt">市場で何をしますか？</p>
-    <div id="marketOptions"></div>
-    <div id="marketResult" class="menu-box" hidden></div>
-    <button id="finishMarketButton" type="button" hidden>営業準備へ進む</button>
-  </section>
+    <section id="marketSection" hidden>
+      <h2>市場</h2>
+      <p id="marketPrompt">市場で何をしますか？</p>
+      <div id="marketOptions"></div>
+      <div id="marketResult" class="menu-box" hidden></div>
+      <button id="finishMarketButton" type="button" hidden>
+        営業準備へ進む
+      </button>
+    </section>
 
-  <section id="commerceSection" hidden>
-    <h2>商会</h2>
-    <p id="commercePrompt">商会で何をしますか？</p>
-    <div id="commerceOptions"></div>
+    <section id="commerceSection" hidden>
+      <h2>商会</h2>
+      <p id="commercePrompt">商会で何をしますか？</p>
+      <div id="commerceOptions"></div>
 
-    <div id="loanPanel" class="cook-box" hidden>
-      <h3>融資の相談</h3>
-      <div id="loanStatus" class="info-box"></div>
-      <div id="loanButtons"></div>
-      <p id="loanMessage" class="owned-summary"></p>
-    </div>
+      <div id="loanPanel" class="cook-box" hidden>
+        <h3>融資の相談</h3>
+        <div id="loanStatus" class="info-box"></div>
+        <div id="loanButtons"></div>
+        <p id="loanMessage" class="owned-summary"></p>
+      </div>
 
-    <div id="commerceResult" class="menu-box" hidden></div>
-    <button id="finishCommerceButton" type="button" hidden>営業準備へ進む</button>
-  </section>
+      <div id="commerceResult" class="menu-box" hidden></div>
+      <button id="finishCommerceButton" type="button" hidden>
+        営業準備へ進む
+      </button>
+    </section>
 
-  <section id="preparationSection" hidden>
-    <h2>営業準備</h2>
-    <p>今日のお客に出す料理と飲み物を決めましょう。</p>
+    <section id="preparationSection" hidden>
+      <h2>営業準備</h2>
+      <p>
+        今日のお客に出す料理を決めましょう。酒は冒険者が好みのものを自分で頼みます。
+      </p>
 
-    <h3>料理の選択</h3>
-    <label for="dishSelect">手持ちの料理</label>
-    <select id="dishSelect"></select>
-    <div id="dishDetail" class="info-box"></div>
+      <h3>料理の選択</h3>
+      <label for="dishSelect">手持ちの料理</label>
+      <select id="dishSelect"></select>
+      <div id="dishDetail" class="info-box"></div>
 
-    <h3>飲み物の選択</h3>
-    <label for="drinkSelect">手持ちの酒・飲み物</label>
-    <select id="drinkSelect"></select>
-    <div id="drinkDetail" class="info-box"></div>
+      <h3>酒の在庫</h3>
+      <div id="drinkStockDisplay" class="info-box"></div>
+      <div id="drinkDetail" class="info-box" hidden></div>
 
-    <h3>本日のメニュー</h3>
-    <div id="menuPreview" class="menu-box"></div>
-    <button id="openTavernButton" type="button">このメニューで酒場を営業する</button>
-    <button id="skipDayButton" type="button" hidden>営業せずに1日を終える</button>
-    <p id="prepMessage" class="error" hidden></p>
-  </section>
+      <h3>本日のメニュー</h3>
+      <div id="menuPreview" class="menu-box"></div>
+      <button id="openTavernButton" type="button">
+        このメニューで酒場を営業する
+      </button>
+      <button id="skipDayButton" type="button" hidden>
+        営業せずに1日を終える
+      </button>
+      <p id="prepMessage" class="error" hidden></p>
+    </section>
 
-  <section id="tavernSection" hidden>
-    <h2>酒場の営業</h2>
-    <p id="tavernResult"></p>
+    <section id="tavernSection" hidden>
+      <h2>酒場の営業</h2>
+      <p id="tavernResult"></p>
 
-    <h3>本日のメニュー</h3>
-    <div id="activeMenu" class="menu-box"></div>
+      <h3>本日のメニュー</h3>
+      <div id="activeMenu" class="menu-box"></div>
 
-    <h3>冒険者との会話</h3>
-    <p id="talkCount" class="progress">対応済み：0人</p>
-    <div id="adventurerList"></div>
+      <h3>冒険者との会話</h3>
+      <p id="talkCount" class="progress">対応済み：0人</p>
+      <div id="adventurerList"></div>
 
-    <p id="allTalkedMessage" hidden>
-      今日の冒険者全員への対応が終わりました。営業を終了できます。
-    </p>
+      <p id="allTalkedMessage" hidden>
+        今日の冒険者全員への対応が終わりました。営業を終了できます。
+      </p>
 
-    <button id="endDayButton" onclick="endDay()" disabled>
-      1日を終える（全員の対応後）
-    </button>
-  </section>
+      <button id="endDayButton" onclick="endDay()" disabled>
+        1日を終える（全員の対応後）
+      </button>
+    </section>
 
-  <section>
-    <h2>記録</h2>
-    <div id="log">ゲームを開始しました。</div>
-  </section>
+    <section>
+      <h2>記録</h2>
+      <div id="log">ゲームを開始しました。</div>
+    </section>
 
-  <!-- 読み込むファイルの一覧（ファイルを足したときは、ここに足す。順番に読み込まれる） -->
-  <script>
-    (function() {
-      // true にすると、更新したファイルが、必ず最新の内容で読み込まれる（開発中向け）
-      var CACHE_BUST = true;
+    <!-- 読み込むファイルの一覧（ファイルを足したときは、ここに足す。順番に読み込まれる） -->
+    <script>
+      (function () {
+        // true にすると、更新したファイルが、必ず最新の内容で読み込まれる（開発中向け）
+        var CACHE_BUST = true;
 
-      var STYLE_FILES = [
-        "css/style.css"
-      ];
+        var STYLE_FILES = ["css/style.css"];
 
-      var SCRIPT_FILES = [
-        "js/config.js",
-        "js/state.js",
-        "js/data-loader.js",
-        "js/ui.js",
-        "js/adventurer.js",
-        "js/dishes.js",
-        "js/morning.js",
-        "js/tavern.js",
-        "js/main.js"
-      ];
+        var SCRIPT_FILES = [
+          "js/config.js",
+          "js/state.js",
+          "js/data-loader.js",
+          "js/ui.js",
+          "js/adventurer.js",
+          "js/dishes.js",
+          "js/morning.js",
+          "js/tavern.js",
+          "js/main.js",
+        ];
 
-      var stamp = CACHE_BUST ? "?v=" + Date.now() : "";
+        var stamp = CACHE_BUST ? "?v=" + Date.now() : "";
 
-      STYLE_FILES.forEach(function(href) {
-        var link = document.createElement("link");
-        link.rel = "stylesheet";
-        link.href = href + stamp;
-        document.head.appendChild(link);
-      });
+        STYLE_FILES.forEach(function (href) {
+          var link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = href + stamp;
+          document.head.appendChild(link);
+        });
 
-      var loadedCount = 0;
+        var loadedCount = 0;
 
-      SCRIPT_FILES.forEach(function(src) {
-        var script = document.createElement("script");
-        script.src = src + stamp;
-        script.async = false;
+        SCRIPT_FILES.forEach(function (src) {
+          var script = document.createElement("script");
+          script.src = src + stamp;
+          script.async = false;
 
-        script.onload = function() {
-          loadedCount++;
+          script.onload = function () {
+            loadedCount++;
 
-          if (loadedCount === SCRIPT_FILES.length) {
-            if (typeof startGame === "function") {
-              startGame();
-            } else {
-              showFatalError(
-                "ゲームを始められません（読み込みに失敗したファイルがあります）。"
-              );
+            if (loadedCount === SCRIPT_FILES.length) {
+              if (typeof startGame === "function") {
+                startGame();
+              } else {
+                showFatalError(
+                  "ゲームを始められません（読み込みに失敗したファイルがあります）。",
+                );
+              }
             }
-          }
-        };
+          };
 
-        script.onerror = function() {
-          showFatalError(
-            "ファイルを読み込めませんでした：" + src +
-            "\n（ファイル名と置き場所を確認してください）"
-          );
-        };
+          script.onerror = function () {
+            showFatalError(
+              "ファイルを読み込めませんでした：" +
+                src +
+                "\n（ファイル名と置き場所を確認してください）",
+            );
+          };
 
-        document.body.appendChild(script);
-      });
-    })();
-  </script>
-</body>
+          document.body.appendChild(script);
+        });
+      })();
+    </script>
+  </body>
 </html>
