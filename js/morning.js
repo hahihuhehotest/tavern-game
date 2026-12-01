@@ -19,11 +19,11 @@ function renderMorningActions() {
   const container = document.getElementById("morningActions");
   container.replaceChildren();
 
-  getMorningActions().forEach(function(action) {
+  getMorningActions().forEach(function (action) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = action.label;
-    button.addEventListener("click", function() {
+    button.addEventListener("click", function () {
       morning(action);
     });
     container.appendChild(button);
@@ -44,9 +44,14 @@ function morning(action) {
   reputation += MORNING_BONUS_REPUTATION;
 
   addLog(
-    day + "日目：朝の行動「" + action.label +
-    "」。所持金 +" + MORNING_BONUS_MONEY + "G、評判 +" +
-    MORNING_BONUS_REPUTATION + "。"
+    day +
+      "日目：朝の行動「" +
+      action.label +
+      "」。所持金 +" +
+      MORNING_BONUS_MONEY +
+      "G、評判 +" +
+      MORNING_BONUS_REPUTATION +
+      "。",
   );
 
   if (action.type === "cook") {
@@ -71,33 +76,52 @@ function morning(action) {
 
 // 市場の買い物：解禁されていて、まだ持っていない、レア度が SHOPPING_MAX_RARITY 以下の
 // 食材・調味料から、ランダムに1つ手に入れる
+// 酒も同じタイミングで仕入れる：解禁されている酒からランダムに1本、倉庫に入れる
+// （酒は瓶が消耗品なので、すでに持っている種類でも候補になる。倉庫が一杯なら候補にしない）
 // 手に入れたものを返す（買えるものがなければ null）
 function buyRandomMaterial() {
   const candidates = [];
 
-  ingredients.forEach(function(item) {
+  ingredients.forEach(function (item) {
     if (
       item.rarity <= SHOPPING_MAX_RARITY &&
       isItemUnlocked("ingredients", item.id) &&
       !isItemOwned("ingredients", item.id)
     ) {
       candidates.push({
-        kind: "ingredients", kindLabel: "食材", item: item
+        kind: "ingredients",
+        kindLabel: "食材",
+        item: item,
       });
     }
   });
 
-  seasonings.forEach(function(item) {
+  seasonings.forEach(function (item) {
     if (
       item.rarity <= SHOPPING_MAX_RARITY &&
       isItemUnlocked("seasonings", item.id) &&
       !isItemOwned("seasonings", item.id)
     ) {
       candidates.push({
-        kind: "seasonings", kindLabel: "調味料", item: item
+        kind: "seasonings",
+        kindLabel: "調味料",
+        item: item,
       });
     }
   });
+
+  if (!isDrinkWarehouseFull()) {
+    drinks.forEach(function (item) {
+      const rarity = typeof item.rarity === "number" ? item.rarity : 0;
+      if (rarity <= SHOPPING_MAX_RARITY && isItemUnlocked("drinks", item.id)) {
+        candidates.push({
+          kind: "drinks",
+          kindLabel: "酒",
+          item: item,
+        });
+      }
+    });
+  }
 
   if (candidates.length === 0) {
     return null;
@@ -105,7 +129,10 @@ function buyRandomMaterial() {
 
   const picked = pickRandom(candidates);
 
-  giveItem(picked.kind, picked.item.id);
+  // 酒は倉庫に入れる。万一入らなかった（一杯になった）場合は、買えなかったことにする
+  if (giveItem(picked.kind, picked.item.id) === false) {
+    return null;
+  }
 
   return picked;
 }
@@ -125,14 +152,14 @@ function renderMarketOptions() {
   const container = document.getElementById("marketOptions");
   container.replaceChildren();
 
-  MARKET_OPTIONS.forEach(function(option) {
+  MARKET_OPTIONS.forEach(function (option) {
     const wrapper = document.createElement("div");
     wrapper.className = "market-option";
 
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = option.label;
-    button.addEventListener("click", function() {
+    button.addEventListener("click", function () {
       chooseMarketOption(option);
     });
 
@@ -150,29 +177,29 @@ function renderMarketOptions() {
 function listGossipCandidates(adventurer) {
   const candidates = { ability: [], personality: [], preference: [] };
 
-  abilityFields.forEach(function(field) {
+  abilityFields.forEach(function (field) {
     if (knowledge[adventurer.id][field.key] < 3) {
       candidates.ability.push({ type: "ability", field: field });
     }
   });
 
-  personalityFields.forEach(function(field) {
+  personalityFields.forEach(function (field) {
     if (knowledge[adventurer.id][field.key] < 3) {
       candidates.personality.push({ type: "personality", field: field });
     }
   });
 
-  PREF_CATEGORY_NAMES.forEach(function(category) {
+  PREF_CATEGORY_NAMES.forEach(function (category) {
     const info = PREF_CATEGORIES[category];
 
-    Object.keys(info.values).forEach(function(key) {
-      info.values[key].forEach(function(value) {
+    Object.keys(info.values).forEach(function (key) {
+      info.values[key].forEach(function (value) {
         if (knowledge[adventurer.id][info.storeKey][key][value] === null) {
           candidates.preference.push({
             type: "preference",
             category: category,
             key: key,
-            value: value
+            value: value,
           });
         }
       });
@@ -187,14 +214,14 @@ function listGossipCandidates(adventurer) {
 // 情報の種類（能力・性格・好み）を先に選んでから、その中の1つを選ぶ
 // どの冒険者にも話題が残っていなければ null
 function pickGossip() {
-  const shuffled = adventurers.slice().sort(function() {
+  const shuffled = adventurers.slice().sort(function () {
     return Math.random() - 0.5;
   });
 
   for (const adventurer of shuffled) {
     const candidates = listGossipCandidates(adventurer);
 
-    const types = Object.keys(candidates).filter(function(type) {
+    const types = Object.keys(candidates).filter(function (type) {
       return candidates[type].length > 0;
     });
 
@@ -204,7 +231,7 @@ function pickGossip() {
 
     return {
       adventurer: adventurer,
-      item: pickRandom(candidates[type])
+      item: pickRandom(candidates[type]),
     };
   }
 
@@ -221,8 +248,10 @@ function buildGossipPreferenceText(adventurer, item, rating) {
   const tier = RATING_TIERS[String(rating)];
 
   return pickRandom(GOSSIP_PREFERENCE_TEXTS[tier])
-    .split("{n}").join(adventurer.name)
-    .split("{t}").join(topic);
+    .split("{n}")
+    .join(adventurer.name)
+    .split("{t}")
+    .join(topic);
 }
 
 // 能力の値の高さを、high / mid / low に分ける
@@ -255,14 +284,22 @@ function listenToGossip() {
 
     talk = buildGossipPreferenceText(adventurer, item, rating);
     result =
-      info.prefix + info.labels[item.key] + "「" + item.value +
-      "」は" + getRatingLabel(rating) + "（" + rating + "）だと分かった。";
+      info.prefix +
+      info.labels[item.key] +
+      "「" +
+      item.value +
+      "」は" +
+      getRatingLabel(rating) +
+      "（" +
+      rating +
+      "）だと分かった。";
   } else if (item.type === "ability") {
     const value = adventurer.abilities[item.field.key];
     const band = getAbilityBand(value);
 
     talk = GOSSIP_ABILITY_TEXTS[item.field.key][band]
-      .split("{n}").join(adventurer.name);
+      .split("{n}")
+      .join(adventurer.name);
 
     // 酒場で話を聞くのと同じ効果（1段階進む）
     result = advanceField(adventurer, item.field, STAGE_ADVANCE_NORMAL);
@@ -270,7 +307,8 @@ function listenToGossip() {
     const value = adventurer.personality[item.field.key];
 
     talk = GOSSIP_PERSONALITY_TEXTS[item.field.key][value]
-      .split("{n}").join(adventurer.name);
+      .split("{n}")
+      .join(adventurer.name);
 
     // 酒場で話を聞くのと同じ効果（性格は1回で確定する）
     result = advanceField(adventurer, item.field, STAGE_ADVANCE_NORMAL);
@@ -280,7 +318,7 @@ function listenToGossip() {
 }
 
 // 市場で行動を選んだときの処理
-// 「買い物をする」は、食材か調味料を1つ入手する。
+// 「買い物をする」は、食材・調味料を1つ入手するか、酒を1本仕入れる。
 // 「世間話を聞く」は、ランダムな冒険者の情報が1つ分かる。
 // 「店の宣伝をする」は、今は選択肢を出すだけで、効果は未実装
 function chooseMarketOption(option) {
@@ -291,15 +329,35 @@ function chooseMarketOption(option) {
   if (option.id === "shopping") {
     const bought = buyRandomMaterial();
 
-    if (bought) {
+    if (bought && bought.kind === "drinks") {
       message =
-        "市場で買い物をして、" + bought.kindLabel + "「" +
-        bought.item.name + "」（レア度" + bought.item.rarity +
-        "）を手に入れた。\n" + bought.item.description;
+        "市場で買い物をして、酒「" +
+        bought.item.name +
+        "」（レア度" +
+        bought.item.rarity +
+        "）を1本手に入れた。" +
+        "倉庫に入れた（その酒の残りは合計" +
+        getDrinkServingsLeft(bought.item.id) +
+        "人分・" +
+        countDrinkBottles(bought.item.id) +
+        "本）。" +
+        (bought.item.description ? "\n" + bought.item.description : "");
+    } else if (bought) {
+      message =
+        "市場で買い物をして、" +
+        bought.kindLabel +
+        "「" +
+        bought.item.name +
+        "」（レア度" +
+        bought.item.rarity +
+        "）を手に入れた。\n" +
+        bought.item.description;
     } else {
       message =
         "市場で買い物をしたが、買えるもの（レア度" +
-        SHOPPING_MAX_RARITY + "以下）は、もうすべて持っている。";
+        SHOPPING_MAX_RARITY +
+        "以下）は、もうすべて持っている。" +
+        (isDrinkWarehouseFull() ? "（酒の倉庫も一杯です）" : "");
     }
   } else if (option.id === "gossip") {
     message = listenToGossip();
@@ -335,7 +393,7 @@ function finishMarket() {
 // PURCHASE_MIN_RARITY 以上 PURCHASE_MAX_RARITY 以下の食材から、ランダムに1つ手に入れる
 // 手に入れた食材を返す（仕入れられるものがなければ null）
 function buyRareIngredient() {
-  const candidates = ingredients.filter(function(item) {
+  const candidates = ingredients.filter(function (item) {
     return (
       item.rarity >= PURCHASE_MIN_RARITY &&
       item.rarity <= PURCHASE_MAX_RARITY &&
@@ -351,6 +409,37 @@ function buyRareIngredient() {
   const picked = pickRandom(candidates);
 
   giveItem("ingredients", picked.id);
+
+  return picked;
+}
+
+// 商会の「酒を仕入れる」：解禁されていて、レア度が PURCHASE_MIN_RARITY 以上
+// PURCHASE_MAX_RARITY 以下の酒から、ランダムに1本、倉庫に仕入れる
+// 酒は消耗品なので、すでに持っている種類でも仕入れられる（食材と違うところ）
+// 仕入れた酒を返す（仕入れられるものがない・倉庫が一杯なら null）
+function buyDrinkBottle() {
+  if (isDrinkWarehouseFull()) {
+    return null;
+  }
+
+  const candidates = drinks.filter(function (item) {
+    const rarity = typeof item.rarity === "number" ? item.rarity : 0;
+    return (
+      rarity >= PURCHASE_MIN_RARITY &&
+      rarity <= PURCHASE_MAX_RARITY &&
+      isItemUnlocked("drinks", item.id)
+    );
+  });
+
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  const picked = pickRandom(candidates);
+
+  if (giveItem("drinks", picked.id) === false) {
+    return null;
+  }
 
   return picked;
 }
@@ -371,14 +460,14 @@ function renderCommerceOptions() {
   const container = document.getElementById("commerceOptions");
   container.replaceChildren();
 
-  getCommerceOptions().forEach(function(option) {
+  getCommerceOptions().forEach(function (option) {
     const wrapper = document.createElement("div");
     wrapper.className = "market-option";
 
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = option.label;
-    button.addEventListener("click", function() {
+    button.addEventListener("click", function () {
       chooseCommerceOption(option);
     });
 
@@ -392,8 +481,8 @@ function renderCommerceOptions() {
 }
 
 // 商会で行動を選んだときの処理
-// 「食材を仕入れる」と「融資の相談」は効果あり。
-// 「酒を仕入れる」「情報を買う」は、今は選択肢を出すだけで、効果は未実装
+// 「食材を仕入れる」「酒を仕入れる」と「融資の相談」は効果あり。
+// 「情報を買う」は、今は選択肢を出すだけで、効果は未実装
 function chooseCommerceOption(option) {
   if (phase !== "commerce") return;
 
@@ -410,17 +499,45 @@ function chooseCommerceOption(option) {
 
     if (bought) {
       message =
-        "商会で食材「" + bought.name + "」（レア度" + bought.rarity +
-        "）を仕入れた。\n" + bought.description;
+        "商会で食材「" +
+        bought.name +
+        "」（レア度" +
+        bought.rarity +
+        "）を仕入れた。\n" +
+        bought.description;
     } else {
       message =
         "商会に行ったが、仕入れられる食材（レア度" +
-        PURCHASE_MIN_RARITY + "〜" + PURCHASE_MAX_RARITY +
+        PURCHASE_MIN_RARITY +
+        "〜" +
+        PURCHASE_MAX_RARITY +
         "）は、もうすべて持っている。";
     }
   } else if (option.id === "buyDrink") {
-    message =
-      "「" + option.label + "」を選んだ。（購入できる条件が未定のため、効果は未実装）";
+    const bought = buyDrinkBottle();
+
+    if (bought) {
+      message =
+        "商会で酒「" +
+        bought.name +
+        "」（レア度" +
+        bought.rarity +
+        "）を1本仕入れた。倉庫に入れた（その酒の残りは合計" +
+        getDrinkServingsLeft(bought.id) +
+        "人分・" +
+        countDrinkBottles(bought.id) +
+        "本）。" +
+        (bought.description ? "\n" + bought.description : "");
+    } else if (isDrinkWarehouseFull()) {
+      message = "酒の倉庫が一杯です。（10本まで）";
+    } else {
+      message =
+        "商会に行ったが、仕入れられる酒（レア度" +
+        PURCHASE_MIN_RARITY +
+        "〜" +
+        PURCHASE_MAX_RARITY +
+        "）は、解禁されているものがなかった。";
+    }
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";
   }
@@ -453,8 +570,13 @@ function openLoanPanel() {
 // 融資の画面の、今の所持金・借金と、押せるボタンを作り直す
 function renderLoanPanel() {
   document.getElementById("loanStatus").textContent =
-    "所持金：" + money + " G\n借金：" + debt + " G\n（借金の上限：" +
-    LOAN_MAX_DEBT + " G）";
+    "所持金：" +
+    money +
+    " G\n借金：" +
+    debt +
+    " G\n（借金の上限：" +
+    LOAN_MAX_DEBT +
+    " G）";
 
   const container = document.getElementById("loanButtons");
   container.replaceChildren();
@@ -465,12 +587,12 @@ function renderLoanPanel() {
   borrowLabel.textContent = "追加で借りる";
   container.appendChild(borrowLabel);
 
-  LOAN_AMOUNTS.forEach(function(amount) {
+  LOAN_AMOUNTS.forEach(function (amount) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = amount + " G借りる";
     button.disabled = debt + amount > LOAN_MAX_DEBT;
-    button.addEventListener("click", function() {
+    button.addEventListener("click", function () {
       borrowMoney(amount);
     });
     container.appendChild(button);
@@ -482,12 +604,12 @@ function renderLoanPanel() {
   repayLabel.textContent = "返済する";
   container.appendChild(repayLabel);
 
-  LOAN_AMOUNTS.forEach(function(amount) {
+  LOAN_AMOUNTS.forEach(function (amount) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = amount + " G返済する";
     button.disabled = money < amount || debt < amount;
-    button.addEventListener("click", function() {
+    button.addEventListener("click", function () {
       repayMoney(amount);
     });
     container.appendChild(button);
@@ -497,7 +619,7 @@ function renderLoanPanel() {
   allButton.type = "button";
   allButton.textContent = "全額返済する（" + debt + " G）";
   allButton.disabled = debt === 0 || money < debt;
-  allButton.addEventListener("click", function() {
+  allButton.addEventListener("click", function () {
     repayMoney(debt);
   });
   container.appendChild(allButton);
@@ -518,7 +640,16 @@ function borrowMoney(amount) {
 
   const message = amount + " G借りた。";
   document.getElementById("loanMessage").textContent = message;
-  addLog(day + "日目：" + message + "（所持金 " + money + " G、借金 " + debt + " G）");
+  addLog(
+    day +
+      "日目：" +
+      message +
+      "（所持金 " +
+      money +
+      " G、借金 " +
+      debt +
+      " G）",
+  );
 
   updateStatus();
   renderLoanPanel();
@@ -539,7 +670,16 @@ function repayMoney(amount) {
 
   const message = amount + " G返済した。";
   document.getElementById("loanMessage").textContent = message;
-  addLog(day + "日目：" + message + "（所持金 " + money + " G、借金 " + debt + " G）");
+  addLog(
+    day +
+      "日目：" +
+      message +
+      "（所持金 " +
+      money +
+      " G、借金 " +
+      debt +
+      " G）",
+  );
 
   updateStatus();
   renderLoanPanel();
