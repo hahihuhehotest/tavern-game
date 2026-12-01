@@ -9,11 +9,14 @@ function getRating(adventurer, category, key, value) {
 }
 
 // 料理（または酒）の、各項目の評価点の平均を返す
+// item が無い（例：その日は酒を出していない）ときは 0
 function averageRating(adventurer, category, item) {
+  if (!item) return 0;
+
   const keys = Object.keys(PREF_CATEGORIES[category].values);
   let sum = 0;
 
-  keys.forEach(function(key) {
+  keys.forEach(function (key) {
     sum += getRating(adventurer, category, key, item[key]);
   });
 
@@ -38,14 +41,12 @@ function evaluateMenu(adventurer, menu) {
   const advances = [];
 
   if (dishOrdered) {
-    advances.push(
-      dishFavorite ? STAGE_ADVANCE_FAVORITE : STAGE_ADVANCE_NORMAL
-    );
+    advances.push(dishFavorite ? STAGE_ADVANCE_FAVORITE : STAGE_ADVANCE_NORMAL);
   }
 
   if (drinkOrdered) {
     advances.push(
-      drinkFavorite ? STAGE_ADVANCE_FAVORITE : STAGE_ADVANCE_NORMAL
+      drinkFavorite ? STAGE_ADVANCE_FAVORITE : STAGE_ADVANCE_NORMAL,
     );
   }
 
@@ -60,7 +61,7 @@ function evaluateMenu(adventurer, menu) {
     drinkFavorite: drinkFavorite,
     advances: advances,
     ordered: ordered,
-    canTalk: ordered
+    canTalk: ordered,
   };
 }
 
@@ -92,17 +93,26 @@ function buildReactionLine(evaluation) {
 
   const anyFavorite = evaluation.dishFavorite || evaluation.drinkFavorite;
 
-  return "は" + dishText + "。" + drinkText + "。" +
+  return (
+    "は" +
+    dishText +
+    "。" +
+    drinkText +
+    "。" +
     (anyFavorite
       ? "上機嫌で、いろいろ話してくれそうだ。"
-      : "話しかけられそうだ。");
+      : "話しかけられそうだ。")
+  );
 }
 
 // 今回の料理（または酒）で、まだ評価が分からない項目を返す
+// item が無い（例：その日は酒を出していない）ときは、判明できる項目なし
 function getRevealablePrefKeys(adventurer, category, item) {
+  if (!item) return [];
+
   const info = PREF_CATEGORIES[category];
 
-  return Object.keys(info.values).filter(function(key) {
+  return Object.keys(info.values).filter(function (key) {
     const served = item[key];
 
     // 料理データの値が一覧にない場合は調べられない
@@ -121,7 +131,7 @@ function getDrinkDirection(adventurer, key, served) {
   let bestIndex = 0;
   let bestRating = -Infinity;
 
-  order.forEach(function(value, i) {
+  order.forEach(function (value, i) {
     if (ratings[value] > bestRating) {
       bestRating = ratings[value];
       bestIndex = i;
@@ -165,8 +175,10 @@ function buildHintText(adventurer, category, key, served, rating, ordered) {
   const subject = HINT_SUBJECTS[category][key] || served;
 
   return pickRandom(templates)
-    .split("{s}").join(subject)
-    .split("{eat}").join(eat);
+    .split("{s}")
+    .join(subject)
+    .split("{eat}")
+    .join(eat);
 }
 
 // 好みを1項目だけ判明させる。料理か酒のどちらかから選ぶ。判明できる項目がなければ null
@@ -175,14 +187,14 @@ function discoverPreference(adventurer, menu, evaluation) {
   const items = { dish: menu.dish, drink: menu.drink };
   const orderedFlags = {
     dish: evaluation.dishOrdered,
-    drink: evaluation.drinkOrdered
+    drink: evaluation.drinkOrdered,
   };
 
   // 判明できる項目が残っている側（料理・酒）だけを候補にする
-  const candidates = PREF_CATEGORY_NAMES.filter(function(category) {
-    return getRevealablePrefKeys(
-      adventurer, category, items[category]
-    ).length > 0;
+  const candidates = PREF_CATEGORY_NAMES.filter(function (category) {
+    return (
+      getRevealablePrefKeys(adventurer, category, items[category]).length > 0
+    );
   });
 
   if (candidates.length === 0) {
@@ -205,16 +217,28 @@ function discoverPreference(adventurer, menu, evaluation) {
     category: category,
     key: key,
     text: buildHintText(
-      adventurer, category, key, served, rating, orderedFlags[category]
+      adventurer,
+      category,
+      key,
+      served,
+      rating,
+      orderedFlags[category],
     ),
-    summary: label + "「" + served + "」は" +
-      getRatingLabel(rating) + "（" + rating + "）だと分かった。"
+    summary:
+      label +
+      "「" +
+      served +
+      "」は" +
+      getRatingLabel(rating) +
+      "（" +
+      rating +
+      "）だと分かった。",
   };
 }
 
 // まだ確定していない（3段階に達していない）情報項目の一覧
 function getAvailableFields(adventurer) {
-  return abilityFields.concat(personalityFields).filter(function(field) {
+  return abilityFields.concat(personalityFields).filter(function (field) {
     return knowledge[adventurer.id][field.key] < 3;
   });
 }
@@ -243,14 +267,23 @@ function advanceField(adventurer, field, amount) {
   const display = getFieldDisplay(adventurer, field);
 
   if (after === 1) {
-    return field.label + "について、" + display +
-      "くらいの力がありそうだと分かった。";
+    return (
+      field.label +
+      "について、" +
+      display +
+      "くらいの力がありそうだと分かった。"
+    );
   }
 
   if (after === 2) {
-    return field.label + "について、" +
+    return (
+      field.label +
+      "について、" +
       (before === 0 ? "詳しく話を聞いた。" : "さらに話を聞いた。") +
-      "推定値が " + display + " に絞られた。";
+      "推定値が " +
+      display +
+      " に絞られた。"
+    );
   }
 
   return field.label + "の正確な能力値が " + display + " と判明した。";
@@ -264,10 +297,12 @@ function discoverByAdvances(adventurer, advances) {
   // 進められる項目が足りないときは、大きい段階を優先して使う
   const amounts = advances.slice();
   if (available.length < amounts.length) {
-    amounts.sort(function(a, b) { return b - a; });
+    amounts.sort(function (a, b) {
+      return b - a;
+    });
   }
 
-  amounts.forEach(function(amount) {
+  amounts.forEach(function (amount) {
     if (available.length === 0) return;
 
     const pickedIndex = Math.floor(Math.random() * available.length);
