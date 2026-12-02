@@ -47,6 +47,13 @@ function setupEventListeners() {
   ["dishSelect"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", updateMenuPreview);
   });
+
+  // 用意する数量を変えたときも、仕入れ値の表示を更新する
+  const dishQuantityInput = document.getElementById("dishQuantity");
+  if (dishQuantityInput) {
+    dishQuantityInput.addEventListener("input", updateMenuPreview);
+    dishQuantityInput.addEventListener("change", updateMenuPreview);
+  }
 }
 
 async function initGame() {
