@@ -43,6 +43,23 @@
         );
       });
     </script>
+
+    <!-- 営業結果の表用（css/style.css に移してもよい） -->
+    <style>
+      .summary-table {
+        border-collapse: collapse;
+        margin: 8px 0;
+      }
+      .summary-table th,
+      .summary-table td {
+        border: 1px solid #999;
+        padding: 2px 10px;
+      }
+      .summary-table td.num,
+      .summary-table th.num {
+        text-align: right;
+      }
+    </style>
   </head>
   <body>
     <p id="fatalError" class="error" hidden></p>
@@ -80,6 +97,11 @@
       <p>今日の行動を1つ選んでください。</p>
       <div id="morningActions"></div>
       <p id="morningResult">今日の行動を選んでください。</p>
+      <div id="morningSummary" class="info-box" hidden></div>
+      <button id="showDrinkStockMorningButton" type="button">
+        酒の在庫を確認する
+      </button>
+      <div id="drinkStockDetailMorning" class="info-box" hidden></div>
     </section>
 
     <section id="cookingSection" hidden>
@@ -171,6 +193,18 @@
       <h3>酒の在庫</h3>
       <div id="drinkStockDisplay" class="info-box"></div>
       <div id="drinkDetail" class="info-box" hidden></div>
+      <button id="showDrinkStockPrepButton" type="button">
+        酒の在庫の詳細を確認する
+      </button>
+      <div id="drinkStockDetailPrep" class="info-box" hidden></div>
+
+      <h3>酒の仕入れ</h3>
+      <label for="drinkBuySelect">仕入れる酒</label>
+      <select id="drinkBuySelect"></select>
+      <label for="drinkBuyQuantity">本数</label>
+      <input id="drinkBuyQuantity" type="number" min="1" step="1" value="1" />
+      <button id="buyDrinkButton" type="button">仕入れる</button>
+      <p id="drinkBuyMessage"></p>
 
       <h3>本日のメニュー</h3>
       <div id="menuPreview" class="menu-box"></div>
@@ -186,6 +220,7 @@
     <section id="tavernSection" hidden>
       <h2>酒場の営業</h2>
       <p id="tavernResult"></p>
+      <div id="daySummary" class="info-box" hidden></div>
 
       <h3>本日のメニュー</h3>
       <div id="activeMenu" class="menu-box"></div>
