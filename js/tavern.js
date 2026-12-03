@@ -848,6 +848,9 @@ function showAdventurer(index) {
     nextButton.hidden = false;
   }
 
+  // 依頼の紹介エリア（ストックと、その冒険者の紹介状況を反映する）
+  renderQuestIntro(index);
+
   addLog(
     day +
       "日目：" +
@@ -941,6 +944,7 @@ function openTavern() {
     resetTodaysSales();
     resetTodaysItemSales();
     todaysDrinkOrders = {};
+    resetTodaysIntroductions();
 
     // 全員のカードを初期状態に戻す
     adventurers.forEach(function (adventurer, index) {
@@ -958,6 +962,15 @@ function openTavern() {
       const dialogue = document.getElementById("dialogue" + index);
       dialogue.hidden = true;
       dialogue.textContent = "";
+
+      const questIntro = document.getElementById("questIntro" + index);
+      if (questIntro) questIntro.hidden = true;
+
+      const questResult = document.getElementById("questIntroResult" + index);
+      if (questResult) {
+        questResult.hidden = true;
+        questResult.textContent = "";
+      }
 
       document.getElementById("nextButton" + index).hidden = true;
     });
@@ -1065,6 +1078,96 @@ function nextAdventurer(index) {
 
   currentAdventurerIndex++;
   showAdventurer(currentAdventurerIndex);
+}
+
+// 依頼の紹介エリアを表示する
+// 選択欄にはストックの依頼（名前・分類・ランク・報酬）を入れ、
+// 紹介できない状態（受け済み・冒険中・2回断られた・ストックなし）ではボタンを押せなくする
+function renderQuestIntro(index) {
+  const container = document.getElementById("questIntro" + index);
+  if (!container) return;
+
+  const adventurer = adventurers[index];
+  if (!adventurer) return;
+
+  container.hidden = false;
+
+  const select = document.getElementById("questIntroSelect" + index);
+  const button = document.getElementById("introduceQuestButton" + index);
+  if (!select || !button) return;
+
+  const currentValue = select.value;
+  select.replaceChildren();
+
+  const stock = getQuestStock();
+
+  if (stock.length === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "紹介できる依頼がありません";
+    select.appendChild(option);
+  } else {
+    stock.forEach(function (quest) {
+      const option = document.createElement("option");
+      option.value = quest.id;
+      option.textContent =
+        quest.name +
+        "（" +
+        quest.category +
+        "／ランク" +
+        quest.rank +
+        "／報酬" +
+        quest.reward +
+        "G）";
+      select.appendChild(option);
+    });
+    if (
+      currentValue &&
+      stock.some(function (quest) {
+        return quest.id === currentValue;
+      })
+    ) {
+      select.value = currentValue;
+    }
+  }
+
+  const introState = getIntroductionState(adventurer.id);
+  button.disabled =
+    stock.length === 0 ||
+    introState.accepted ||
+    introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS ||
+    isAdventurerOnQuest(adventurer.id);
+}
+
+// 「この依頼を紹介する」ボタンの処理
+// 結果（受けた／断った／紹介できない＋判定の内訳）は、結果欄と反応欄と記録に出す
+function introduceQuestToAdventurer(index) {
+  if (phase !== "tavern") return;
+  if (index !== currentAdventurerIndex) return;
+
+  const select = document.getElementById("questIntroSelect" + index);
+  const resultBox = document.getElementById("questIntroResult" + index);
+  if (!select || !resultBox) return;
+
+  const showResult = function (text) {
+    resultBox.textContent = text;
+    resultBox.hidden = false;
+
+    const reaction = document.getElementById("reaction" + index);
+    if (reaction) {
+      reaction.textContent += "\n\n【依頼の紹介】\n" + text;
+    }
+  };
+
+  if (!select.value) {
+    showResult("紹介できる依頼がありません。");
+    return;
+  }
+
+  const outcome = introduceQuest(index, select.value);
+
+  showResult(outcome.message);
+  renderQuestIntro(index);
 }
 
 // ===== 一般客（冒険者以外の来客） =====

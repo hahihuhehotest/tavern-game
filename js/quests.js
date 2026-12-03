@@ -1,7 +1,8 @@
 // ===== このファイルについて =====
 // 依頼（クエスト）の土台：依頼の生成、ランクと報酬の計算、
-// ストックの管理（追加・期限）、依頼一覧の表示。
-// 冒険者への紹介・受諾判定や、冒険の進行は、まだここには無い（次の段階）。
+// ストックの管理（追加・期限）、依頼一覧の表示、
+// 冒険者への紹介と受諾判定。
+// 冒険の進行（日数経過・結果判定）は、まだここには無い（次の段階）。
 
 // ===== 依頼の生成に使う言葉 =====
 
@@ -454,4 +455,400 @@ function renderQuestStock(container) {
   });
 
   container.appendChild(table);
+}
+
+// ===== 依頼の紹介・受諾判定（「⑭ 依頼の紹介・受諾判定」）=====
+// 紹介は1回につき1件。断られたら同じ日にもう1件紹介できるが、
+// 2回断られたら、その冒険者への紹介はその日は終わり。
+// 冒険者は依頼を掛け持ちしない（受けたら、その日はもう紹介しない）。
+// 願望・興味関心タグの一致加点は、冒険者データにタグがまだ無いので未実装。
+
+// 冒険者ランク・依頼ランクの並び（強い順）
+const QUEST_RANKS = ["S", "A", "B", "C", "D", "E", "F", "G"];
+
+// 2つのランクの段差を返す
+// 戻り値が正なら、冒険者ランクのほうが依頼ランクよりその段数だけ上（強い）
+// 例：rankDifference("C", "D") = 1（冒険者が1段上）、rankDifference("E", "D") = -1（冒険者が1段下）
+function rankDifference(adventurerRank, questRank) {
+  return (
+    QUEST_RANKS.indexOf(questRank) - QUEST_RANKS.indexOf(adventurerRank)
+  );
+}
+
+// 冒険者の能力値（1〜10）を、能力ランク（S〜G）に直す
+// 換算表は config の ABILITY_RANK_THRESHOLDS（仮置き）
+function abilityValueToRank(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "G";
+
+  for (const entry of ABILITY_RANK_THRESHOLDS) {
+    if (value >= entry.min) return entry.rank;
+  }
+
+  return "G";
+}
+
+// 依頼の行き先の調査度（0〜100）を、受諾判定の4段階（高／普通／低／無）に直す
+function getQuestSurveyBand(surveyLevel) {
+  const level = typeof surveyLevel === "number" ? surveyLevel : 0;
+
+  if (level >= QUEST_SURVEY_BANDS.high) return "高";
+  if (level >= QUEST_SURVEY_BANDS.normal) return "普通";
+  if (level >= QUEST_SURVEY_BANDS.low) return "低";
+  return "無";
+}
+
+// 性格（行動志向×判断志向）と相性のいい依頼分類を返す
+// 対応が無い組み合わせ（どちらかが「普通」など）は null
+const QUEST_PERSONALITY_CATEGORIES = {
+  "brave/intuition": "討伐",
+  "cautious/intuition": "採取",
+  "brave/deliberation": "調査",
+  "cautious/deliberation": "研究",
+};
+
+function getPersonalityCategory(adventurer) {
+  const personality = adventurer.personality || {};
+  const key = personality.bravery + "/" + personality.judgment;
+  return QUEST_PERSONALITY_CATEGORIES[key] || null;
+}
+
+// その日の、その冒険者の機嫌を返す（"good"／"normal"／"bad"）
+// 来店時の評価（todaysDrinkOrders に保存してある evaluateMenu の結果）から決める：
+//   好物 ＝ 平均が FAVORITE_AVERAGE 以上（dishFavorite／drinkFavorite）
+//   両方とも好物 → "good"（ご機嫌）
+//   両方とも注文しなかった（平均が ORDER_AVERAGE 未満）→ "bad"（不機嫌）
+//   それ以外（片方だけ好物、注文はしたが好物ではない、など）→ "normal"
+// todaysDrinkOrders は tavern.js の変数。営業が始まっていないときは "normal"。
+function getTodaysMood(adventurerIndex) {
+  if (typeof todaysDrinkOrders === "undefined") return "normal";
+
+  const stored = todaysDrinkOrders[adventurerIndex];
+  if (!stored || !stored.evaluation) return "normal";
+
+  const evaluation = stored.evaluation;
+
+  if (evaluation.dishFavorite && evaluation.drinkFavorite) return "good";
+  if (!evaluation.dishOrdered && !evaluation.drinkOrdered) return "bad";
+  return "normal";
+}
+
+// 機嫌の表示名
+function getMoodLabel(mood) {
+  if (mood === "good") return "ご機嫌";
+  if (mood === "bad") return "不機嫌";
+  return "普通";
+}
+
+// 受諾判定のポイントを計算する（「⑭」のポイント式）
+// 戻り値：{ points, breakdown: [{ label, points }], impossible, reason, line, accept, mood }
+// ランクが足りないときは impossible = true で、points は数えない
+function calculateAcceptancePoints(adventurer, quest, mood) {
+  const line =
+    typeof QUEST_ACCEPTANCE_LINES[mood] === "number"
+      ? QUEST_ACCEPTANCE_LINES[mood]
+      : QUEST_ACCEPTANCE_LINES.normal;
+
+  const breakdown = [];
+  const add = function (label, pts) {
+    breakdown.push({ label: label, points: pts });
+    return pts;
+  };
+
+  // ランク：冒険者ランクが依頼ランクより低ければ受注不可
+  // 同じか、1段上まで +1。それより上だと加点なし
+  const diff = rankDifference(adventurer.rank, quest.rank);
+  if (diff < 0) {
+    return {
+      points: 0,
+      breakdown: breakdown,
+      impossible: true,
+      reason:
+        "冒険者ランク（" +
+        adventurer.rank +
+        "）が、依頼ランク（" +
+        quest.rank +
+        "）より低い",
+      line: line,
+      accept: false,
+      mood: mood,
+    };
+  }
+
+  let points = 0;
+  points += add(
+    "ランク（冒険者" + adventurer.rank + "／依頼" + quest.rank + "）",
+    diff <= 1 ? 1 : 0,
+  );
+
+  // 行動志向×難易度：勇敢↔高、普通↔普通、慎重↔低 が適合で +1
+  const personality = adventurer.personality || {};
+  const difficultyMatch = { brave: "高", normal: "普通", cautious: "低" };
+  points += add(
+    "行動志向×難易度（" + quest.difficulty + "）",
+    difficultyMatch[personality.bravery] === quest.difficulty ? 1 : 0,
+  );
+
+  // 判断志向×情報度：直感は常に0、普通は 高+2／普通+1／低+1／無+0、
+  // 熟考は 高+2／普通+2／低+0／無−1
+  const band = getQuestSurveyBand(quest.surveyLevel);
+  let surveyPoints = 0;
+  if (personality.judgment === "normal") {
+    surveyPoints = { 高: 2, 普通: 1, 低: 1, 無: 0 }[band];
+  } else if (personality.judgment === "deliberation") {
+    surveyPoints = { 高: 2, 普通: 2, 低: 0, 無: -1 }[band];
+  }
+  points += add("判断志向×情報度（" + band + "）", surveyPoints);
+
+  // 性格×分類：性格の組み合わせに対応する分類なら +1
+  const personalityCategory = getPersonalityCategory(adventurer);
+  points += add(
+    "性格×分類（" + quest.category + "）",
+    personalityCategory !== null && personalityCategory === quest.category
+      ? 1
+      : 0,
+  );
+
+  // 能力×推奨能力：推奨ランクと2段差以内なら、1項目につき +1
+  (quest.recommendedAbilities || []).forEach(function (recommended) {
+    const field = abilityFields.find(function (f) {
+      return f.key === recommended.key;
+    });
+    const label = field ? field.label : recommended.key;
+    const value = adventurer.abilities
+      ? adventurer.abilities[recommended.key]
+      : undefined;
+    const adventurerRank = abilityValueToRank(value);
+    const abilityDiff = Math.abs(
+      QUEST_RANKS.indexOf(adventurerRank) -
+        QUEST_RANKS.indexOf(recommended.rank),
+    );
+
+    points += add(
+      "能力×推奨能力（" +
+        label +
+        "：" +
+        adventurerRank +
+        "／推奨" +
+        recommended.rank +
+        "）",
+      abilityDiff <= 2 ? 1 : 0,
+    );
+  });
+
+  return {
+    points: points,
+    breakdown: breakdown,
+    impossible: false,
+    reason: "",
+    line: line,
+    accept: points >= line,
+    mood: mood,
+  };
+}
+
+// 受諾判定の内訳を、表示用の文章にする
+function formatAcceptanceBreakdown(result) {
+  const lines = result.breakdown.map(function (entry) {
+    return (
+      "・" +
+      entry.label +
+      "：" +
+      (entry.points > 0 ? "+" + entry.points : String(entry.points)) +
+      "点"
+    );
+  });
+
+  lines.push(
+    "合計 " +
+      result.points +
+      "点（受諾ライン " +
+      result.line +
+      "点、機嫌：" +
+      getMoodLabel(result.mood) +
+      "）",
+  );
+
+  return lines.join("\n");
+}
+
+// ===== 紹介の状態（その日だけ。保存しない）=====
+// { 冒険者ID: { attempts: 断られた回数, accepted: 今日すでに受けたか } }
+var todaysIntroductions = {};
+
+function resetTodaysIntroductions() {
+  todaysIntroductions = {};
+}
+
+function getIntroductionState(adventurerId) {
+  if (!todaysIntroductions[adventurerId]) {
+    todaysIntroductions[adventurerId] = { attempts: 0, accepted: false };
+  }
+  return todaysIntroductions[adventurerId];
+}
+
+// 冒険者が、進行中の依頼を持っているか
+function isAdventurerOnQuest(adventurerId) {
+  if (!state || !Array.isArray(state.activeQuests)) return false;
+
+  return state.activeQuests.some(function (active) {
+    return active.adventurerId === adventurerId;
+  });
+}
+
+// 冒険者に依頼を紹介する
+// 戻り値：{ ok, accepted, impossible, message, result（受諾判定）, quest }
+// - ランク不足で受注できない依頼は「紹介できない」として返し、
+//   紹介回数（attempts）は数えない（選ぶ前に分かることなので）
+// - 受けた場合：ストックから消え、state.activeQuests に入る
+//   （冒険の進行は次の段階。ここでは記録だけ）
+function introduceQuest(adventurerIndex, questId) {
+  const adventurer = adventurers[adventurerIndex];
+  if (!adventurer) {
+    return { ok: false, message: "冒険者がいません。" };
+  }
+
+  if (phase !== "tavern") {
+    return { ok: false, message: "営業中ではありません。" };
+  }
+
+  const introState = getIntroductionState(adventurer.id);
+
+  if (introState.accepted) {
+    return {
+      ok: false,
+      message: adventurer.name + "は、今日はすでに依頼を受けています。",
+    };
+  }
+
+  if (isAdventurerOnQuest(adventurer.id)) {
+    return {
+      ok: false,
+      message: adventurer.name + "は、依頼を受けて冒険中です。",
+    };
+  }
+
+  if (introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS) {
+    return {
+      ok: false,
+      message:
+        adventurer.name +
+        "には、今日はもう紹介できません（" +
+        QUEST_INTRO_MAX_ATTEMPTS +
+        "回断られました）。",
+    };
+  }
+
+  const stock = getQuestStock();
+  const stockIndex = stock.findIndex(function (quest) {
+    return quest.id === questId;
+  });
+
+  if (stockIndex === -1) {
+    return { ok: false, message: "その依頼は、もうありません。" };
+  }
+
+  const quest = stock[stockIndex];
+  const mood = getTodaysMood(adventurerIndex);
+  const result = calculateAcceptancePoints(adventurer, quest, mood);
+
+  if (result.impossible) {
+    addLog(
+      day +
+        "日目：" +
+        adventurer.name +
+        "に依頼「" +
+        quest.name +
+        "」は紹介できなかった（" +
+        result.reason +
+        "）。",
+    );
+    return {
+      ok: false,
+      impossible: true,
+      message: "紹介できません：" + result.reason + "。",
+      result: result,
+      quest: quest,
+    };
+  }
+
+  const breakdownText = formatAcceptanceBreakdown(result);
+
+  if (result.accept) {
+    stock.splice(stockIndex, 1);
+
+    if (!Array.isArray(state.activeQuests)) state.activeQuests = [];
+    state.activeQuests.push({
+      questId: quest.id,
+      quest: quest,
+      adventurerId: adventurer.id,
+      startDay: day,
+      remainingTurns: quest.durationTurns,
+    });
+
+    introState.accepted = true;
+    saveGame();
+
+    addLog(
+      day +
+        "日目：" +
+        adventurer.name +
+        "が依頼「" +
+        quest.name +
+        "」を受けた（期間" +
+        quest.durationTurns +
+        "ターン、報酬" +
+        quest.reward +
+        "G）。受諾判定：" +
+        result.points +
+        "点／ライン" +
+        result.line +
+        "点。",
+    );
+
+    return {
+      ok: true,
+      accepted: true,
+      message:
+        adventurer.name +
+        "は、依頼「" +
+        quest.name +
+        "」を受けた！\n" +
+        breakdownText,
+      result: result,
+      quest: quest,
+    };
+  }
+
+  introState.attempts++;
+
+  addLog(
+    day +
+      "日目：" +
+      adventurer.name +
+      "は依頼「" +
+      quest.name +
+      "」を断った。受諾判定：" +
+      result.points +
+      "点／ライン" +
+      result.line +
+      "点（今日の紹介はあと" +
+      (QUEST_INTRO_MAX_ATTEMPTS - introState.attempts) +
+      "回）。",
+  );
+
+  return {
+    ok: true,
+    accepted: false,
+    message:
+      adventurer.name +
+      "は、依頼「" +
+      quest.name +
+      "」を断った。\n" +
+      breakdownText +
+      "\n（今日の紹介はあと" +
+      (QUEST_INTRO_MAX_ATTEMPTS - introState.attempts) +
+      "回）",
+    result: result,
+    quest: quest,
+  };
 }

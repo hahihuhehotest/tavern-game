@@ -8,6 +8,7 @@
 //   dishes      ：作った料理
 //   questStock  ：届いている依頼の一覧（questCounter は依頼IDの連番、
 //                  questProcessedDay は、その日に依頼の追加・期限処理をしたかの記録）
+//   activeQuests：冒険者が受けて、進行中の依頼の一覧
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
 //   flags       ：全体のフラグ（まだ使っていない）
 //   world       ：世界の状況（まだ使っていない）
@@ -243,6 +244,7 @@ function createNewState() {
     questStock: [],
     questCounter: 0,
     questProcessedDay: 0,
+    activeQuests: [],
     adventurers: {},
     flags: {},
     world: { activeEffects: [] },
@@ -332,6 +334,11 @@ function normalizeState(saved) {
     Number.isInteger(s.questProcessedDay) && s.questProcessedDay >= 0
       ? s.questProcessedDay
       : 0;
+
+  // 進行中の依頼（無い古いセーブでは空にする）
+  result.activeQuests = Array.isArray(s.activeQuests)
+    ? s.activeQuests.filter(isPlainObject)
+    : [];
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
   result.flags = isPlainObject(s.flags) ? s.flags : {};

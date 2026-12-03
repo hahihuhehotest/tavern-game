@@ -300,6 +300,34 @@ function renderAdventurers() {
     dialogue.className = "dialogue";
     dialogue.hidden = true;
 
+    // 依頼の紹介（営業中、その冒険者に対応している間に使う）
+    const questIntro = document.createElement("div");
+    questIntro.id = "questIntro" + index;
+    questIntro.hidden = true;
+
+    const questIntroHeading = document.createElement("h4");
+    questIntroHeading.textContent = "依頼を紹介する";
+
+    const questSelect = document.createElement("select");
+    questSelect.id = "questIntroSelect" + index;
+
+    const introduceButton = document.createElement("button");
+    introduceButton.id = "introduceQuestButton" + index;
+    introduceButton.textContent = "この依頼を紹介する";
+    introduceButton.addEventListener("click", function() {
+      introduceQuestToAdventurer(index);
+    });
+
+    const questResult = document.createElement("div");
+    questResult.id = "questIntroResult" + index;
+    questResult.className = "dialogue";
+    questResult.hidden = true;
+
+    questIntro.appendChild(questIntroHeading);
+    questIntro.appendChild(questSelect);
+    questIntro.appendChild(introduceButton);
+    questIntro.appendChild(questResult);
+
     const nextButton = document.createElement("button");
     nextButton.id = "nextButton" + index;
     nextButton.textContent = "次の冒険者へ";
@@ -316,6 +344,7 @@ function renderAdventurers() {
     card.appendChild(reaction);
     card.appendChild(button);
     card.appendChild(dialogue);
+    card.appendChild(questIntro);
     card.appendChild(nextButton);
     list.appendChild(card);
   });
