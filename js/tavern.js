@@ -506,6 +506,15 @@ function toggleDrinkStockDetail(targetId) {
   }
 }
 
+// 開いたままの在庫詳細があれば、最新の在庫で描き直す
+// （開いたまま日をまたいだり、仕入れたりすると、表示が古いままになるため）
+function refreshOpenDrinkStockDetails() {
+  ["drinkStockDetailMorning", "drinkStockDetailPrep"].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el && !el.hidden) renderDrinkStockDetail(el);
+  });
+}
+
 // 酒はプレイヤーが選ばないので、選択中の酒というものは無い（互換のために残してある）
 function getSelectedDrink() {
   return null;
@@ -659,6 +668,8 @@ function updateMenuPreview() {
   renderDrinkBuySelect();
 
   document.getElementById("menuPreview").textContent = menuToText(getMenu());
+
+  refreshOpenDrinkStockDetails();
 }
 
 // 営業準備の画面を開いたときの準備
@@ -1295,6 +1306,7 @@ function endDay() {
   document.getElementById("morningResult").textContent =
     "【" + finishedDay + "日目の営業結果】\n今日の行動を選んでください。";
   renderDaySummary(document.getElementById("morningSummary"));
+  refreshOpenDrinkStockDetails();
 
   addLog(day + "日目：新しい朝を迎えました。");
   updateStatus();
