@@ -65,7 +65,7 @@
     "purpose": "採取・植物",
     "impression": "採取や植物の話に詳しそうだ。",
     "dialogue": "ミリア「森の奥で珍しい薬草を見つけたの。採取の依頼があれば、ぜひ教えてほしいわ。」",
-    "specialPrefs": { "love": ["さっぱり"], "hate": [] }
+    "specialPrefs": { "love": ["香草"], "hate": [] }
   },
   {
     "id": "garm",
@@ -99,6 +99,6 @@
     "purpose": "酒・装備",
     "impression": "酒や装備の話をしたそうだ。",
     "dialogue": "ガルム「いい酒と頑丈な装備が欲しいな。装備の材料になる鉱石の話も歓迎だ。」",
-    "specialPrefs": { "love": ["濃厚"], "hate": [] }
+    "specialPrefs": { "love": ["山盛"], "hate": [] }
   }
 ]
