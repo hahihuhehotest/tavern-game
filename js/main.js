@@ -10,6 +10,28 @@ function setupEventListeners() {
     .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
 
+  // 営業準備での酒の仕入れ
+  const buyDrinkButton = document.getElementById("buyDrinkButton");
+  if (buyDrinkButton) {
+    buyDrinkButton.addEventListener("click", buyDrinkAtPreparation);
+  }
+
+  // 酒の在庫の詳細を確認するボタン（朝の行動・営業準備）
+  const stockMorningButton = document.getElementById(
+    "showDrinkStockMorningButton",
+  );
+  if (stockMorningButton) {
+    stockMorningButton.addEventListener("click", function () {
+      toggleDrinkStockDetail("drinkStockDetailMorning");
+    });
+  }
+  const stockPrepButton = document.getElementById("showDrinkStockPrepButton");
+  if (stockPrepButton) {
+    stockPrepButton.addEventListener("click", function () {
+      toggleDrinkStockDetail("drinkStockDetailPrep");
+    });
+  }
+
   // 仕込み
   document.getElementById("cookButton").addEventListener("click", cookDish);
   document
@@ -73,6 +95,7 @@ async function initGame() {
     renderAdventurers();
     renderDishSelect();
     renderDrinkSelect();
+    renderDrinkBuySelect();
     renderIngredientSelect();
     renderSeasoningSelect();
     updateCookDetails();
