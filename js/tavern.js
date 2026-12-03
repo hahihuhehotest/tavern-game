@@ -552,6 +552,31 @@ function drinkToText(drink) {
 // その日に各冒険者が頼んだ酒と、そのときの評価（来店時に決める。talkTo では決め直さない）
 var todaysDrinkOrders = {};
 
+// その日に来店する冒険者の番号（adventurers の添字）の一覧
+// 依頼で冒険中・帰還直後の冒険者は入らない。営業開始（openTavern）で決める。
+// 営業が始まるまでは null で、その場合は全員が来店するものとして扱う
+var todaysVisitorIndexes = null;
+
+// その日に来店する冒険者の人数を返す
+function getTodaysVisitorCount() {
+  return Array.isArray(todaysVisitorIndexes)
+    ? todaysVisitorIndexes.length
+    : adventurers.length;
+}
+
+// その日に来店した冒険者の名前の一覧を返す（営業結果の表示用）
+function getTodaysVisitorNames() {
+  const indexes = Array.isArray(todaysVisitorIndexes)
+    ? todaysVisitorIndexes
+    : adventurers.map(function (a, i) {
+        return i;
+      });
+
+  return indexes.map(function (i) {
+    return adventurers[i].name;
+  });
+}
+
 // 冒険者が自分で頼む酒を決める
 // 倉庫にある酒を1つずつ評価してみて（evaluateMenu をその酒で呼ぶ）、
 // 酒の平均がいちばん高いものを、その人の「一番の好み」とする
@@ -842,7 +867,7 @@ function showAdventurer(index) {
     updateHandledCount();
 
     nextButton.textContent =
-      handledCount === adventurers.length
+      handledCount === getTodaysVisitorCount()
         ? "全員の対応を終える"
         : "次の冒険者へ";
     nextButton.hidden = false;
@@ -946,6 +971,25 @@ function openTavern() {
     todaysDrinkOrders = {};
     resetTodaysIntroductions();
 
+    // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない）
+    todaysVisitorIndexes = [];
+    adventurers.forEach(function (adventurer, index) {
+      if (isAdventurerAway(adventurer.id)) {
+        addLog(
+          day +
+            "日目：" +
+            adventurer.name +
+            "は" +
+            (isAdventurerOnQuest(adventurer.id)
+              ? "依頼を受けて冒険中"
+              : "依頼から戻ったばかり") +
+            "のため、本日は来店しない。",
+        );
+      } else {
+        todaysVisitorIndexes.push(index);
+      }
+    });
+
     // 全員のカードを初期状態に戻す
     adventurers.forEach(function (adventurer, index) {
       document.getElementById("adventurerCard" + index).hidden = true;
@@ -1006,7 +1050,19 @@ function openTavern() {
 
     // 画面を営業中に切り替えてから、最初の冒険者を迎える
     updateStatus();
-    showAdventurer(0);
+
+    if (todaysVisitorIndexes.length > 0) {
+      currentAdventurerIndex = todaysVisitorIndexes[0];
+      showAdventurer(currentAdventurerIndex);
+    } else {
+      // 全員が冒険中で、今日は冒険者が来ない日。一般客だけで営業する
+      document.getElementById("allTalkedMessage").hidden = false;
+      document.getElementById("endDayButton").disabled = false;
+      document.getElementById("endDayButton").textContent = "1日を終える";
+      addLog(
+        day + "日目：本日は冒険者の来店がなかった。一般客のみの営業になる。",
+      );
+    }
   } catch (error) {
     console.error(error);
     showPrepMessage("営業開始でエラーが起きました：" + error.message);
@@ -1047,7 +1103,9 @@ function talkTo(index) {
 
   const nextButton = document.getElementById("nextButton" + index);
   nextButton.textContent =
-    handledCount === adventurers.length ? "全員の対応を終える" : "次の冒険者へ";
+    handledCount === getTodaysVisitorCount()
+      ? "全員の対応を終える"
+      : "次の冒険者へ";
   nextButton.hidden = false;
 
   addLog(
@@ -1063,11 +1121,20 @@ function talkTo(index) {
 function nextAdventurer(index) {
   if (phase !== "tavern") return;
   if (index !== currentAdventurerIndex) return;
-  if (handledCount <= index) return;
+
+  // 今日の来店者の中での位置（冒険中で来ていない人は飛ばす）
+  const visitors = Array.isArray(todaysVisitorIndexes)
+    ? todaysVisitorIndexes
+    : adventurers.map(function (a, i) {
+        return i;
+      });
+  const position = visitors.indexOf(index);
+  if (position === -1) return;
+  if (handledCount <= position) return;
 
   document.getElementById("adventurerCard" + index).hidden = true;
 
-  if (handledCount >= adventurers.length) {
+  if (handledCount >= visitors.length) {
     document.getElementById("allTalkedMessage").hidden = false;
     document.getElementById("endDayButton").disabled = false;
     document.getElementById("endDayButton").textContent = "1日を終える";
@@ -1076,7 +1143,7 @@ function nextAdventurer(index) {
     return;
   }
 
-  currentAdventurerIndex++;
+  currentAdventurerIndex = visitors[position + 1];
   showAdventurer(currentAdventurerIndex);
 }
 
@@ -1222,13 +1289,10 @@ function buildDaySummary() {
   const lines = [];
 
   lines.push("【本日の営業結果】");
+  const visitorNames = getTodaysVisitorNames();
   lines.push(
     "訪れた冒険者　" +
-      adventurers
-        .map(function (a) {
-          return a.name;
-        })
-        .join("、"),
+      (visitorNames.length > 0 ? visitorNames.join("、") : "（来店なし）"),
   );
   lines.push("その他の来客　" + todaysGeneralCustomers + "人");
   lines.push("");
@@ -1281,13 +1345,10 @@ function renderDaySummary(container) {
   container.hidden = false;
 
   const visitors = document.createElement("p");
+  const visitorNames = getTodaysVisitorNames();
   visitors.textContent =
     "訪れた冒険者　" +
-    adventurers
-      .map(function (a) {
-        return a.name;
-      })
-      .join("、") +
+    (visitorNames.length > 0 ? visitorNames.join("、") : "（来店なし）") +
     "\nその他の来客　" +
     todaysGeneralCustomers +
     "人";
@@ -1369,7 +1430,7 @@ function renderDaySummary(container) {
 
 function endDay() {
   if (phase !== "tavern") return;
-  if (handledCount < adventurers.length) return;
+  if (handledCount < getTodaysVisitorCount()) return;
   if (document.getElementById("endDayButton").disabled) return;
 
   // 冒険者の対応が終わったら、一般客のぶんを精算する

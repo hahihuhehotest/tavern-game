@@ -1,8 +1,8 @@
 // ===== このファイルについて =====
 // 依頼（クエスト）の土台：依頼の生成、ランクと報酬の計算、
 // ストックの管理（追加・期限）、依頼一覧の表示、
-// 冒険者への紹介と受諾判定。
-// 冒険の進行（日数経過・結果判定）は、まだここには無い（次の段階）。
+// 冒険者への紹介と受諾判定、冒険の進行（日数経過・中間イベント・
+// 最終結果の判定と支払い、冒険者ランクの上昇）。
 
 // ===== 依頼の生成に使う言葉 =====
 
@@ -238,10 +238,12 @@ function generateQuest() {
     surveyLevel: questRandomInt(0, 100),
     rank: null,
     reward: 0,
+    evalType: null,
   };
 
   quest.rank = calculateQuestRank(quest);
   quest.reward = calculateQuestReward(quest);
+  quest.evalType = getQuestEvalType(quest);
 
   return quest;
 }
@@ -475,6 +477,54 @@ function rankDifference(adventurerRank, questRank) {
   );
 }
 
+// ===== 冒険者の実績とランク =====
+// 実績は state.adventurerProgress[冒険者ID] に保存する：
+//   rank           ：ランクアップ後の今のランク（null はマスターデータのランクのまま）
+//   successesAtRank：今のランクと同じランクの依頼を成功した回数（ランクアップの進み具合）
+//   totalSuccess   ：成功した依頼の累計
+//   totalAccepted  ：受けた依頼の累計
+//   awayUntilDay   ：この日までは依頼の都合で来店しない（帰還した日を含む）
+
+// 冒険者の実績を返す（なければ初期値で作る）
+function getAdventurerProgress(adventurerId) {
+  if (!state) return null;
+
+  if (!isPlainObject(state.adventurerProgress)) {
+    state.adventurerProgress = {};
+  }
+
+  if (!isPlainObject(state.adventurerProgress[adventurerId])) {
+    state.adventurerProgress[adventurerId] = {
+      rank: null,
+      successesAtRank: 0,
+      totalSuccess: 0,
+      totalAccepted: 0,
+      awayUntilDay: 0,
+    };
+  }
+
+  return state.adventurerProgress[adventurerId];
+}
+
+// 冒険者の今のランクを返す
+// ランクアップで実績にランクが入っていればそちら、なければマスターデータの rank
+function getAdventurerRank(adventurer) {
+  if (!adventurer) return "G";
+
+  if (state && isPlainObject(state.adventurerProgress)) {
+    const progress = state.adventurerProgress[adventurer.id];
+    if (
+      progress &&
+      typeof progress.rank === "string" &&
+      QUEST_RANKS.includes(progress.rank)
+    ) {
+      return progress.rank;
+    }
+  }
+
+  return adventurer.rank;
+}
+
 // 冒険者の能力値（1〜10）を、能力ランク（S〜G）に直す
 // 換算表は config の ABILITY_RANK_THRESHOLDS（仮置き）
 function abilityValueToRank(value) {
@@ -556,7 +606,9 @@ function calculateAcceptancePoints(adventurer, quest, mood) {
 
   // ランク：冒険者ランクが依頼ランクより低ければ受注不可
   // 同じか、1段上まで +1。それより上だと加点なし
-  const diff = rankDifference(adventurer.rank, quest.rank);
+  // （冒険者ランクは、ランクアップを反映した今のランクで見る）
+  const adventurerRank = getAdventurerRank(adventurer);
+  const diff = rankDifference(adventurerRank, quest.rank);
   if (diff < 0) {
     return {
       points: 0,
@@ -564,7 +616,7 @@ function calculateAcceptancePoints(adventurer, quest, mood) {
       impossible: true,
       reason:
         "冒険者ランク（" +
-        adventurer.rank +
+        adventurerRank +
         "）が、依頼ランク（" +
         quest.rank +
         "）より低い",
@@ -576,7 +628,7 @@ function calculateAcceptancePoints(adventurer, quest, mood) {
 
   let points = 0;
   points += add(
-    "ランク（冒険者" + adventurer.rank + "／依頼" + quest.rank + "）",
+    "ランク（冒険者" + adventurerRank + "／依頼" + quest.rank + "）",
     diff <= 1 ? 1 : 0,
   );
 
@@ -700,7 +752,7 @@ function isAdventurerOnQuest(adventurerId) {
 // - ランク不足で受注できない依頼は「紹介できない」として返し、
 //   紹介回数（attempts）は数えない（選ぶ前に分かることなので）
 // - 受けた場合：ストックから消え、state.activeQuests に入る
-//   （冒険の進行は次の段階。ここでは記録だけ）
+//   （冒険の進行は processActiveQuests() が担当する）
 function introduceQuest(adventurerIndex, questId) {
   const adventurer = adventurers[adventurerIndex];
   if (!adventurer) {
@@ -783,7 +835,14 @@ function introduceQuest(adventurerIndex, questId) {
       adventurerId: adventurer.id,
       startDay: day,
       remainingTurns: quest.durationTurns,
+      roadPoints: 0,
+      infoPoints: 0,
+      intermediateEvents: 0,
     });
+
+    // 受けた件数を、冒険者の実績に数える
+    const progress = getAdventurerProgress(adventurer.id);
+    if (progress) progress.totalAccepted++;
 
     introState.accepted = true;
     saveGame();
@@ -851,4 +910,392 @@ function introduceQuest(adventurerIndex, questId) {
     result: result,
     quest: quest,
   };
+}
+
+// ===== 冒険の進行（「⑬ 依頼の進行・道中イベント・報酬評価」）=====
+// 受けた依頼は、1日に1ターンずつ進む。処理のタイミングは依頼の追加と同じ
+// 「朝の行動が終わって、営業準備へ進むとき」で、順番は
+// 1. processDailyQuests()（依頼の期限・追加）
+// 2. processActiveQuests()（冒険の進行）
+// の順に呼ぶ（morning.js／dishes.js の4か所）。
+// 進行中の冒険者は来店しない。結果が出た日も帰還直後として来店せず、
+// 翌日からまた来店する（awayUntilDay に結果が出た日を入れておく）。
+
+// 進行中の依頼の一覧を返す（state がまだ無いときは空）
+function getActiveQuests() {
+if (!state ||!Array.isArray(state.activeQuests)) return [];
+return state.activeQuests;
+}
+
+// 依頼の評価タイプを返す（"goal"：目的達成型／"road"：道中評価型）
+// 調査の依頼と、「探検」「新発見」のタグが付いた依頼が道中評価型。
+// 依頼に evalType が入っていればそれを使い、無いもの（古い依頼）はその場で判定する
+function getQuestEvalType(quest) {
+if (!quest) return "goal";
+if (quest.evalType === "road" || quest.evalType === "goal") {
+return quest.evalType;
+}
+
+if (quest.category === "調査") return "road";
+
+const others = quest.tags && Array.isArray(quest.tags.others)
+? quest.tags.others
+: [];
+if (others.includes("探検") || others.includes("新発見")) return "road";
+
+return "goal";
+}
+
+// 冒険者が今日は来店しない状態か（冒険中、または帰還した日）
+// 実績の記録は作らない（読むだけ）
+function isAdventurerAway(adventurerId) {
+if (isAdventurerOnQuest(adventurerId)) return true;
+
+if (!state ||!isPlainObject(state.adventurerProgress)) return false;
+
+const progress = state.adventurerProgress[adventurerId];
+return!!(
+progress &&
+typeof progress.awayUntilDay === "number" &&
+progress.awayUntilDay >= day
+);
+}
+
+// 中間イベントの結果を1つ選ぶ（config の QUEST_EVENT_OUTCOMES の割合で）
+function rollQuestEventOutcome() {
+const total = QUEST_EVENT_OUTCOMES.reduce(function (sum, entry) {
+return sum + entry.rate;
+}, 0);
+
+let roll = Math.random() * total;
+
+for (const entry of QUEST_EVENT_OUTCOMES) {
+roll -= entry.rate;
+if (roll < 0) return entry;
+}
+
+return QUEST_EVENT_OUTCOMES[QUEST_EVENT_OUTCOMES.length - 1];
+}
+
+// 中間イベントの短い文（分類ごと。無い分類は「共通」）
+const QUEST_EVENT_TEXTS = {
+討伐: {
+great: ["群れの頭目を仕留めたそうだ", "思わぬ強敵を退けたそうだ"],
+success: ["小型モンスターを何体か退治したそうだ", "街道の安全を確保したそうだ"],
+none: ["魔物の気配はあったが、遭遇しなかったそうだ", "足跡を追ったが、見失ったそうだ"],
+},
+採取: {
+great: ["貴重な素材の群生地を見つけたそうだ", "狙いの素材を大量に集めたそうだ"],
+success: ["狙いの素材をいくつか集めたそうだ", "採取のついでに珍しい素材も手に入れたそうだ"],
+none: ["狙いの素材は、まだ見つかっていないそうだ", "天候が悪く、採取は進まなかったそうだ"],
+},
+調査: {
+great: ["重要な手がかりをつかんだそうだ", "誰も知らない場所を見つけたそうだ"],
+success: ["周辺の様子を詳しく調べてきたそうだ", "道中の記録をしっかり残したそうだ"],
+none: ["手がかりは少なく、調査は進まなかったそうだ", "道に迷って、時間を取られたそうだ"],
+},
+研究: {
+great: ["研究が大きく進む発見があったそうだ", "新しい説を裏付ける材料が集まったそうだ"],
+success: ["研究の材料が着実に集まったそうだ", "現地でしか分からないことが分かったそうだ"],
+none: ["研究は足踏み状態だそうだ", "材料が足りず、調べ直しになったそうだ"],
+},
+共通: {
+great: ["道中で大きな成果を上げたそうだ"],
+success: ["道中で着実に成果を上げたそうだ"],
+none: ["道中は特に何もなかったそうだ"],
+},
+};
+
+function getQuestEventText(category, result) {
+const byCategory = QUEST_EVENT_TEXTS[category] || QUEST_EVENT_TEXTS["共通"];
+const texts = byCategory[result] || QUEST_EVENT_TEXTS["共通"][result];
+return pickRandom(texts);
+}
+
+// 最終結果の成功率（％）を計算する
+// 基本値 ＋（冒険者ランクが依頼ランクより上の段数 × 10）
+// ＋（推奨能力と1段差以内だった項目数 × 5）
+// を 5〜95％ に収める。推奨能力の判定には受諾判定と同じ換算（abilityValueToRank）を使う
+function calculateQuestSuccessChance(adventurer, quest) {
+let chance = QUEST_SUCCESS_BASE_CHANCE;
+
+const diff = rankDifference(getAdventurerRank(adventurer), quest.rank);
+chance += diff * QUEST_SUCCESS_PER_RANK_STEP;
+
+(quest.recommendedAbilities || []).forEach(function (recommended) {
+const value = adventurer.abilities
+? adventurer.abilities[recommended.key]
+: undefined;
+const adventurerAbilityRank = abilityValueToRank(value);
+const abilityDiff = Math.abs(
+QUEST_RANKS.indexOf(adventurerAbilityRank) -
+QUEST_RANKS.indexOf(recommended.rank),
+);
+
+if (abilityDiff <= 1) chance += QUEST_SUCCESS_PER_ABILITY_MATCH;
+});
+
+return Math.min(
+QUEST_SUCCESS_MAX_CHANCE,
+Math.max(QUEST_SUCCESS_MIN_CHANCE, chance),
+);
+}
+
+// 依頼の最終結果を判定し、支払いとランク処理を行う
+// 戻り値：{ result: "great"|"success"|"failed", payment}
+// activeQuests からの取り除きは、呼び出し側（processActiveQuests）が行う
+function resolveQuest(active) {
+const quest = active.quest;
+const adventurer = adventurers.find(function (a) {
+return a.id === active.adventurerId;
+});
+const adventurerName = adventurer? adventurer.name: active.adventurerId;
+const progress = getAdventurerProgress(active.adventurerId);
+const roadPoints = typeof active.roadPoints === "number"? active.roadPoints: 0;
+const roadBonus = roadPoints * QUEST_ROAD_POINT_GOLD;
+
+// 成功判定（冒険者データが無い異常時は、未達成として扱う）
+let result = "failed";
+let chance = null;
+let roll = null;
+
+if (adventurer) {
+chance = calculateQuestSuccessChance(adventurer, quest);
+roll = Math.random() * 100;
+
+if (roll < chance) {
+result = roll < chance * QUEST_GREAT_CHANCE_RATIO? "great": "success";
+}
+
+// 道中評価型は、成功したうえで道中評価が十分なら大成功に格上げする
+if (
+result === "success" &&
+getQuestEvalType(quest) === "road" &&
+roadPoints >= QUEST_ROAD_GREAT_THRESHOLD
+) {
+result = "great";
+}
+}
+
+// 支払い：成功・大成功なら依頼報酬＋道中追加報酬、未達成なら道中追加報酬のみ
+const payment = result === "failed"? roadBonus: quest.reward + roadBonus;
+money += payment;
+
+// 実績とランク
+// 成功・大成功：成功数を数え、今のランクと同じランクの依頼なら
+// ランクアップの進み具合も進める。QUEST_RANK_UP_SUCCESSES 回で1段上昇（上限は S）。
+// 未達成：ランクも進み具合も変えない（仕様に明記が無いので、据え置きにした）
+let rankUpMessage = null;
+
+if (adventurer && result!== "failed" && progress) {
+progress.totalSuccess++;
+
+const currentRank = getAdventurerRank(adventurer);
+
+if (quest.rank === currentRank) {
+progress.successesAtRank++;
+
+if (progress.successesAtRank >= QUEST_RANK_UP_SUCCESSES) {
+const rankIndex = QUEST_RANKS.indexOf(currentRank);
+
+if (rankIndex > 0) {
+progress.rank = QUEST_RANKS[rankIndex - 1];
+progress.successesAtRank = 0;
+rankUpMessage =
+adventurerName +
+"の冒険者ランクが " +
+currentRank +
+" から " +
+progress.rank +
+" に上がった！";
+}
+}
+}
+}
+
+// 帰還した日は来店しない（翌日から来店する）
+if (progress) {
+progress.awayUntilDay = day;
+}
+
+const resultLabel =
+result === "great"? "大成功": result === "success"? "成功": "未達成";
+
+addLog(
+day +
+"日目：" +
+adventurerName +
+"が依頼「" +
+quest.name +
+"」を終えて戻ってきた。結果：" +
+resultLabel +
+(chance!== null
+? "（成功率" + chance + "％、判定" + Math.floor(roll) + "）"
+: "") +
+"。支払い " +
+payment +
+"G（" +
+(result === "failed"
+? "道中評価 " + roadPoints + "点ぶんのみ"
+: "依頼報酬 " +
+quest.reward +
+"G＋道中評価 " +
+roadPoints +
+"点ぶん " +
+roadBonus +
+"G") +
+"）。",
+);
+
+if (rankUpMessage) {
+addLog(day + "日目：" + rankUpMessage);
+}
+
+saveGame();
+
+return { result: result, payment: payment};
+}
+
+// 進行中の依頼を、1日ぶん進める（1日に1回だけ）
+// 残りターンを1減らし、経過ターンが偶数で最終ターンでなければ中間イベントの判定、
+// 残りターンが0になったら最終結果の判定をする
+function processActiveQuests() {
+if (!state) return;
+if (state.adventureProcessedDay === day) return;
+
+state.adventureProcessedDay = day;
+
+const stillActive = [];
+
+getActiveQuests().forEach(function (active) {
+// 古いセーブの進行中依頼には無い項目を、初期値で補う
+if (typeof active.remainingTurns!== "number") {
+active.remainingTurns = active.quest? active.quest.durationTurns: 0;
+}
+if (typeof active.roadPoints!== "number") active.roadPoints = 0;
+if (typeof active.infoPoints!== "number") active.infoPoints = 0;
+if (typeof active.intermediateEvents!== "number") {
+active.intermediateEvents = 0;
+}
+
+active.remainingTurns--;
+
+if (active.remainingTurns > 0) {
+// 中間イベント：経過ターンが偶数のときだけ判定し、最大で QUEST_EVENT_MAX 回まで
+const elapsedTurns = active.quest.durationTurns - active.remainingTurns;
+
+if (
+elapsedTurns % 2 === 0 &&
+active.intermediateEvents < QUEST_EVENT_MAX &&
+Math.random() < QUEST_EVENT_CHANCE
+) {
+active.intermediateEvents++;
+
+const outcome = rollQuestEventOutcome();
+active.roadPoints += outcome.points;
+active.infoPoints += outcome.points;
+
+const adventurer = adventurers.find(function (a) {
+return a.id === active.adventurerId;
+});
+
+addLog(
+day +
+"日目：冒険中の" +
+(adventurer? adventurer.name: active.adventurerId) +
+"（依頼「" +
+active.quest.name +
+"」）：" +
+getQuestEventText(active.quest.category, outcome.result) +
+"（中間イベント：" +
+outcome.label +
+"、道中評価 +" +
+outcome.points +
+"点、合計 " +
+active.roadPoints +
+"点）",
+);
+}
+
+stillActive.push(active);
+} else {
+// 最終ターン：結果を判定する（stillActive に入れないことで一覧から外れる）
+resolveQuest(active);
+}
+});
+
+state.activeQuests = stillActive;
+
+saveGame();
+}
+
+// ===== 進行中の依頼の表示 =====
+
+// 進行中の依頼を、表として表示する（依頼一覧と同じ summary-table を使う）
+function renderActiveQuests(container) {
+if (!container) return;
+
+container.replaceChildren();
+
+const actives = getActiveQuests();
+
+if (actives.length === 0) {
+const empty = document.createElement("p");
+empty.textContent = "進行中の依頼はありません。";
+container.appendChild(empty);
+return;
+}
+
+const table = document.createElement("table");
+table.className = "summary-table";
+
+const addRow = function (cells, isHeader) {
+const tr = document.createElement("tr");
+cells.forEach(function (cell) {
+const el = document.createElement(isHeader? "th": "td");
+el.textContent = cell.text;
+if (cell.num) el.className = "num";
+tr.appendChild(el);
+});
+table.appendChild(tr);
+};
+
+addRow(
+[
+{ text: "冒険者"},
+{ text: "依頼名"},
+{ text: "残り", num: true},
+{ text: "道中評価", num: true},
+],
+true,
+);
+
+actives.forEach(function (active) {
+const adventurer = adventurers.find(function (a) {
+return a.id === active.adventurerId;
+});
+
+addRow(
+[
+{ text: adventurer? adventurer.name: active.adventurerId},
+{ text: active.quest? active.quest.name: active.questId},
+{
+text:
+(typeof active.remainingTurns === "number"
+? active.remainingTurns
+: "?") + "ターン",
+num: true,
+},
+{
+text:
+(typeof active.roadPoints === "number"? active.roadPoints: 0) +
+"点",
+num: true,
+},
+],
+false,
+);
+});
+
+container.appendChild(table);
 }

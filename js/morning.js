@@ -66,6 +66,7 @@ function morning(action) {
   } else {
     phase = "preparation";
     processDailyQuests();
+    processActiveQuests();
     updateMenuPreview();
     updatePreparationState();
   }
@@ -399,6 +400,7 @@ function finishMarket() {
 
   phase = "preparation";
   processDailyQuests();
+  processActiveQuests();
   updateMenuPreview();
   updatePreparationState();
   updateStatus();
@@ -735,6 +737,7 @@ function finishCommerce() {
 
   phase = "preparation";
   processDailyQuests();
+  processActiveQuests();
   updateMenuPreview();
   updatePreparationState();
   updateStatus();

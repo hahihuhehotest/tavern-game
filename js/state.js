@@ -9,6 +9,8 @@
 //   questStock  ：届いている依頼の一覧（questCounter は依頼IDの連番、
 //                  questProcessedDay は、その日に依頼の追加・期限処理をしたかの記録）
 //   activeQuests：冒険者が受けて、進行中の依頼の一覧
+//   adventurerProgress：冒険者ごとの冒険の実績（今のランク、同ランクでの成功数、
+//                  成功・受諾の累計、帰還直後で来店しない日の記録）
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
 //   flags       ：全体のフラグ（まだ使っていない）
 //   world       ：世界の状況（まだ使っていない）
@@ -244,7 +246,9 @@ function createNewState() {
     questStock: [],
     questCounter: 0,
     questProcessedDay: 0,
+    adventureProcessedDay: 0,
     activeQuests: [],
+    adventurerProgress: {},
     adventurers: {},
     flags: {},
     world: { activeEffects: [] },
@@ -335,10 +339,49 @@ function normalizeState(saved) {
       ? s.questProcessedDay
       : 0;
 
+  // 冒険の進行処理をした日の記録（依頼の追加処理とは別に数える）
+  result.adventureProcessedDay =
+    Number.isInteger(s.adventureProcessedDay) && s.adventureProcessedDay >= 0
+      ? s.adventureProcessedDay
+      : 0;
+
   // 進行中の依頼（無い古いセーブでは空にする）
   result.activeQuests = Array.isArray(s.activeQuests)
     ? s.activeQuests.filter(isPlainObject)
     : [];
+
+  // 冒険者ごとの冒険の実績（無い古いセーブでは空にする）
+  // rank は「ランクが上がって、マスターと違う値になったとき」だけ入る（null はマスター通り）
+  result.adventurerProgress = {};
+  if (isPlainObject(s.adventurerProgress)) {
+    Object.keys(s.adventurerProgress).forEach(function (id) {
+      const saved = s.adventurerProgress[id];
+      if (!isPlainObject(saved)) return;
+
+      result.adventurerProgress[id] = {
+        rank:
+          typeof saved.rank === "string" && saved.rank !== ""
+            ? saved.rank
+            : null,
+        successesAtRank:
+          Number.isInteger(saved.successesAtRank) && saved.successesAtRank >= 0
+            ? saved.successesAtRank
+            : 0,
+        totalSuccess:
+          Number.isInteger(saved.totalSuccess) && saved.totalSuccess >= 0
+            ? saved.totalSuccess
+            : 0,
+        totalAccepted:
+          Number.isInteger(saved.totalAccepted) && saved.totalAccepted >= 0
+            ? saved.totalAccepted
+            : 0,
+        awayUntilDay:
+          Number.isInteger(saved.awayUntilDay) && saved.awayUntilDay >= 0
+            ? saved.awayUntilDay
+            : 0,
+      };
+    });
+  }
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
   result.flags = isPlainObject(s.flags) ? s.flags : {};
@@ -652,6 +695,16 @@ function loadGame() {
       })
     ) {
       delete state.adventurers[id];
+    }
+  });
+
+  Object.keys(state.adventurerProgress).forEach(function (id) {
+    if (
+      !adventurers.some(function (a) {
+        return a.id === id;
+      })
+    ) {
+      delete state.adventurerProgress[id];
     }
   });
 

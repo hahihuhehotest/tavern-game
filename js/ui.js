@@ -25,7 +25,7 @@ function clearPrepMessage() {
 
 function updateHandledCount() {
   document.getElementById("talkCount").textContent =
-    "対応済み：" + handledCount + " / " + adventurers.length + "人";
+    "対応済み：" + handledCount + " / " + getTodaysVisitorCount() + "人";
 }
 
 // 画面の状態（日数・所持金など）と、今の段階に合った画面の表示を更新し、ゲームを保存する
@@ -60,6 +60,10 @@ function updateStatus() {
   // 依頼一覧（朝の行動と営業準備の画面に出す）
   renderQuestStock(document.getElementById("questStockMorning"));
   renderQuestStock(document.getElementById("questStockPrep"));
+
+  // 進行中の依頼（朝の行動と営業準備の画面に出す）
+  renderActiveQuests(document.getElementById("activeQuestsMorning"));
+  renderActiveQuests(document.getElementById("activeQuestsPrep"));
 
   saveGame();
 }

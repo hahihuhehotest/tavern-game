@@ -842,6 +842,7 @@ function finishCooking() {
 
   phase = "preparation";
   processDailyQuests();
+  processActiveQuests();
   updateMenuPreview();
   updatePreparationState();
   updateStatus();

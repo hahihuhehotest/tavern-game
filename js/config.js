@@ -583,6 +583,49 @@ const QUEST_INTRO_MAX_ATTEMPTS = 2;
 // good：ご機嫌（料理と酒の両方が好物）／normal：普通／bad：不機嫌（両方とも注文せず）
 const QUEST_ACCEPTANCE_LINES = { good: 3, normal: 4, bad: 5 };
 
+// ===== 依頼の進行（冒険）の設定 =====
+// 進行の流れ自体（期間、中間イベントは偶数ターン・最大3回、最終ターンの結果判定、
+// 未達成時は道中評価ぶんだけ支払う）は「⑬ 依頼の進行」で決まったもの。
+// 成功率の計算式そのものは Notion に無かったので、以下の成功率まわりは【仮置き】で、
+// あとから調整する前提。
+
+// 中間イベントが、判定のあるターンに発生する確率【仮置き】
+const QUEST_EVENT_CHANCE = 0.5;
+
+// 中間イベントの上限回数（1つの依頼につき）
+const QUEST_EVENT_MAX = 3;
+
+// 中間イベントの結果と、そのときの道中評価（情報値も同じだけ増える）
+// rate は割合（合計が 100 になるようにする）
+const QUEST_EVENT_OUTCOMES = [
+  { result: "great", label: "大成功", points: 2, rate: 20 },
+  { result: "success", label: "成功", points: 1, rate: 50 },
+  { result: "none", label: "成果なし", points: 0, rate: 30 }
+];
+
+// 最終結果の成功率（％）【仮置き】
+//   基本値 ＋（冒険者ランクが依頼ランクより上の段数 × PER_RANK_STEP）
+//         ＋（推奨能力と1段差以内だった項目数 × PER_ABILITY_MATCH）
+// を、MIN〜MAX の範囲に収める
+const QUEST_SUCCESS_BASE_CHANCE = 60;
+const QUEST_SUCCESS_PER_RANK_STEP = 10;
+const QUEST_SUCCESS_PER_ABILITY_MATCH = 5;
+const QUEST_SUCCESS_MIN_CHANCE = 5;
+const QUEST_SUCCESS_MAX_CHANCE = 95;
+
+// 大成功になるのは、成功判定の乱数が「成功率 × この割合」未満のとき【仮置き】
+const QUEST_GREAT_CHANCE_RATIO = 0.25;
+
+// 道中評価型の依頼は、成功したうえで道中評価がこれ以上なら大成功に格上げする【仮置き】
+const QUEST_ROAD_GREAT_THRESHOLD = 4;
+
+// 道中評価 1 点あたりの追加報酬（G）。Notion でも「仮に1点=100G」とされていた値
+const QUEST_ROAD_POINT_GOLD = 100;
+
+// 冒険者ランクの上昇：今のランクと同じランクの依頼を、この回数成功すると1段上がる
+// （「冒険者」の決定事項。ランクダウンはなし）
+const QUEST_RANK_UP_SUCCESSES = 3;
+
 // ===== 共通の小さな関数 =====
 
 // 配列からランダムに1つ選ぶ
