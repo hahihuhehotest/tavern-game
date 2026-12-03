@@ -377,6 +377,9 @@ function chooseMarketOption(option) {
         "以下）は、もうすべて持っている。" +
         (isDrinkWarehouseFull() ? "（酒の倉庫も一杯です）" : "");
     }
+
+    // 買い物のついでに聞いた噂話で、地方の情報が少し集まる（regions.js）
+    message += "\n" + applyMarketRumor();
   } else if (option.id === "gossip") {
     message = listenToGossip();
   } else {
@@ -523,8 +526,7 @@ function renderCommerceOptions() {
 }
 
 // 商会で行動を選んだときの処理
-// 「食材を仕入れる」「酒を仕入れる」と「融資の相談」は効果あり。
-// 「情報を買う」は、今は選択肢を出すだけで、効果は未実装
+// 「食材を仕入れる」「酒を仕入れる」「情報を買う」と「融資の相談」は効果あり。
 function chooseCommerceOption(option) {
   if (phase !== "commerce") return;
 
@@ -586,6 +588,9 @@ function chooseCommerceOption(option) {
         PURCHASE_MAX_RARITY +
         "）は、解禁されているものがなかった。";
     }
+  } else if (option.id === "buyInfo") {
+    // 地方の情報を買う（お金が足りなければ何も消費しない。regions.js）
+    message = buyRegionInfo();
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";
   }

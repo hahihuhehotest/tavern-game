@@ -7,6 +7,9 @@ let ingredients = [];
 let seasonings = [];
 let drinks = [];
 
+// 地方データ（data/regions.json）：地方ごとの街道・場所・大型モンスター・竜の名前
+let regionsData = [];
+
 // 料理データ
 // data/dishes.json に書いた料理（あれば）と、ゲーム中に作った料理が入る
 // 作った料理には generated: true が付く
@@ -281,6 +284,48 @@ async function loadAdventurers() {
   });
 
   adventurers = data;
+}
+
+// ===== 地方 =====
+
+// 地方データを読み込む（data/regions.json）
+// 地方ごとに { area, roadName, places（場所の名前の一覧）, largeMonster, dragon }
+async function loadRegions() {
+  const data = await fetchJson("./data/regions.json", "地方");
+
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new Error("地方データが空か、配列形式ではありません。");
+  }
+
+  const areas = new Set();
+
+  data.forEach(function (region) {
+    if (
+      !region ||
+      typeof region.area !== "string" ||
+      region.area === "" ||
+      typeof region.roadName !== "string" ||
+      !Array.isArray(region.places) ||
+      region.places.length === 0 ||
+      !region.places.every(function (place) {
+        return typeof place === "string" && place !== "";
+      }) ||
+      typeof region.largeMonster !== "string" ||
+      typeof region.dragon !== "string"
+    ) {
+      throw new Error(
+        "地方データには area、roadName、places（1つ以上の場所名）、" +
+          "largeMonster、dragon が必要です。",
+      );
+    }
+
+    if (areas.has(region.area)) {
+      throw new Error("地方が重複しています：" + region.area);
+    }
+    areas.add(region.area);
+  });
+
+  regionsData = data;
 }
 
 // ===== 食材・調味料 =====

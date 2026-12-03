@@ -13,6 +13,8 @@
 //                  成功・受諾の累計、帰還直後で来店しない日の記録）
 //   adventurerFriendship：店主（プレイヤー）と冒険者それぞれの友好度
 //                  （冒険者IDごとに、0以上の数で保存する）
+//   regionProgress：地方ごとの情報度・調査度（情報度、街道、場所ごと、
+//                  大型モンスター、竜。どれも 0〜100。regions.js が管理する）
 //   shopRequests：店主への依頼の一覧（斡旋する依頼とは別枠。shopRequestCounter は
 //                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
 //                  依頼の追加・期限処理をしたかの記録）
@@ -258,6 +260,7 @@ function createNewState() {
     requestProcessedDay: 0,
     adventurerProgress: {},
     adventurerFriendship: {},
+    regionProgress: createAllRegionProgress(),
     adventurers: {},
     flags: {},
     world: { activeEffects: [] },
@@ -432,6 +435,10 @@ function normalizeState(saved) {
       result.adventurerFriendship[id] = Math.max(0, Math.floor(value));
     });
   }
+
+  // 地方ごとの情報度・調査度（無い古いセーブでは全地方が初期値になる。
+  // 整え方は regions.js の normalizeRegionProgress が担当する）
+  result.regionProgress = normalizeRegionProgress(s.regionProgress);
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
   result.flags = isPlainObject(s.flags) ? s.flags : {};

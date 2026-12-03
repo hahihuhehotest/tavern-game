@@ -1151,6 +1151,9 @@ if (rankUpMessage) {
 addLog(day + "日目：" + rankUpMessage);
 }
 
+// 地方の情報・調査も進む（第4段階：regions.js）
+applyQuestResolutionRegionGains(quest, result);
+
 saveGame();
 
 return { result: result, payment: payment};
@@ -1195,6 +1198,9 @@ const outcome = rollQuestEventOutcome();
 active.roadPoints += outcome.points;
 active.infoPoints += outcome.points;
 
+// 地方の調査も少し進む（第4段階：regions.js）
+const regionGainText = applyQuestEventRegionGains(active.quest, outcome);
+
 const adventurer = adventurers.find(function (a) {
 return a.id === active.adventurerId;
 });
@@ -1213,7 +1219,8 @@ outcome.label +
 outcome.points +
 "点、合計 " +
 active.roadPoints +
-"点）",
+"点）" +
+(regionGainText? " " + regionGainText: ""),
 );
 }
 

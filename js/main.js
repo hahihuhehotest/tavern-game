@@ -32,6 +32,22 @@ function setupEventListeners() {
     });
   }
 
+  // 地域情報を見るボタン（朝の行動・営業準備）
+  const regionMorningButton = document.getElementById(
+    "showRegionInfoMorningButton",
+  );
+  if (regionMorningButton) {
+    regionMorningButton.addEventListener("click", function () {
+      toggleRegionInfo("regionInfoMorning");
+    });
+  }
+  const regionPrepButton = document.getElementById("showRegionInfoPrepButton");
+  if (regionPrepButton) {
+    regionPrepButton.addEventListener("click", function () {
+      toggleRegionInfo("regionInfoPrep");
+    });
+  }
+
   // 仕込み
   document.getElementById("cookButton").addEventListener("click", cookDish);
   document
@@ -87,6 +103,7 @@ async function initGame() {
     await loadSeasonings();
     await loadPresetDishes();
     await loadDrinks();
+    await loadRegions();
 
     // セーブデータの読み込み（なければ新しいゲーム）
     const isNewGame = loadGame();

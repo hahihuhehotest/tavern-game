@@ -154,7 +154,6 @@ const MARKET_OPTIONS = [
 ];
 
 // 商会で選べる行動（レア度の範囲を説明に出すので、設定を読み込んだあとに作る）
-// 「酒を仕入れる」「情報を買う」は、今は選択肢を出すだけで、効果は未実装
 function getCommerceOptions() {
   return [
     {
@@ -171,7 +170,7 @@ function getCommerceOptions() {
     {
       id: "buyInfo",
       label: "情報を買う",
-      description: "（今は選択肢だけ）"
+      description: "地方の情報・調査が進む（" + REGION_INFO_BUY_COST + " G）"
     },
     {
       id: "loan",
@@ -764,6 +763,66 @@ const PAIR_BREAKAGE_GOLD = 100;
 // 店主と冒険者の友好度（state.adventurerFriendship に保存する）は、
 // 冒険者ごとに 0 以上の数で数える（上限なし。下限の 0 は
 // pair-events.js の addFriendship で守る）。冒険者同士の友好度は管理しない。
+
+// ===== 地方・情報度・調査度・開拓度の設定（第4段階）=====
+// 地方（東・西・南・北・中央）ごとに、情報度（地方全体の理解度）と
+// 調査度（街道・場所3つ・大型モンスター・竜の理解度）を 0〜100 で持ち、
+// 開拓度 ＝（情報度＋調査度の合計）÷（要素数×100）×100％ とする。
+// 地方の名前（街道・場所・大型モンスター・竜）は data/regions.json がマスター。
+// 仕組みは regions.js。数値はどれも【仮置き】で、あとから調整する前提。
+// 時間経過による低下はなし。開拓度による解禁（ルート開放など）もまだ入れない。
+
+// 依頼の解決で、その地方に得られる情報・調査【仮置き】
+// （場所は、その地方の場所のうちランダムな1つに加わる）
+const REGION_GAIN_QUEST_GREAT = { info: 3, road: 4, place: 6 };
+const REGION_GAIN_QUEST_SUCCESS = { info: 2, road: 3, place: 4 };
+const REGION_GAIN_QUEST_FAILED = { info: 1, road: 1, place: 2 };
+
+// 対象が大型モンスター／竜の依頼で、対象ぶんに得られる調査【仮置き】
+// 成功・大成功のとき／未達成のとき
+const REGION_GAIN_TARGET_SUCCESS = 5;
+const REGION_GAIN_TARGET_FAILED = 2;
+
+// 「調査」分類の依頼は、情報度が追加で得られる【仮置き】
+const REGION_GAIN_SURVEY_INFO_BONUS = 2;
+
+// 依頼の中間イベントで、その地方に得られる調査【仮置き】
+// 街道は中間イベントの道中評価（成果なし0／成功1／大成功2）と同じだけ。
+// 場所は成功・大成功のときだけ。対象（大型・竜）は大成功のときだけ。
+const REGION_GAIN_EVENT_PLACE = 1;
+const REGION_GAIN_EVENT_TARGET = 1;
+
+// 酒場での「情報を交換する」で得られる情報の基本量【仮置き】
+// 冒険者の今のランク（ランクアップ後を含む）で決まる。
+// 増えるのは情報度・場所（ランダムな1つ）・大型モンスターだけで、
+// 竜と街道は増えない。大型モンスターは基本量の半分（切り上げ）。
+const REGION_INFO_EXCHANGE_BY_RANK = {
+  S: 8,
+  A: 6,
+  B: 5,
+  C: 4,
+  D: 3,
+  E: 2,
+  F: 1,
+  G: 1
+};
+
+// 情報交換の友好度ボーナス【仮置き】
+// 友好度が MIN_1 以上で BONUS_1、MIN_2 以上で BONUS_2 が、基本量に加わる
+const REGION_INFO_EXCHANGE_FRIENDSHIP_MIN_1 = 5;
+const REGION_INFO_EXCHANGE_FRIENDSHIP_BONUS_1 = 1;
+const REGION_INFO_EXCHANGE_FRIENDSHIP_MIN_2 = 10;
+const REGION_INFO_EXCHANGE_FRIENDSHIP_BONUS_2 = 2;
+
+// 市場の「買い物をする」で聞ける噂話で得られる情報【仮置き】（少なめ）
+const REGION_MARKET_RUMOR_GAINS = { info: 1, place: 1 };
+
+// 商会の「情報を買う」【仮置き】
+// お金を払って、ランダムな地方の情報・調査が多めに進む。竜も当たれば進む。
+const REGION_INFO_BUY_COST = 200;
+const REGION_INFO_BUY_GAINS = { info: 4, road: 3, place: 4, large: 3 };
+const REGION_INFO_BUY_DRAGON_GAIN = 3;
+const REGION_INFO_BUY_DRAGON_CHANCE = 0.4;
 
 // ===== 共通の小さな関数 =====
 

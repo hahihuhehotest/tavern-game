@@ -70,6 +70,9 @@ function updateStatus() {
   renderShopRequests(document.getElementById("shopRequestsPrep"));
   renderShopRequestEvents();
 
+  // 地域情報（開いたままのものがあれば、最新の内容で描き直す）
+  refreshOpenRegionInfos();
+
   saveGame();
 }
 
@@ -364,6 +367,30 @@ function renderAdventurers() {
     questIntro.appendChild(introduceButton);
     questIntro.appendChild(questResult);
 
+    // 情報交換（営業中、その冒険者に対応している間に使う。冒険者ごと1日1回）
+    const infoExchange = document.createElement("div");
+    infoExchange.id = "infoExchange" + index;
+    infoExchange.hidden = true;
+
+    const infoExchangeHeading = document.createElement("h4");
+    infoExchangeHeading.textContent = "情報交換";
+
+    const infoExchangeButton = document.createElement("button");
+    infoExchangeButton.id = "infoExchangeButton" + index;
+    infoExchangeButton.textContent = "情報を交換する";
+    infoExchangeButton.addEventListener("click", function() {
+      exchangeInfoWithAdventurer(index);
+    });
+
+    const infoExchangeResult = document.createElement("div");
+    infoExchangeResult.id = "infoExchangeResult" + index;
+    infoExchangeResult.className = "dialogue";
+    infoExchangeResult.hidden = true;
+
+    infoExchange.appendChild(infoExchangeHeading);
+    infoExchange.appendChild(infoExchangeButton);
+    infoExchange.appendChild(infoExchangeResult);
+
     const nextButton = document.createElement("button");
     nextButton.id = "nextButton" + index;
     nextButton.textContent = "次の冒険者へ";
@@ -381,6 +408,7 @@ function renderAdventurers() {
     card.appendChild(button);
     card.appendChild(dialogue);
     card.appendChild(questIntro);
+    card.appendChild(infoExchange);
     card.appendChild(nextButton);
     list.appendChild(card);
   });

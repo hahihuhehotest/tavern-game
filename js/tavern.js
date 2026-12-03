@@ -899,6 +899,9 @@ function showAdventurer(index) {
   // 依頼の紹介エリア（ストックと、その冒険者の紹介状況を反映する）
   renderQuestIntro(index);
 
+  // 情報交換エリア（今日すでに交換したかどうかを反映する）
+  renderInfoExchange(index);
+
   addLog(
     day +
       "日目：" +
@@ -1005,6 +1008,7 @@ function openTavern() {
     resetTodaysItemSales();
     todaysDrinkOrders = {};
     resetTodaysIntroductions();
+    resetTodaysInfoExchanges();
 
     // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない）
     // 来られる冒険者の中から、1日 VISITORS_PER_DAY 人までを抽選する
@@ -1073,6 +1077,17 @@ function openTavern() {
       if (questResult) {
         questResult.hidden = true;
         questResult.textContent = "";
+      }
+
+      const infoExchange = document.getElementById("infoExchange" + index);
+      if (infoExchange) infoExchange.hidden = true;
+
+      const infoResult = document.getElementById(
+        "infoExchangeResult" + index,
+      );
+      if (infoResult) {
+        infoResult.hidden = true;
+        infoResult.textContent = "";
       }
 
       document.getElementById("nextButton" + index).hidden = true;
