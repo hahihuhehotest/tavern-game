@@ -23,20 +23,87 @@ function averageRating(adventurer, category, item) {
   return sum / keys.length;
 }
 
+// 冒険者の特殊な好み（特殊タグの大好き／苦手）を返す
+// データに無い冒険者は、どちらも空にする
+function getSpecialPrefs(adventurer) {
+  const prefs = adventurer.specialPrefs || {};
+
+  return {
+    love: Array.isArray(prefs.love) ? prefs.love : [],
+    hate: Array.isArray(prefs.hate) ? prefs.hate : [],
+  };
+}
+
+// その冒険者が食べる料理の、レア度の下限を返す（0 は制限なし）
+// 今のランク（ランクアップ後を含む）で見る
+function getDishMinRarity(adventurer) {
+  const rank = getAdventurerRank(adventurer);
+  const min = DISH_MIN_RARITY_BY_RANK[rank];
+  return typeof min === "number" ? min : 0;
+}
+
 // メニューと冒険者の好みの相性を調べる
 // 料理と酒を別々に判定する
 //   平均が ORDER_AVERAGE 以上 → 注文する
 //   平均が FAVORITE_AVERAGE 以上 → 好物
 // どちらかでも注文すれば会話できる
 // advances：会話で進む情報の段階（注文した料理・酒1つにつき1項目ぶん）
+//
+// 料理には、平均とは別の判定が2つある：
+//   特殊タグ：大好きなタグが付いていれば、平均に関係なく注文して好物になる。
+//             苦手なタグが付いていれば、注文しない（両方あれば苦手を優先）。
+//   レア度の下限：今のランクで決まる下限より料理のレア度が低いと、
+//             注文できそうでも注文しない（dishRarityBlocked が立つ）。
+//             特殊タグで注文できそうな場合も、この下限は先に効く。
 function evaluateMenu(adventurer, menu) {
   const dishAverage = averageRating(adventurer, "dish", menu.dish);
   const drinkAverage = averageRating(adventurer, "drink", menu.drink);
 
-  const dishOrdered = dishAverage >= ORDER_AVERAGE;
+  let dishOrdered = dishAverage >= ORDER_AVERAGE;
   const drinkOrdered = drinkAverage >= ORDER_AVERAGE;
-  const dishFavorite = dishAverage >= FAVORITE_AVERAGE;
+  let dishFavorite = dishAverage >= FAVORITE_AVERAGE;
   const drinkFavorite = drinkAverage >= FAVORITE_AVERAGE;
+
+  // 特殊タグの判定（料理だけ）
+  let dishTagLove = null;
+  let dishTagHate = null;
+
+  if (menu.dish && Array.isArray(menu.dish.tags)) {
+    const special = getSpecialPrefs(adventurer);
+
+    menu.dish.tags.forEach(function (tag) {
+      if (dishTagHate === null && special.hate.includes(tag)) {
+        dishTagHate = tag;
+      }
+      if (dishTagLove === null && special.love.includes(tag)) {
+        dishTagLove = tag;
+      }
+    });
+  }
+
+  if (dishTagHate !== null) {
+    // 苦手なタグがあれば、大好きなタグより優先して、注文しない
+    dishOrdered = false;
+    dishFavorite = false;
+  } else if (dishTagLove !== null) {
+    // 大好きなタグがあれば、平均に関係なく注文して、好物になる
+    dishOrdered = true;
+    dishFavorite = true;
+  }
+
+  // レア度の下限（注文できそうな場合だけ判定する）
+  let dishRarityBlocked = false;
+
+  if (menu.dish && dishOrdered) {
+    const dishRarity =
+      typeof menu.dish.rarity === "number" ? menu.dish.rarity : 1;
+
+    if (dishRarity < getDishMinRarity(adventurer)) {
+      dishOrdered = false;
+      dishFavorite = false;
+      dishRarityBlocked = true;
+    }
+  }
 
   const advances = [];
 
@@ -59,6 +126,9 @@ function evaluateMenu(adventurer, menu) {
     drinkOrdered: drinkOrdered,
     dishFavorite: dishFavorite,
     drinkFavorite: drinkFavorite,
+    dishTagLove: dishTagLove,
+    dishTagHate: dishTagHate,
+    dishRarityBlocked: dishRarityBlocked,
     advances: advances,
     ordered: ordered,
     canTalk: ordered,
@@ -74,14 +144,35 @@ function getItemStateLabel(ordered, favorite) {
 // 来店時の反応の文（冒険者の名前のあとに続く）
 function buildReactionLine(evaluation) {
   if (!evaluation.ordered) {
+    if (evaluation.dishRarityBlocked) {
+      return "は料理の格が物足りないようで手をつけず、酒も口に合わなかったようだ。注文はしなかった。";
+    }
+
+    if (evaluation.dishTagHate) {
+      return (
+        "は料理の「" +
+        evaluation.dishTagHate +
+        "」な味が苦手なようで、酒も口に合わなかったようだ。注文はしなかった。"
+      );
+    }
+
     return "は料理も酒も口に合わなかったようだ。注文はせず、そっぽを向いている。";
   }
 
   let dishText = "料理が口に合わなかったようだ";
-  if (evaluation.dishOrdered) {
-    dishText = evaluation.dishFavorite
-      ? "料理が大のお気に入りの様子だ"
-      : "料理を注文した";
+  if (evaluation.dishRarityBlocked) {
+    dishText = "料理は好みに合いそうだったが、格が物足りないようで手をつけなかった";
+  } else if (evaluation.dishTagHate) {
+    dishText =
+      "料理の「" + evaluation.dishTagHate + "」な味が苦手で、手をつけなかった";
+  } else if (evaluation.dishOrdered) {
+    dishText = evaluation.dishTagLove
+      ? "料理の「" +
+        evaluation.dishTagLove +
+        "」な味が大のお気に入りで、目を輝かせている"
+      : evaluation.dishFavorite
+        ? "料理が大のお気に入りの様子だ"
+        : "料理を注文した";
   }
 
   let drinkText = "酒は口に合わなかったようだ";
@@ -120,6 +211,30 @@ function getRevealablePrefKeys(adventurer, category, item) {
 
     return knowledge[adventurer.id][info.storeKey][key][served] === null;
   });
+}
+
+// 出した料理の特殊タグのうち、その冒険者の特殊な好みで、まだ判明していないものを返す
+// 戻り値は { kind: "love"／"hate", tag } の一覧
+function getRevealableSpecialTags(adventurer, dish) {
+  if (!dish || !Array.isArray(dish.tags)) return [];
+
+  const store = knowledge[adventurer.id]
+    ? knowledge[adventurer.id].specialPref
+    : null;
+  if (!store) return [];
+
+  const special = getSpecialPrefs(adventurer);
+  const result = [];
+
+  dish.tags.forEach(function (tag) {
+    ["love", "hate"].forEach(function (kind) {
+      if (store[kind] && store[kind][tag] === null && special[kind].includes(tag)) {
+        result.push({ kind: kind, tag: tag });
+      }
+    });
+  });
+
+  return result;
 }
 
 // 酒の度数について、出した酒が「強すぎる(over)」か「物足りない(under)」かを返す
@@ -182,6 +297,8 @@ function buildHintText(adventurer, category, key, served, rating, ordered) {
 }
 
 // 好みを1項目だけ判明させる。料理か酒のどちらかから選ぶ。判明できる項目がなければ null
+// 出した料理に、その冒険者の特殊な好み（特殊タグ）と一致するタグがあれば、
+// それも判明の候補に入る（特殊な好みは、大好きなほうを先に判明させる）
 // evaluation：その料理・酒を注文したかどうかの判定結果
 function discoverPreference(adventurer, menu, evaluation) {
   const items = { dish: menu.dish, drink: menu.drink };
@@ -197,11 +314,47 @@ function discoverPreference(adventurer, menu, evaluation) {
     );
   });
 
-  if (candidates.length === 0) {
+  // 特殊な好みの判明候補
+  const specialCandidates = getRevealableSpecialTags(adventurer, menu.dish);
+
+  if (candidates.length === 0 && specialCandidates.length === 0) {
     return null;
   }
 
-  const category = pickRandom(candidates);
+  const pool = candidates.slice();
+  if (specialCandidates.length > 0) {
+    pool.push("special");
+  }
+
+  const category = pickRandom(pool);
+
+  // 特殊な好みの判明
+  if (category === "special") {
+    // 大好きなタグを先に判明させる
+    const loves = specialCandidates.filter(function (entry) {
+      return entry.kind === "love";
+    });
+    const picked = pickRandom(loves.length > 0 ? loves : specialCandidates);
+
+    knowledge[adventurer.id].specialPref[picked.kind][picked.tag] = true;
+    saveGame();
+
+    return {
+      category: "special",
+      key: picked.kind,
+      text:
+        picked.kind === "love"
+          ? "「" + picked.tag + "」な味は大好きなんだ。"
+          : "「" + picked.tag + "」な味は苦手なんだ…。",
+      summary:
+        "特殊な好み「" +
+        picked.tag +
+        "」は" +
+        (picked.kind === "love" ? "大好き" : "苦手") +
+        "だと分かった。",
+    };
+  }
+
   const info = PREF_CATEGORIES[category];
   const keys = getRevealablePrefKeys(adventurer, category, items[category]);
   const key = pickRandom(keys);

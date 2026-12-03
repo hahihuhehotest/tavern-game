@@ -325,13 +325,20 @@ function normalizeMaterial(item, where) {
     );
   }
 
-  return {
+  const result = {
     id: id,
     name: item.name,
     rarity: rarity,
     food_text: item.food_text,
     description: item.description || ""
   };
+
+  // 特殊タグが付くときの固定タグ（食材だけが持つ。例：爆裂唐辛子 → 激辛）
+  if (typeof item.fixedTag === "string" && item.fixedTag !== "") {
+    result.fixedTag = item.fixedTag;
+  }
+
+  return result;
 }
 
 // 食材データを読み込む（data/ingredients/ の4ファイル）

@@ -466,6 +466,30 @@ function ensureAdventurerState(a) {
     k[info.storeKey] = store;
   });
 
+  // 特殊な好み（特殊タグ）の調査状況
+  // タグごとに、判明したら true、未判明は null を保存する
+  // 例：specialPref.love = { "激辛": true, "甘い": null, ... }
+  // 保存してある内容が、今の冒険者データの特殊な好みと違う場合は、未判明に戻す
+  const savedSpecial = isPlainObject(k.specialPref) ? k.specialPref : {};
+  const specialStore = { love: {}, hate: {} };
+
+  ["love", "hate"].forEach(function (kind) {
+    const savedKind = isPlainObject(savedSpecial[kind])
+      ? savedSpecial[kind]
+      : {};
+    const actual =
+      isPlainObject(a.specialPrefs) && Array.isArray(a.specialPrefs[kind])
+        ? a.specialPrefs[kind]
+        : [];
+
+    SPECIAL_TAGS.forEach(function (tag) {
+      specialStore[kind][tag] =
+        savedKind[tag] === true && actual.includes(tag) ? true : null;
+    });
+  });
+
+  k.specialPref = specialStore;
+
   knowledge[a.id] = k;
 }
 
@@ -600,6 +624,11 @@ function loadGeneratedDishesFromState() {
       rarity: typeof d.rarity === "number" ? d.rarity : undefined,
       consumption: isPlainObject(d.consumption) ? d.consumption : undefined,
       profit: typeof d.profit === "number" ? d.profit : undefined,
+      tags: Array.isArray(d.tags)
+        ? d.tags.filter(function (tag) {
+            return typeof tag === "string";
+          })
+        : [],
     });
     ownedDishIds.push(d.id);
 
@@ -649,6 +678,7 @@ function saveGame() {
         rarity: typeof d.rarity === "number" ? d.rarity : undefined,
         consumption: isPlainObject(d.consumption) ? d.consumption : undefined,
         profit: typeof d.profit === "number" ? d.profit : undefined,
+        tags: Array.isArray(d.tags) ? d.tags.slice() : [],
       };
     });
 

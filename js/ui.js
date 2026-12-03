@@ -253,6 +253,33 @@ function renderAdventurerInfo(adventurer, container) {
     container.appendChild(createPrefTable(adventurer, category));
   });
 
+  // 特殊な好み（特殊タグ）：判明したものだけを出す
+  const specialHeading = document.createElement("p");
+  specialHeading.textContent = "特殊な好み";
+  specialHeading.style.fontWeight = "bold";
+  container.appendChild(specialHeading);
+
+  const specialStore = knowledge[adventurer.id]
+    ? knowledge[adventurer.id].specialPref
+    : null;
+  const specialLines = [];
+
+  if (specialStore) {
+    SPECIAL_TAGS.forEach(function (tag) {
+      if (specialStore.love && specialStore.love[tag] === true) {
+        specialLines.push("「" + tag + "」は大好き");
+      }
+      if (specialStore.hate && specialStore.hate[tag] === true) {
+        specialLines.push("「" + tag + "」は苦手");
+      }
+    });
+  }
+
+  const specialLine = document.createElement("p");
+  specialLine.textContent =
+    specialLines.length > 0 ? specialLines.join("、") : "まだ分かっていない";
+  container.appendChild(specialLine);
+
   container.appendChild(createRatingLegend());
 }
 

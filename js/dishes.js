@@ -243,6 +243,10 @@ function normalizeDish(dish) {
   if (typeof dish.profit !== "number") {
     dish.profit = calculateDishProfit(dish.consumption, dish.rarity);
   }
+  // 特殊タグ（無い料理は空の一覧にする）
+  if (!Array.isArray(dish.tags)) {
+    dish.tags = [];
+  }
   return dish;
 }
 
@@ -277,6 +281,27 @@ function buildDishName(ingredient, seasoning, cooking) {
   return ingredientText + "の" + seasoningText + COOKING_NAME_SUFFIX[cooking];
 }
 
+// 料理につく特殊タグを抽選する
+// 発生率は「食材のレア度 × 調味料のレア度」（％）。
+// 例：1×1＝1％、4×5＝20％、5×5＝25％。
+// 当たればタグは1つだけ。食材に fixedTag（必ず付くタグ）があればそれ、
+// なければ SPECIAL_TAGS からランダムに1つ。
+function rollDishTags(ingredient, seasoning) {
+  const chancePercent =
+    clampRarity(ingredient ? ingredient.rarity : 1) *
+    clampRarity(seasoning ? seasoning.rarity : 1);
+
+  if (Math.random() * 100 >= chancePercent) {
+    return [];
+  }
+
+  if (ingredient && typeof ingredient.fixedTag === "string" && ingredient.fixedTag) {
+    return [ingredient.fixedTag];
+  }
+
+  return [pickRandom(SPECIAL_TAGS)];
+}
+
 // 食材と調味料から、料理を1つ作る
 // 食材で「食材」、調味料で濃さ・調理法・スタンスのどれか1つが確定し、残りはランダム
 function generateDish(ingredient, seasoning) {
@@ -307,6 +332,7 @@ function generateDish(ingredient, seasoning) {
   dish.rarity = calculateDishRarity(ingredient, seasoning);
   dish.consumption = buildDishConsumption(dish.main, dish.rarity);
   dish.profit = calculateDishProfit(dish.consumption, dish.rarity);
+  dish.tags = rollDishTags(ingredient, seasoning);
 
   return {
     dish: dish,
@@ -326,6 +352,19 @@ function addGeneratedDish(dish) {
   renderOwnedDishList();
 }
 
+// 特殊タグの一覧を比べる（並び順は見ない）
+function dishTagsEqual(a, b) {
+  const tagsA = Array.isArray(a.tags) ? a.tags.slice().sort() : [];
+  const tagsB = Array.isArray(b.tags) ? b.tags.slice().sort() : [];
+
+  return (
+    tagsA.length === tagsB.length &&
+    tagsA.every(function (tag, i) {
+      return tag === tagsB[i];
+    })
+  );
+}
+
 // 2つの料理の、4つの項目＋レア度・消費・利益がすべて同じか
 function dishValuesEqual(a, b) {
   const fieldsEqual = Object.keys(dishFieldLabels).every(function (field) {
@@ -335,7 +374,8 @@ function dishValuesEqual(a, b) {
     fieldsEqual &&
     getDishRarity(a) === getDishRarity(b) &&
     consumptionEqual(getDishConsumption(a), getDishConsumption(b)) &&
-    getDishProfit(a) === getDishProfit(b)
+    getDishProfit(a) === getDishProfit(b) &&
+    dishTagsEqual(a, b)
   );
 }
 
@@ -485,6 +525,9 @@ function dishToText(dish) {
     "\n" +
     "レア度：" +
     getDishRarity(dish) +
+    (Array.isArray(dish.tags) && dish.tags.length > 0
+      ? "\n" + "特殊タグ：" + dish.tags.join("、")
+      : "") +
     "\n" +
     "消費食材：" +
     formatConsumption(getDishConsumption(dish)) +
@@ -573,6 +616,9 @@ function showCookResult(dish, fixedFields, headline) {
   });
 
   lines.push("レア度：" + getDishRarity(dish));
+  if (Array.isArray(dish.tags) && dish.tags.length > 0) {
+    lines.push("特殊タグ：" + dish.tags.join("、"));
+  }
   lines.push("消費食材：" + formatConsumption(getDishConsumption(dish)));
   lines.push("利益：" + getDishProfit(dish) + " G");
 
@@ -650,6 +696,17 @@ function startDishChoice(existing, result) {
       label: "利益",
       oldValue: getDishProfit(existing) + " G",
       newValue: getDishProfit(result.dish) + " G",
+    },
+    {
+      label: "特殊タグ",
+      oldValue:
+        Array.isArray(existing.tags) && existing.tags.length > 0
+          ? existing.tags.join("、")
+          : "なし",
+      newValue:
+        Array.isArray(result.dish.tags) && result.dish.tags.length > 0
+          ? result.dish.tags.join("、")
+          : "なし",
     },
   ].forEach(function (extra) {
     const row = document.createElement("tr");

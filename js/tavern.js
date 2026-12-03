@@ -902,6 +902,15 @@ function showAdventurer(index) {
         : fallbackDrinkName
           ? " " + fallbackDrinkName + "を渋々飲んだ。"
           : "") +
+      (evaluation.dishRarityBlocked
+        ? " 料理はレア度が足りず、注文されなかった。"
+        : "") +
+      (evaluation.dishTagLove
+        ? " 料理の特殊タグ「" + evaluation.dishTagLove + "」が大好きだった。"
+        : "") +
+      (evaluation.dishTagHate
+        ? " 料理の特殊タグ「" + evaluation.dishTagHate + "」が苦手だった。"
+        : "") +
       " 売上：" +
       formatSales(sales) +
       "。",
