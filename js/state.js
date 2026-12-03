@@ -6,6 +6,8 @@
 //   items       ：食材・調味料・酒ごとの { unlocked（解禁）, owned（所持） }
 //   drinkWarehouse：酒の倉庫。10スロット、各スロットに酒瓶1本（1本＝10人分）
 //   dishes      ：作った料理
+//   questStock  ：届いている依頼の一覧（questCounter は依頼IDの連番、
+//                  questProcessedDay は、その日に依頼の追加・期限処理をしたかの記録）
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
 //   flags       ：全体のフラグ（まだ使っていない）
 //   world       ：世界の状況（まだ使っていない）
@@ -238,6 +240,9 @@ function createNewState() {
     items: items,
     drinkWarehouse: drinkWarehouse,
     dishes: { counter: 0, list: [] },
+    questStock: [],
+    questCounter: 0,
+    questProcessedDay: 0,
     adventurers: {},
     flags: {},
     world: { activeEffects: [] },
@@ -307,6 +312,26 @@ function normalizeState(saved) {
     counter: Number.isInteger(savedDishes.counter) ? savedDishes.counter : 0,
     list: Array.isArray(savedDishes.list) ? savedDishes.list : [],
   };
+
+  // 依頼のストック（無い古いセーブでは空にする）
+  result.questStock = Array.isArray(s.questStock)
+    ? s.questStock.filter(isPlainObject)
+    : [];
+
+  // 依頼IDの連番（壊れていたら、残っている依頼のIDから一番大きい番号を引き継ぐ）
+  if (Number.isInteger(s.questCounter) && s.questCounter >= 0) {
+    result.questCounter = s.questCounter;
+  } else {
+    result.questCounter = result.questStock.reduce(function (max, q) {
+      const match = typeof q.id === "string" ? /^q(\d+)$/.exec(q.id) : null;
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+  }
+
+  result.questProcessedDay =
+    Number.isInteger(s.questProcessedDay) && s.questProcessedDay >= 0
+      ? s.questProcessedDay
+      : 0;
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
   result.flags = isPlainObject(s.flags) ? s.flags : {};

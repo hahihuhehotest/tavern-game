@@ -57,6 +57,10 @@ function updateStatus() {
     renderMorningActions();
   }
 
+  // 依頼一覧（朝の行動と営業準備の画面に出す）
+  renderQuestStock(document.getElementById("questStockMorning"));
+  renderQuestStock(document.getElementById("questStockPrep"));
+
   saveGame();
 }
 

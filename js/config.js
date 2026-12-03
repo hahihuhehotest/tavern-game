@@ -503,6 +503,53 @@ const PREF_CATEGORIES = {
 
 const PREF_CATEGORY_NAMES = ["dish", "drink"];
 
+// ===== 依頼の設定 =====
+// 計算式（ランク算出・報酬）は「酒場ゲーム8」で決まったもの。
+// まだ決まっていなかった数値（ストック上限、竜の出現条件など）は仮置きで、
+// あとから調整する前提。
+
+// 依頼ストックの上限（Notion では 15〜20 件とされながら未決定だったので、仮に 15 件）
+const QUEST_STOCK_MAX = 15;
+
+// 竜を対象にする依頼は、評判がこれ以上でないと出現しない
+// （Notion では「一定以上」とだけ決まっていたので、具体値は仮置き）
+const QUEST_DRAGON_MIN_REPUTATION = 10;
+
+// 毎ターン新しく届く依頼の件数（評判が高いほど上限に近づく）
+const QUEST_NEW_PER_TURN_MIN = 1;
+const QUEST_NEW_PER_TURN_MAX = 3;
+
+// 依頼の分類と出現割合（rate の合計が 100 になるようにする）
+const QUEST_CATEGORY_RATES = [
+  { category: "討伐", rate: 20 },
+  { category: "採取", rate: 30 },
+  { category: "調査", rate: 30 },
+  { category: "研究", rate: 20 }
+];
+
+// 依頼人の補正（報酬計算の α に加える値）
+const QUEST_CLIENT_BONUS = {
+  "村人": 0,
+  "村長": 5,
+  "有力者": 5,
+  "商人": 10,
+  "大商人": 15,
+  "領主": 20,
+  "国": 20
+};
+
+// 依頼ランクの係数（報酬計算に使う）
+const QUEST_RANK_COEFFICIENTS = {
+  G: 1,
+  F: 2,
+  E: 3,
+  D: 4,
+  C: 5,
+  B: 6,
+  A: 7,
+  S: 8
+};
+
 // ===== 共通の小さな関数 =====
 
 // 配列からランダムに1つ選ぶ

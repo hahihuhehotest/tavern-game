@@ -65,6 +65,7 @@ function morning(action) {
     resetCommerceScreen();
   } else {
     phase = "preparation";
+    processDailyQuests();
     updateMenuPreview();
     updatePreparationState();
   }
@@ -397,6 +398,7 @@ function finishMarket() {
   if (phase !== "market") return;
 
   phase = "preparation";
+  processDailyQuests();
   updateMenuPreview();
   updatePreparationState();
   updateStatus();
@@ -732,6 +734,7 @@ function finishCommerce() {
   if (phase !== "commerce") return;
 
   phase = "preparation";
+  processDailyQuests();
   updateMenuPreview();
   updatePreparationState();
   updateStatus();
