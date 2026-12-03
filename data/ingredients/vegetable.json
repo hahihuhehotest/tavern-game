@@ -12,5 +12,13 @@
     "rarity": 4,
     "food_text": "月光草",
     "description": "月夜にだけ葉を開く珍しい野草。ほのかな苦みと香りがある"
+  },
+  {
+    "id": "burst_chili",
+    "name": "爆裂唐辛子",
+    "rarity": 4,
+    "food_text": "爆裂唐辛子",
+    "description": "一口で汗が噴き出すほど辛い唐辛子。辛いもの好きにはたまらない",
+    "fixedTag": "激辛"
   }
 ]
