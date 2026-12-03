@@ -73,7 +73,9 @@ function resetTodaysItemSales() {
 }
 
 // 売れた品目を1件ぶん記録する
-function recordItemSale(kind, item, unitProfit) {
+// amount を渡すと、合計には単価ではなくその金額を足す
+// （一般客の売上に倍率がかかっているとき用。件数はそのまま1件ぶん数える）
+function recordItemSale(kind, item, unitProfit, amount) {
   const key = kind + ":" + item.id;
   if (!todaysItemSales[key]) {
     todaysItemSales[key] = {
@@ -86,7 +88,8 @@ function recordItemSale(kind, item, unitProfit) {
     };
   }
   todaysItemSales[key].count++;
-  todaysItemSales[key].total += unitProfit;
+  todaysItemSales[key].total +=
+    typeof amount === "number" ? amount : unitProfit;
 }
 
 // ===== 料理の用意する数量と仕入れ値 =====
@@ -738,6 +741,26 @@ function skipDay() {
 
 // ===== 酒場の営業 =====
 
+// 来店候補（冒険中でない冒険者）から、その日に来店する冒険者を抽選する
+// 上限は VISITORS_PER_DAY 人。候補が上限以下なら全員が来る。
+// 戻り値は adventurers の添字の一覧（マスターの並び順にそろえてある）
+function drawVisitorIndexes(availableIndexes) {
+  const shuffled = availableIndexes.slice();
+
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+
+  return shuffled
+    .slice(0, Math.min(VISITORS_PER_DAY, shuffled.length))
+    .sort(function (a, b) {
+      return a - b;
+    });
+}
+
 // 冒険者が来店したときの処理
 // 1. 料理と酒を別々に評価し、それぞれ注文するか・好物かを決める
 // 2. 料理か酒のどちらかについて、まだ分からない評価を1項目話してくれる
@@ -919,6 +942,9 @@ function showAdventurer(index) {
   hints.forEach(function (hint) {
     addLog(day + "日目：" + adventurer.name + "の好みの調査：" + hint.summary);
   });
+
+  // 冒険者同士の出来事（今日のペアの2人とも姿を見せたら、1日1回だけ発生する）
+  tryFirePairEvent(index);
 }
 
 function openTavern() {
@@ -981,7 +1007,8 @@ function openTavern() {
     resetTodaysIntroductions();
 
     // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない）
-    todaysVisitorIndexes = [];
+    // 来られる冒険者の中から、1日 VISITORS_PER_DAY 人までを抽選する
+    const availableIndexes = [];
     adventurers.forEach(function (adventurer, index) {
       if (isAdventurerAway(adventurer.id)) {
         addLog(
@@ -995,9 +1022,32 @@ function openTavern() {
             "のため、本日は来店しない。",
         );
       } else {
-        todaysVisitorIndexes.push(index);
+        availableIndexes.push(index);
       }
     });
+
+    todaysVisitorIndexes = drawVisitorIndexes(availableIndexes);
+
+    if (todaysVisitorIndexes.length < availableIndexes.length) {
+      const notDrawn = availableIndexes.filter(function (index) {
+        return !todaysVisitorIndexes.includes(index);
+      });
+      addLog(
+        day +
+          "日目：本日の来店は" +
+          todaysVisitorIndexes.length +
+          "人（抽選）。" +
+          notDrawn
+            .map(function (index) {
+              return adventurers[index].name;
+            })
+            .join("、") +
+          "は本日は来店しなかった。",
+      );
+    }
+
+    // 冒険者同士の出来事の準備（来店者から2人を抽選し、一般客の売上倍率を戻す）
+    setupTodaysPair();
 
     // 全員のカードを初期状態に戻す
     adventurers.forEach(function (adventurer, index) {
@@ -1272,19 +1322,26 @@ function rollGeneralCustomerCount() {
 }
 
 // 一般客の対応：1人につき、料理が残っていれば1食、酒が残っていればランダムな酒を1杯
-// 売上は冒険者と同じく、その場で所持金とその日の合計に足す
+// 売上は冒険者と同じく、その場で所持金とその日の合計に足す。
+// ただし金額には、冒険者同士の出来事で決まった売上倍率（todaysGeneralSalesRate）がかかる：
+// 1件ごとに「利益 × 倍率」を四捨五入した金額を足す（件数・単価の表示はそのまま）。
+// 倍率が1でない日は、営業結果のまとめにもその旨が出る（buildDaySummary / renderDaySummary）。
 function processGeneralCustomers() {
   todaysGeneralCustomers = rollGeneralCustomerCount();
+
+  const rate =
+    typeof todaysGeneralSalesRate === "number" ? todaysGeneralSalesRate : 1;
 
   for (let i = 0; i < todaysGeneralCustomers; i++) {
     if (todaysDishStock > 0 && todaysMenu.dish) {
       todaysDishStock--;
       const profit = getDishProfit(todaysMenu.dish);
-      money += profit;
-      todaysSales.dish += profit;
-      todaysSales.total += profit;
+      const amount = Math.round(profit * rate);
+      money += amount;
+      todaysSales.dish += amount;
+      todaysSales.total += amount;
       todaysSales.dishOrders++;
-      recordItemSale("dish", todaysMenu.dish, profit);
+      recordItemSale("dish", todaysMenu.dish, profit, amount);
     }
 
     const stockedDrinks = getWarehouseDrinks();
@@ -1292,11 +1349,12 @@ function processGeneralCustomers() {
       const drink = pickRandom(stockedDrinks);
       if (consumeDrinkServing(drink.id)) {
         const profit = getDrinkProfit(drink);
-        money += profit;
-        todaysSales.drink += profit;
-        todaysSales.total += profit;
+        const amount = Math.round(profit * rate);
+        money += amount;
+        todaysSales.drink += amount;
+        todaysSales.total += amount;
         todaysSales.drinkOrders++;
-        recordItemSale("drink", drink, profit);
+        recordItemSale("drink", drink, profit, amount);
       }
     }
   }
@@ -1353,6 +1411,16 @@ function buildDaySummary() {
   }
 
   lines.push("合計売上　" + todaysSales.total + "G");
+  if (
+    typeof todaysGeneralSalesRate === "number" &&
+    todaysGeneralSalesRate !== 1
+  ) {
+    lines.push(
+      "一般客の売上倍率　×" +
+        todaysGeneralSalesRate +
+        "（冒険者同士の出来事の影響）",
+    );
+  }
   if (todaysDishPrepCost > 0) {
     lines.push("料理の仕入れ値　-" + todaysDishPrepCost + "G");
     lines.push("差し引き　" + (todaysSales.total - todaysDishPrepCost) + "G");
@@ -1378,6 +1446,18 @@ function renderDaySummary(container) {
     todaysGeneralCustomers +
     "人";
   container.appendChild(visitors);
+
+  if (
+    typeof todaysGeneralSalesRate === "number" &&
+    todaysGeneralSalesRate !== 1
+  ) {
+    const rateNote = document.createElement("p");
+    rateNote.textContent =
+      "一般客の売上倍率　×" +
+      todaysGeneralSalesRate +
+      "（冒険者同士の出来事の影響）";
+    container.appendChild(rateNote);
+  }
 
   const table = document.createElement("table");
   table.className = "summary-table";

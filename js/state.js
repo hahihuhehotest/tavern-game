@@ -11,6 +11,8 @@
 //   activeQuests：冒険者が受けて、進行中の依頼の一覧
 //   adventurerProgress：冒険者ごとの冒険の実績（今のランク、同ランクでの成功数、
 //                  成功・受諾の累計、帰還直後で来店しない日の記録）
+//   adventurerFriendship：店主（プレイヤー）と冒険者それぞれの友好度
+//                  （冒険者IDごとに、0以上の数で保存する）
 //   shopRequests：店主への依頼の一覧（斡旋する依頼とは別枠。shopRequestCounter は
 //                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
 //                  依頼の追加・期限処理をしたかの記録）
@@ -255,6 +257,7 @@ function createNewState() {
     shopRequestCounter: 0,
     requestProcessedDay: 0,
     adventurerProgress: {},
+    adventurerFriendship: {},
     adventurers: {},
     flags: {},
     world: { activeEffects: [] },
@@ -415,6 +418,18 @@ function normalizeState(saved) {
             ? saved.awayUntilDay
             : 0,
       };
+    });
+  }
+
+  // 店主と冒険者の友好度（無い古いセーブでは空にする）
+  // 冒険者IDごとに、0以上の整数で保存する（記録が無い冒険者は 0 として扱う）
+  result.adventurerFriendship = {};
+  if (isPlainObject(s.adventurerFriendship)) {
+    Object.keys(s.adventurerFriendship).forEach(function (id) {
+      const value = s.adventurerFriendship[id];
+      if (typeof value !== "number" || !Number.isFinite(value)) return;
+
+      result.adventurerFriendship[id] = Math.max(0, Math.floor(value));
     });
   }
 
@@ -772,6 +787,19 @@ function loadGame() {
       delete state.adventurerProgress[id];
     }
   });
+
+  // 店主と冒険者の友好度のうち、データから消えた冒険者のものは外す
+  if (isPlainObject(state.adventurerFriendship)) {
+    Object.keys(state.adventurerFriendship).forEach(function (id) {
+      if (
+        !adventurers.some(function (a) {
+          return a.id === id;
+        })
+      ) {
+        delete state.adventurerFriendship[id];
+      }
+    });
+  }
 
   // 店主への依頼のうち、データから消えた冒険者が出したものは外す
   if (Array.isArray(state.shopRequests)) {

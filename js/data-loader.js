@@ -185,7 +185,7 @@ async function loadSettings() {
 // ===== 冒険者 =====
 
 async function loadAdventurers() {
-  const data = await fetchJson("./data/adventurers.json", "冒険者");
+  const data = await fetchJson("./data/" + ADVENTURERS_DATA_FILE, "冒険者");
 
   if (!Array.isArray(data) || data.length === 0) {
     throw new Error("冒険者データが空か、配列形式ではありません。");
