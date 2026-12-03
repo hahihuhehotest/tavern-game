@@ -11,6 +11,9 @@
 //   activeQuests：冒険者が受けて、進行中の依頼の一覧
 //   adventurerProgress：冒険者ごとの冒険の実績（今のランク、同ランクでの成功数、
 //                  成功・受諾の累計、帰還直後で来店しない日の記録）
+//   shopRequests：店主への依頼の一覧（斡旋する依頼とは別枠。shopRequestCounter は
+//                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
+//                  依頼の追加・期限処理をしたかの記録）
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
 //   flags       ：全体のフラグ（まだ使っていない）
 //   world       ：世界の状況（まだ使っていない）
@@ -248,6 +251,9 @@ function createNewState() {
     questProcessedDay: 0,
     adventureProcessedDay: 0,
     activeQuests: [],
+    shopRequests: [],
+    shopRequestCounter: 0,
+    requestProcessedDay: 0,
     adventurerProgress: {},
     adventurers: {},
     flags: {},
@@ -349,6 +355,35 @@ function normalizeState(saved) {
   result.activeQuests = Array.isArray(s.activeQuests)
     ? s.activeQuests.filter(isPlainObject)
     : [];
+
+  // 店主への依頼（無い古いセーブでは空にする）
+  // 条件（spec）の4項目が正しい依頼だけを残す（一覧表示で壊れないように）
+  result.shopRequests = Array.isArray(s.shopRequests)
+    ? s.shopRequests.filter(function (request) {
+        if (!isPlainObject(request) || !isPlainObject(request.spec)) {
+          return false;
+        }
+        return Object.keys(validDishValues).every(function (field) {
+          return validDishValues[field].includes(request.spec[field]);
+        });
+      })
+    : [];
+
+  // 店主への依頼IDの連番（壊れていたら、残っている依頼のIDから引き継ぐ）
+  if (Number.isInteger(s.shopRequestCounter) && s.shopRequestCounter >= 0) {
+    result.shopRequestCounter = s.shopRequestCounter;
+  } else {
+    result.shopRequestCounter = result.shopRequests.reduce(function (max, r) {
+      const match = typeof r.id === "string" ? /^sr(\d+)$/.exec(r.id) : null;
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+  }
+
+  // 町の人からの依頼の追加・期限処理をした日の記録
+  result.requestProcessedDay =
+    Number.isInteger(s.requestProcessedDay) && s.requestProcessedDay >= 0
+      ? s.requestProcessedDay
+      : 0;
 
   // 冒険者ごとの冒険の実績（無い古いセーブでは空にする）
   // rank は「ランクが上がって、マスターと違う値になったとき」だけ入る（null はマスター通り）
@@ -737,6 +772,18 @@ function loadGame() {
       delete state.adventurerProgress[id];
     }
   });
+
+  // 店主への依頼のうち、データから消えた冒険者が出したものは外す
+  if (Array.isArray(state.shopRequests)) {
+    state.shopRequests = state.shopRequests.filter(function (request) {
+      return (
+        request.requesterType !== "adventurer" ||
+        adventurers.some(function (a) {
+          return a.id === request.requesterId;
+        })
+      );
+    });
+  }
 
   adventurers.forEach(ensureAdventurerState);
 

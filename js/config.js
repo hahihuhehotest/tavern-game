@@ -661,6 +661,65 @@ const SPECIAL_TAGS = [
   "天然物"
 ];
 
+// ===== 店主への依頼の設定 =====
+// 斡旋する依頼（quests.js）とは別枠で、店主（プレイヤー）に
+// 「〇〇という料理を作ってほしい」と頼まれる依頼。仕組みは requests.js。
+// 出どころは2つある：
+//   (a) 仲良くなった冒険者が、酒場での会話のあとに頼む
+//   (b) 朝の行動のあと（営業準備へ進むとき）に、町の人や偉い人などが頼む
+// どちらの場合も、レシピで条件に合う料理を生成すると、営業前に
+// 依頼人が来て食べて、依頼達成になる（生成した料理そのものは消費されない）。
+// 依頼した冒険者が斡旋依頼で冒険中のときは、戻って動けるようになるまで
+// 達成は先送りされる（町の人は常時対応できる）。
+// 数値はどれも【仮置き】で、あとから調整する前提。
+
+// 同時に抱えられる店主への依頼の上限【仮置き】
+const REQUEST_MAX_ACTIVE = 3;
+
+// 依頼の期限（届いてから何日ぶん残るか）【仮置き】
+const REQUEST_DEADLINE_DAYS = 5;
+
+// 条件に、特殊タグの指定が付く確率／レア度の下限が付く確率【仮置き】
+const REQUEST_TAG_CHANCE = 0.3;
+const REQUEST_MIN_RARITY_CHANCE = 0.3;
+
+// レア度の下限が付くときの範囲【仮置き】
+const REQUEST_MIN_RARITY_MIN = 2;
+const REQUEST_MIN_RARITY_MAX = 4;
+
+// 報酬【仮置き】：
+//   基本 ＋（達成した料理のレア度 × PER_RARITY）
+//       ＋（特殊タグの条件があれば TAG_BONUS）
+//       ＋（レア度の下限 × PER_MIN_RARITY）
+// 達成すると、評判も REPUTATION だけ上がる。
+// 報酬は達成した料理のレア度で決まるので、依頼に保存する reward は
+// 「最低額（レア度＝max(1, 下限) で計算）」で、一覧表示の目安にする。
+const REQUEST_REWARD_BASE = 150;
+const REQUEST_REWARD_PER_RARITY = 50;
+const REQUEST_REWARD_TAG_BONUS = 150;
+const REQUEST_REWARD_PER_MIN_RARITY = 50;
+const REQUEST_REWARD_REPUTATION = 1;
+
+// (b) 町の人などから依頼が届く確率（1日に1回だけ、営業準備へ進むときに判定）【仮置き】
+const REQUEST_NPC_CHANCE = 0.35;
+
+// (b) 依頼人の名前の候補【仮置き】
+const REQUEST_NPC_NAMES = [
+  "村の長老",
+  "町のお針子",
+  "旅の商人",
+  "領主の使い",
+  "宿屋の主人",
+  "市場のおばさん"
+];
+
+// (a) 冒険者が頼んでくる条件【仮置き】：
+//   その冒険者について判明した好みの数が MIN_REVEALED 以上で、
+//   会話のたびに CHANCE の確率で頼んでくる（上限未満で、その冒険者の
+//   依頼がまだ無いときだけ）
+const REQUEST_FRIEND_MIN_REVEALED = 8;
+const REQUEST_FRIEND_CHANCE = 0.25;
+
 // ===== 共通の小さな関数 =====
 
 // 配列からランダムに1つ選ぶ

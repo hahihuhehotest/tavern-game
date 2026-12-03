@@ -65,6 +65,11 @@ function updateStatus() {
   renderActiveQuests(document.getElementById("activeQuestsMorning"));
   renderActiveQuests(document.getElementById("activeQuestsPrep"));
 
+  // 店主への依頼（朝の行動と営業準備の画面に出す）と、今日の達成イベント
+  renderShopRequests(document.getElementById("shopRequestsMorning"));
+  renderShopRequests(document.getElementById("shopRequestsPrep"));
+  renderShopRequestEvents();
+
   saveGame();
 }
 

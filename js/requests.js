@@ -1,0 +1,485 @@
+// ===== このファイルについて =====
+// 店主への依頼：斡旋する依頼（quests.js）とは別枠で、店主（プレイヤー）に
+// 「〇〇という料理を作ってほしい」と頼まれる依頼の仕組み。
+//
+// 出どころは2つ：
+//   (a) 仲良くなった冒険者が、酒場での会話のあとに頼む
+//       （tavern.js の talkTo から maybeCreateAdventurerRequest を呼ぶ）
+//   (b) 朝の行動のあと（営業準備へ進むとき）に、町の人や偉い人などが頼む
+//       （processDailyQuests と同じ4か所の遷移で processDailyShopRequests を呼ぶ）
+//
+// 達成の流れ（どちらの出どころでも同じ）：
+//   レシピで条件に合う料理を生成すると、営業前に依頼人が来て食べて、
+//   報酬が支払われて依頼達成になる（dishes.js から
+//   processShopRequestFulfillment を呼ぶ。生成した料理そのものは消費されず、
+//   その日の料理・在庫としてそのまま残る）。
+//   依頼した冒険者が斡旋依頼で冒険中（isAdventurerAway）のときは、
+//   戻って動けるようになるまで達成は先送りされる（町の人は常時対応できる）。
+//
+// 数値はどれも config.js の【仮置き】設定を使う。
+
+// ===== 達成イベントの記録（その日だけ。保存しない）=====
+// 達成したときにここへ貯めておき、営業準備の画面に出す。
+// 記録（ログ）にも同じ文が残るので、読み直しても内容は追える。
+var shopRequestEvents = [];
+
+// ===== 依頼の基本 =====
+
+// 店主への依頼の一覧を返す（state がまだ無いときは空）
+function getShopRequests() {
+  if (!state || !Array.isArray(state.shopRequests)) return [];
+  return state.shopRequests;
+}
+
+// 依頼の条件を、文章にする
+// 例：「肉・こってり・焼き物・豪快な料理（特殊タグ「激辛」つき、レア度3以上）」
+function buildRequestSpecText(spec) {
+  if (!spec) return "（条件不明の料理）";
+
+  let text =
+    spec.main +
+    "・" +
+    spec.richness +
+    "・" +
+    spec.cooking +
+    "・" +
+    spec.style +
+    "な料理";
+
+  const conditions = [];
+  if (spec.requiredTag) {
+    conditions.push("特殊タグ「" + spec.requiredTag + "」つき");
+  }
+  if (typeof spec.minRarity === "number" && spec.minRarity > 0) {
+    conditions.push("レア度" + spec.minRarity + "以上");
+  }
+
+  if (conditions.length > 0) {
+    text += "（" + conditions.join("、") + "）";
+  }
+
+  return text;
+}
+
+// 依頼1件を、短い文章にする（記録などに使う）
+function shopRequestToText(request) {
+  return (
+    "店主への依頼「" +
+    buildRequestSpecText(request.spec) +
+    "」（依頼人：" +
+    request.requesterName +
+    "、報酬 " +
+    request.reward +
+    "G〜、期限 あと" +
+    request.deadlineTurns +
+    "日）"
+  );
+}
+
+// 報酬を計算する【仮置き】
+//   基本 ＋（料理のレア度 × PER_RARITY）
+//       ＋（特殊タグの条件があれば TAG_BONUS）
+//       ＋（レア度の下限 × PER_MIN_RARITY）
+// 達成時の支払いは、達成した料理のレア度を渡して計算する。
+// 依頼に保存する reward（目安）は、レア度に max(1, 下限) を渡した最低額。
+function calculateRequestReward(spec, dishRarity) {
+  if (!spec) return REQUEST_REWARD_BASE;
+
+  const rarity = typeof dishRarity === "number" ? dishRarity : 1;
+
+  let reward = REQUEST_REWARD_BASE + rarity * REQUEST_REWARD_PER_RARITY;
+
+  if (spec.requiredTag) {
+    reward += REQUEST_REWARD_TAG_BONUS;
+  }
+
+  if (typeof spec.minRarity === "number" && spec.minRarity > 0) {
+    reward += spec.minRarity * REQUEST_REWARD_PER_MIN_RARITY;
+  }
+
+  return reward;
+}
+
+// 依頼の条件（4項目＋任意の追加条件）をランダムに作る
+// 特殊タグの指定とレア度の下限は、それぞれ独立に確率で付く
+function generateRequestSpec() {
+  const spec = {
+    main: pickRandom(validDishValues.main),
+    richness: pickRandom(validDishValues.richness),
+    cooking: pickRandom(validDishValues.cooking),
+    style: pickRandom(validDishValues.style),
+    requiredTag: null,
+    minRarity: 0,
+  };
+
+  if (Math.random() < REQUEST_TAG_CHANCE) {
+    spec.requiredTag = pickRandom(SPECIAL_TAGS);
+  }
+
+  if (Math.random() < REQUEST_MIN_RARITY_CHANCE) {
+    spec.minRarity =
+      REQUEST_MIN_RARITY_MIN +
+      Math.floor(
+        Math.random() * (REQUEST_MIN_RARITY_MAX - REQUEST_MIN_RARITY_MIN + 1),
+      );
+  }
+
+  return spec;
+}
+
+// 店主への依頼を1件作って、一覧に加える。上限に達していたら null
+// requesterType："adventurer"（冒険者）か "npc"（町の人など）
+// 冒険者の場合は adventurer を渡す。町の人の場合は名前を候補から選ぶ
+function createShopRequest(requesterType, adventurer) {
+  if (!state) return null;
+  if (getShopRequests().length >= REQUEST_MAX_ACTIVE) return null;
+
+  const spec = generateRequestSpec();
+
+  state.shopRequestCounter++;
+
+  const request = {
+    id: "sr" + state.shopRequestCounter,
+    requesterType: requesterType,
+    requesterId: requesterType === "adventurer" ? adventurer.id : null,
+    requesterName:
+      requesterType === "adventurer"
+        ? adventurer.name
+        : pickRandom(REQUEST_NPC_NAMES),
+    spec: spec,
+    // 一覧表示用の目安（最低額）。実際の支払いは達成時に計算し直す
+    reward: calculateRequestReward(spec, Math.max(1, spec.minRarity)),
+    deadlineTurns: REQUEST_DEADLINE_DAYS,
+    createdDay: day,
+  };
+
+  state.shopRequests.push(request);
+  saveGame();
+
+  return request;
+}
+
+// ===== (a) 冒険者からの依頼 =====
+
+// その冒険者について、判明した「好み」の数を数える
+// 料理・酒の好み（knowledge の foodPref／drinkPref で、評価点が入っている項目）と、
+// 特殊な好み（specialPref で、判明したタグ）の合計。
+// 能力・性格の判明段階は「好み」ではないので数えない。
+function countRevealedPreferences(adventurer) {
+  const store = knowledge[adventurer.id];
+  if (!store) return 0;
+
+  let count = 0;
+
+  PREF_CATEGORY_NAMES.forEach(function (category) {
+    const info = PREF_CATEGORIES[category];
+    const prefStore = store[info.storeKey];
+    if (!isPlainObject(prefStore)) return;
+
+    Object.keys(info.values).forEach(function (key) {
+      const entry = prefStore[key];
+      if (!isPlainObject(entry)) return;
+
+      info.values[key].forEach(function (value) {
+        if (typeof entry[value] === "number") count++;
+      });
+    });
+  });
+
+  if (isPlainObject(store.specialPref)) {
+    ["love", "hate"].forEach(function (kind) {
+      const kindStore = store.specialPref[kind];
+      if (!isPlainObject(kindStore)) return;
+
+      Object.keys(kindStore).forEach(function (tag) {
+        if (kindStore[tag] === true) count++;
+      });
+    });
+  }
+
+  return count;
+}
+
+// 会話のあとに、その冒険者が店主への依頼を頼んでくるかの判定と作成
+// 条件：判明した好みの数が REQUEST_FRIEND_MIN_REVEALED 以上、
+//       同時に抱えられる上限未満、その冒険者の依頼がまだ無いこと。
+//       そのうえで、会話のたびに REQUEST_FRIEND_CHANCE の確率で頼んでくる。
+// 頼んできたら依頼を返し、そうでなければ null
+function maybeCreateAdventurerRequest(adventurer) {
+  if (!state || !adventurer) return null;
+  if (getShopRequests().length >= REQUEST_MAX_ACTIVE) return null;
+
+  const alreadyAsked = getShopRequests().some(function (request) {
+    return (
+      request.requesterType === "adventurer" &&
+      request.requesterId === adventurer.id
+    );
+  });
+  if (alreadyAsked) return null;
+
+  if (countRevealedPreferences(adventurer) < REQUEST_FRIEND_MIN_REVEALED) {
+    return null;
+  }
+
+  if (Math.random() >= REQUEST_FRIEND_CHANCE) return null;
+
+  const request = createShopRequest("adventurer", adventurer);
+  if (!request) return null;
+
+  addLog(
+    day +
+      "日目：" +
+      adventurer.name +
+      "から、" +
+      shopRequestToText(request) +
+      "が届いた。",
+  );
+
+  return request;
+}
+
+// ===== (b) 町の人からの依頼と、期限の処理 =====
+
+// 依頼の期限を1日ぶん進める。期限切れの依頼は消える（ペナルティなし）
+// deadlineTurns が数値でない依頼（期限なし）は、そのまま残す
+function tickShopRequestDeadlines() {
+  if (!state || !Array.isArray(state.shopRequests)) return;
+
+  const remaining = [];
+
+  state.shopRequests.forEach(function (request) {
+    if (typeof request.deadlineTurns !== "number") {
+      remaining.push(request);
+      return;
+    }
+
+    request.deadlineTurns--;
+
+    if (request.deadlineTurns <= 0) {
+      addLog(
+        day +
+          "日目：店主への依頼「" +
+          buildRequestSpecText(request.spec) +
+          "」（" +
+          request.requesterName +
+          "）は、期限を過ぎたので消えた。",
+      );
+    } else {
+      remaining.push(request);
+    }
+  });
+
+  state.shopRequests = remaining;
+}
+
+// 1日に1回だけ、店主への依頼の期限処理と、町の人からの新しい依頼の追加を行う
+// 呼ぶタイミングは依頼（斡旋）の処理と同じ「朝の行動が終わって、営業準備へ進むとき」
+// （morning.js の morning()／finishMarket()／finishCommerce()、dishes.js の finishCooking()）
+// 先に期限を進めてから新しい依頼を足すので、届いたばかりの依頼の期限は減らない
+function processDailyShopRequests() {
+  if (!state) return;
+  if (state.requestProcessedDay === day) return;
+
+  state.requestProcessedDay = day;
+
+  tickShopRequestDeadlines();
+
+  // 町の人や偉い人などからの依頼（上限未満のときだけ、確率で届く）
+  if (
+    getShopRequests().length < REQUEST_MAX_ACTIVE &&
+    Math.random() < REQUEST_NPC_CHANCE
+  ) {
+    const request = createShopRequest("npc", null);
+
+    if (request) {
+      addLog(
+        day +
+          "日目：" +
+          request.requesterName +
+          "から、" +
+          shopRequestToText(request) +
+          "が届いた。",
+      );
+    }
+  }
+
+  saveGame();
+}
+
+// ===== 達成の判定と処理 =====
+
+// 生成した料理が、依頼の条件に合うか
+// 4項目がすべて一致し、特殊タグの指定があればそのタグが付いていて、
+// レア度の下限があれば、料理のレア度がそれ以上であること
+function shopRequestMatchesDish(request, dish) {
+  if (!request || !request.spec || !dish) return false;
+
+  const spec = request.spec;
+
+  if (
+    dish.main !== spec.main ||
+    dish.richness !== spec.richness ||
+    dish.cooking !== spec.cooking ||
+    dish.style !== spec.style
+  ) {
+    return false;
+  }
+
+  if (spec.requiredTag) {
+    if (!Array.isArray(dish.tags) || !dish.tags.includes(spec.requiredTag)) {
+      return false;
+    }
+  }
+
+  if (typeof spec.minRarity === "number" && spec.minRarity > 0) {
+    if (getDishRarity(dish) < spec.minRarity) return false;
+  }
+
+  return true;
+}
+
+// レシピで料理を生成したときに呼ぶ。条件に合う依頼があれば達成処理をする。
+// 依頼人が冒険者で、その人が斡旋依頼で冒険中（isAdventurerAway）のときは
+// 達成せずに残す（戻ってから、もう一度その料理を作れば達成になる）。
+// 先送りのときは記録も出さない（同じ料理を作るたびに記録が増えるのを防ぐため）。
+// 生成した料理そのものは消費されない。
+// 戻り値：達成した依頼のイベント文の一覧
+function processShopRequestFulfillment(dish) {
+  if (!state || !dish) return [];
+
+  const messages = [];
+  const remaining = [];
+
+  getShopRequests().forEach(function (request) {
+    if (!shopRequestMatchesDish(request, dish)) {
+      remaining.push(request);
+      return;
+    }
+
+    // 依頼した冒険者が冒険中のあいだは、達成を先送りする
+    if (
+      request.requesterType === "adventurer" &&
+      typeof isAdventurerAway === "function" &&
+      isAdventurerAway(request.requesterId)
+    ) {
+      remaining.push(request);
+      return;
+    }
+
+    // 達成：報酬（達成した料理のレア度で計算）と評判を払う
+    const reward = calculateRequestReward(request.spec, getDishRarity(dish));
+    money += reward;
+    reputation += REQUEST_REWARD_REPUTATION;
+
+    const message =
+      request.requesterName +
+      "が来て、「" +
+      dish.name +
+      "」を食べてくれた！" +
+      "店主への依頼「" +
+      buildRequestSpecText(request.spec) +
+      "」を達成。報酬 " +
+      reward +
+      "G、評判 +" +
+      REQUEST_REWARD_REPUTATION +
+      "。";
+
+    messages.push(message);
+    shopRequestEvents.push({ day: day, text: message });
+    addLog(day + "日目：" + message);
+  });
+
+  if (messages.length > 0) {
+    state.shopRequests = remaining;
+    saveGame();
+  }
+
+  return messages;
+}
+
+// ===== 表示 =====
+
+// 店主への依頼を、表として表示する（依頼一覧と同じ summary-table を使う）
+function renderShopRequests(container) {
+  if (!container) return;
+
+  container.replaceChildren();
+
+  const requests = getShopRequests();
+
+  if (requests.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "現在、店主への依頼はありません。";
+    container.appendChild(empty);
+    return;
+  }
+
+  const table = document.createElement("table");
+  table.className = "summary-table";
+
+  const addRow = function (cells, isHeader) {
+    const tr = document.createElement("tr");
+    cells.forEach(function (cell) {
+      const el = document.createElement(isHeader ? "th" : "td");
+      el.textContent = cell.text;
+      if (cell.num) el.className = "num";
+      tr.appendChild(el);
+    });
+    table.appendChild(tr);
+  };
+
+  addRow(
+    [
+      { text: "依頼人" },
+      { text: "作ってほしい料理" },
+      { text: "報酬", num: true },
+      { text: "期限" },
+    ],
+    true,
+  );
+
+  requests.forEach(function (request) {
+    addRow(
+      [
+        { text: request.requesterName },
+        { text: buildRequestSpecText(request.spec) },
+        { text: request.reward + "G〜", num: true },
+        {
+          text:
+            typeof request.deadlineTurns === "number"
+              ? "あと" + request.deadlineTurns + "日"
+              : "期限なし",
+        },
+      ],
+      false,
+    );
+  });
+
+  container.appendChild(table);
+}
+
+// 今日達成した店主への依頼のイベントを、営業準備の画面に出す
+// （達成は仕込みの最中に起きるので、営業準備へ進んだときに見えるようにする）
+function renderShopRequestEvents() {
+  const container = document.getElementById("shopRequestEventsPrep");
+  if (!container) return;
+
+  const todays = shopRequestEvents.filter(function (event) {
+    return event.day === day;
+  });
+
+  if (todays.length === 0) {
+    container.hidden = true;
+    container.textContent = "";
+    return;
+  }
+
+  container.textContent =
+    "【店主への依頼の達成】\n" +
+    todays
+      .map(function (event) {
+        return event.text;
+      })
+      .join("\n");
+  container.hidden = false;
+}

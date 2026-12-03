@@ -350,6 +350,9 @@ function addGeneratedDish(dish) {
   document.getElementById("dishSelect").value = dish.id;
   updateMenuPreview();
   renderOwnedDishList();
+
+  // 店主への依頼：条件に合う料理ができたら、営業前に依頼人が来て食べる
+  processShopRequestFulfillment(dish);
 }
 
 // 特殊タグの一覧を比べる（並び順は見ない）
@@ -851,6 +854,8 @@ function cookDish() {
         dish.name +
         "」と同じ料理ができた。（増えなかった）",
     );
+    // 店主への依頼：同じ料理がすでにある場合も、生成したことには変わらないので判定する
+    processShopRequestFulfillment(dish);
     updateCookingControls();
     return;
   }
@@ -900,6 +905,7 @@ function finishCooking() {
   phase = "preparation";
   processDailyQuests();
   processActiveQuests();
+  processDailyShopRequests();
   updateMenuPreview();
   updatePreparationState();
   updateStatus();
