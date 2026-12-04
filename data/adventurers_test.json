@@ -14,6 +14,9 @@
       "bravery": "brave",
       "judgment": "intuition"
     },
+    "gender": "male",
+    "personalityType": "熱血漢",
+    "firstPerson": "俺",
     "preferences": {
       "dish": {
         "main": { "肉": 5, "魚": 4, "穀物": 3, "野菜": -1 },
@@ -48,6 +51,9 @@
       "bravery": "cautious",
       "judgment": "deliberation"
     },
+    "gender": "female",
+    "personalityType": "冷静",
+    "firstPerson": "私",
     "preferences": {
       "dish": {
         "main": { "肉": -2, "魚": 4, "穀物": 5, "野菜": 5 },
@@ -82,6 +88,9 @@
       "bravery": "normal",
       "judgment": "normal"
     },
+    "gender": "male",
+    "personalityType": "温厚",
+    "firstPerson": "わし",
     "preferences": {
       "dish": {
         "main": { "肉": 5, "魚": 3, "穀物": 4, "野菜": -1 },
