@@ -42,7 +42,8 @@ var todaysPairEventFired = false;
 var todaysGeneralSalesRate = 1;
 
 // ===== 店主と冒険者の友好度 =====
-// state.adventurerFriendship に、冒険者IDごとに保存する（0以上、上限なし）。
+// state.adventurerFriendship に、冒険者IDごとに保存する（0〜100）。
+// 上がり方は config の「店主と冒険者の友好度の設定」を見ること（下がることはない）。
 
 // その冒険者との友好度を返す（記録がなければ 0）
 function getFriendship(adventurerId) {
@@ -53,7 +54,7 @@ function getFriendship(adventurerId) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-// その冒険者との友好度を delta だけ変える。0 未満にはならず、保存して新しい値を返す
+// その冒険者との友好度を delta だけ変える。0〜100 の範囲に収め、保存して新しい値を返す
 function addFriendship(adventurerId, delta) {
   if (!state) return 0;
 
@@ -61,7 +62,10 @@ function addFriendship(adventurerId, delta) {
     state.adventurerFriendship = {};
   }
 
-  const next = Math.max(0, getFriendship(adventurerId) + delta);
+  const next = Math.min(
+    FRIENDSHIP_MAX,
+    Math.max(0, getFriendship(adventurerId) + delta),
+  );
 
   state.adventurerFriendship[adventurerId] = next;
 
@@ -423,10 +427,12 @@ function applyPairAdditionalEvent(def, adventurerA, adventurerB, lines) {
     return;
   }
 
-  addFriendship(adventurerA.id, 1);
-  addFriendship(adventurerB.id, 1);
+  addFriendship(adventurerA.id, PAIR_FRIENDSHIP_GAIN);
+  addFriendship(adventurerB.id, PAIR_FRIENDSHIP_GAIN);
   lines.push(
-    "店主を交えて意気投合し、店主との仲も深まった。（2人の友好度 +1）",
+    "店主を交えて意気投合し、店主との仲も深まった。（2人の友好度 +" +
+      PAIR_FRIENDSHIP_GAIN +
+      "）",
   );
 }
 
@@ -502,10 +508,12 @@ function runPairEvent(indexA, indexB, drawnDefs) {
     const main = pickRandom(["friendship", "sales", "reputation"]);
 
     if (main === "friendship") {
-      addFriendship(adventurerA.id, 1);
-      addFriendship(adventurerB.id, 1);
+      addFriendship(adventurerA.id, PAIR_FRIENDSHIP_GAIN);
+      addFriendship(adventurerB.id, PAIR_FRIENDSHIP_GAIN);
       lines.push(
-        "店主も加わり、3人で楽しく飲んだ。2人と店主の仲が深まった。（2人の友好度 +1）",
+        "店主も加わり、3人で楽しく飲んだ。2人と店主の仲が深まった。（2人の友好度 +" +
+          PAIR_FRIENDSHIP_GAIN +
+          "）",
       );
     } else if (main === "sales") {
       todaysGeneralSalesRate = PAIR_GOOD_SALES_RATE;

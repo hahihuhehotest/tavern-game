@@ -200,8 +200,51 @@ function countRevealedPreferences(adventurer) {
   return count;
 }
 
+// その冒険者の「好みの判明率」を返す
+// total：好みの項目の総数（料理の好み＋酒の好み＋特殊な好み（大好き・苦手））
+// revealed：そのうち判明している数（countRevealedPreferences と同じ数え方）
+// ratio：revealed ÷ total × 100（％、四捨五入。total が 0 なら 0）
+function getPreferenceKnowledge(adventurer) {
+  let total = 0;
+
+  PREF_CATEGORY_NAMES.forEach(function (category) {
+    const info = PREF_CATEGORIES[category];
+    const categoryPrefs =
+      adventurer.preferences && isPlainObject(adventurer.preferences[category])
+        ? adventurer.preferences[category]
+        : {};
+
+    Object.keys(info.values).forEach(function (key) {
+      const entries = categoryPrefs[key];
+
+      total += isPlainObject(entries)
+        ? Object.keys(entries).length
+        : info.values[key].length;
+    });
+  });
+
+  const special = getSpecialPrefs(adventurer);
+  total += special.love.length + special.hate.length;
+
+  const revealed = countRevealedPreferences(adventurer);
+  const ratio = total > 0 ? Math.round((revealed / total) * 100) : 0;
+
+  return { revealed: revealed, total: total, ratio: ratio };
+}
+
+// 店主とその冒険者の「関係性」を返す（0〜100）
+// 2つの軸（友好度と、好みの判明率）の平均。情報交換のボーナスや、
+// 店主への依頼を頼んでくる条件の判定に使う
+function getRelationshipScore(adventurer) {
+  const friendship = getFriendship(adventurer.id);
+  const knowledgeInfo = getPreferenceKnowledge(adventurer);
+
+  return Math.round((friendship + knowledgeInfo.ratio) / 2);
+}
+
 // 会話のあとに、その冒険者が店主への依頼を頼んでくるかの判定と作成
-// 条件：判明した好みの数が REQUEST_FRIEND_MIN_REVEALED 以上、
+// 条件：その冒険者との関係性（友好度と好みの判明率の平均）が
+//       REQUEST_FRIEND_MIN_RELATIONSHIP 以上、
 //       同時に抱えられる上限未満、その冒険者の依頼がまだ無いこと。
 //       そのうえで、会話のたびに REQUEST_FRIEND_CHANCE の確率で頼んでくる。
 // 頼んできたら依頼を返し、そうでなければ null
@@ -217,7 +260,7 @@ function maybeCreateAdventurerRequest(adventurer) {
   });
   if (alreadyAsked) return null;
 
-  if (countRevealedPreferences(adventurer) < REQUEST_FRIEND_MIN_REVEALED) {
+  if (getRelationshipScore(adventurer) < REQUEST_FRIEND_MIN_RELATIONSHIP) {
     return null;
   }
 

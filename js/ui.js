@@ -70,6 +70,9 @@ function updateStatus() {
   renderShopRequests(document.getElementById("shopRequestsPrep"));
   renderShopRequestEvents();
 
+  // 冒険中の中間イベントの「その頃」シーン（営業準備の画面に出す）
+  renderRoadEventScenes();
+
   // 地域情報（開いたままのものがあれば、最新の内容で描き直す）
   refreshOpenRegionInfos();
 
@@ -224,6 +227,24 @@ function renderAdventurerInfo(adventurer, container) {
   const rank = document.createElement("p");
   rank.textContent = "ランク：" + adventurer.rank;
   container.appendChild(rank);
+
+  // 店主との関係（友好度と、好みの判明率の2軸）
+  const friendshipLine = document.createElement("p");
+  friendshipLine.textContent =
+    "友好度：" + getFriendship(adventurer.id) + " / " + FRIENDSHIP_MAX;
+  container.appendChild(friendshipLine);
+
+  const knowledgeInfo = getPreferenceKnowledge(adventurer);
+  const knowledgeLine = document.createElement("p");
+  knowledgeLine.textContent =
+    "好みの判明率：" +
+    knowledgeInfo.ratio +
+    "％（" +
+    knowledgeInfo.revealed +
+    " / " +
+    knowledgeInfo.total +
+    "）";
+  container.appendChild(knowledgeLine);
 
   const abilityHeading = document.createElement("p");
   abilityHeading.textContent = "能力";

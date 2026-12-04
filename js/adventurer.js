@@ -297,6 +297,10 @@ function buildHintText(adventurer, category, key, served, rating, ordered) {
 }
 
 // 好みを1項目だけ判明させる。料理か酒のどちらかから選ぶ。判明できる項目がなければ null
+// 判明の対象は「今日出して、注文された料理・酒」の値だけ：
+//   出した料理・酒の項目（料理なら主食・濃さ・調理法・雰囲気の4値、酒も4値）について、
+//   その値の評価だけが分かる。注文されなかったものについては何も分からないので、
+//   好みを知るには、いろいろな料理・酒を出して注文してもらう必要がある。
 // 出した料理に、その冒険者の特殊な好み（特殊タグ）と一致するタグがあれば、
 // それも判明の候補に入る（特殊な好みは、大好きなほうを先に判明させる）
 // evaluation：その料理・酒を注文したかどうかの判定結果
@@ -308,7 +312,10 @@ function discoverPreference(adventurer, menu, evaluation) {
   };
 
   // 判明できる項目が残っている側（料理・酒）だけを候補にする
+  // 注文されなかった側は、出していても候補に入らない
   const candidates = PREF_CATEGORY_NAMES.filter(function (category) {
+    if (!orderedFlags[category]) return false;
+
     return (
       getRevealablePrefKeys(adventurer, category, items[category]).length > 0
     );

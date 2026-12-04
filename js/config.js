@@ -518,6 +518,16 @@ const PREF_CATEGORY_NAMES = ["dish", "drink"];
 // 依頼ストックの上限（Notion では 15〜20 件とされながら未決定だったので、仮に 15 件）
 const QUEST_STOCK_MAX = 15;
 
+// 低ランクの依頼の保証【仮置き】
+// 届く依頼のランクが偏ると、ランクの低い冒険者が受けられる依頼が無くなるので、
+// ストックには次のランクの依頼を最低1件ずつ、常に置いておく。
+// 保証ぶんは QUEST_STOCK_MAX の枠の外（上限に達していても加える）。
+// 期限切れ・受諾で無くなったら、翌日の処理でまた補充される。
+const QUEST_GUARANTEED_RANKS = ["F", "G"];
+
+// 保証用の依頼を作るときの、作り直しの上限回数【仮置き】
+const QUEST_GUARANTEED_RANK_RETRIES = 50;
+
 // 竜を対象にする依頼は、評判がこれ以上でないと出現しない
 // （Notion では「一定以上」とだけ決まっていたので、具体値は仮置き）
 const QUEST_DRAGON_MIN_REPUTATION = 10;
@@ -721,10 +731,10 @@ const REQUEST_NPC_NAMES = [
 ];
 
 // (a) 冒険者が頼んでくる条件【仮置き】：
-//   その冒険者について判明した好みの数が MIN_REVEALED 以上で、
-//   会話のたびに CHANCE の確率で頼んでくる（上限未満で、その冒険者の
-//   依頼がまだ無いときだけ）
-const REQUEST_FRIEND_MIN_REVEALED = 8;
+//   その冒険者との関係性（友好度と好みの判明率の平均。getRelationshipScore）が
+//   MIN_RELATIONSHIP 以上で、会話のたびに CHANCE の確率で頼んでくる
+//   （上限未満で、その冒険者の依頼がまだ無いときだけ）
+const REQUEST_FRIEND_MIN_RELATIONSHIP = 25;
 const REQUEST_FRIEND_CHANCE = 0.25;
 
 // ===== 来店の抽選と、冒険者同士の出来事の設定 =====
@@ -761,8 +771,35 @@ const PAIR_PREF_EVENT_GOLD = 150;
 const PAIR_BREAKAGE_GOLD = 100;
 
 // 店主と冒険者の友好度（state.adventurerFriendship に保存する）は、
-// 冒険者ごとに 0 以上の数で数える（上限なし。下限の 0 は
-// pair-events.js の addFriendship で守る）。冒険者同士の友好度は管理しない。
+// 冒険者ごとに 0〜100（FRIENDSHIP_MAX）で数える。冒険者同士の友好度は管理しない。
+// 上がり方は「店主と冒険者の友好度の設定」の節を見ること。
+
+// ===== 店主と冒険者の友好度の設定 =====
+// 友好度は、店主（プレイヤー）と冒険者それぞれの間の関係を表す数（0〜100）。
+// 料理・酒が好物だったとき、会話したとき、依頼を成功させたときに上がる。
+// 下がることはない。
+// もう1つの軸「好みの判明率」（その冒険者の好みがどれだけ判明しているか、
+// 0〜100％）との平均が「関係性」で、情報交換のボーナスや、
+// 店主への依頼を頼んでくる条件に使う（getRelationshipScore。requests.js）。
+
+// 友好度の上限
+const FRIENDSHIP_MAX = 100;
+
+// 来店時に、好物の料理を出せたときの上昇【仮置き】
+const FRIENDSHIP_GAIN_DISH_FAVORITE = 3;
+
+// 来店時に、好物の酒を出せたときの上昇【仮置き】
+const FRIENDSHIP_GAIN_DRINK_FAVORITE = 3;
+
+// 会話（話しかける）1回ごとの上昇【仮置き】
+const FRIENDSHIP_GAIN_TALK = 1;
+
+// 斡旋した依頼の結果ごとの上昇【仮置き】（未達成では上がらない）
+const FRIENDSHIP_GAIN_QUEST_SUCCESS = 5;
+const FRIENDSHIP_GAIN_QUEST_GREAT = 8;
+
+// 冒険者同士の良イベントで、店主との友好度が上がるときの上昇【仮置き】
+const PAIR_FRIENDSHIP_GAIN = 2;
 
 // ===== 地方・情報度・調査度・開拓度の設定（第4段階）=====
 // 地方（東・西・南・北・中央）ごとに、情報度（地方全体の理解度）と
@@ -807,12 +844,16 @@ const REGION_INFO_EXCHANGE_BY_RANK = {
   G: 1
 };
 
-// 情報交換の友好度ボーナス【仮置き】
-// 友好度が MIN_1 以上で BONUS_1、MIN_2 以上で BONUS_2 が、基本量に加わる
-const REGION_INFO_EXCHANGE_FRIENDSHIP_MIN_1 = 5;
-const REGION_INFO_EXCHANGE_FRIENDSHIP_BONUS_1 = 1;
-const REGION_INFO_EXCHANGE_FRIENDSHIP_MIN_2 = 10;
-const REGION_INFO_EXCHANGE_FRIENDSHIP_BONUS_2 = 2;
+// 情報交換の関係性ボーナス【仮置き】
+// 関係性（友好度と好みの判明率の平均。getRelationshipScore）が
+// MIN_1 以上で BONUS_1、MIN_2 以上で BONUS_2、MIN_3 以上で BONUS_3 が、
+// 基本量に加わる
+const REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_1 = 25;
+const REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_1 = 1;
+const REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_2 = 50;
+const REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_2 = 2;
+const REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_3 = 75;
+const REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_3 = 3;
 
 // 市場の「買い物をする」で聞ける噂話で得られる情報【仮置き】（少なめ）
 const REGION_MARKET_RUMOR_GAINS = { info: 1, place: 1 };

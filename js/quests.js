@@ -299,6 +299,153 @@ function addDailyQuests() {
   return newQuests;
 }
 
+// ===== 低ランクの依頼の保証 =====
+// 届く依頼のランクは偏りやすく、そのままだとランクの低い冒険者が
+// 受けられる依頼がほとんど無くなる。そこで、ストックには
+// QUEST_GUARANTEED_RANKS のランクの依頼を最低1件ずつ置いておく。
+// 保証ぶんはストック上限（QUEST_STOCK_MAX）の枠の外で、上限に達していても加える
+// （通常の追加は、generateDailyQuests の中で上限を守る）。
+// 期限切れや受諾で無くなったら、翌日の processDailyQuests で補充される。
+
+// 合計点が targetPoints（0 か 1）になるように狙って、依頼を1件作る
+// 点数になる要素（難易度・期間6ターン以上・推奨能力のランクB／C・対象タグの
+// 大型／竜）は抑え、targetPoints が 1 のときは出どころをちょうど1つだけ作る。
+// ID はまだ振らない（振るのは generateQuestWithRank）。
+function buildLowRankQuest(targetPoints) {
+  const category = pickQuestCategory();
+
+  // 対象タグ：点数にならないものだけ（大型は +1、竜は +2 になるので入れない）
+  const targetPool = QUEST_TARGET_POOLS[category].filter(function (target) {
+    return target !== "大型" && target !== "竜";
+  });
+  const target = pickRandom(targetPool);
+
+  const area = pickRandom(QUEST_AREAS);
+
+  let difficulty = "低";
+  let durationTurns = questRandomInt(3, 5);
+
+  // 推奨能力：ランク D・E だけなら点数にならない
+  const recommendedAbilities = buildRecommendedAbilities().map(
+    function (ability) {
+      return {
+        key: ability.key,
+        rank:
+          ability.rank === "B" || ability.rank === "C"
+            ? pickRandom(["D", "E"])
+            : ability.rank,
+      };
+    },
+  );
+
+  if (targetPoints === 1) {
+    // 点数の出どころを、ちょうど1つだけ作る
+    const source = pickRandom(["difficulty", "duration", "ability"]);
+
+    if (source === "difficulty") {
+      difficulty = "普通";
+    } else if (source === "duration") {
+      durationTurns = questRandomInt(6, 8);
+    } else if (recommendedAbilities.length > 0) {
+      recommendedAbilities[0].rank = pickRandom(["B", "C"]);
+    } else {
+      difficulty = "普通";
+    }
+  }
+
+  const quest = {
+    id: null,
+    name: buildQuestName(category, target, area),
+    client: pickRandom(Object.keys(QUEST_CLIENT_BONUS)),
+    category: category,
+    difficulty: difficulty,
+    durationTurns: durationTurns,
+    deadlineTurns: questRandomInt(3, 7),
+    recommendedAbilities: recommendedAbilities,
+    tags: {
+      area: area,
+      target: target,
+      others: buildNatureTags(),
+    },
+    surveyLevel: questRandomInt(0, 100),
+    rank: null,
+    reward: 0,
+    evalType: null,
+  };
+
+  quest.rank = calculateQuestRank(quest);
+  quest.reward = calculateQuestReward(quest);
+  quest.evalType = getQuestEvalType(quest);
+
+  return quest;
+}
+
+// 指定したランク（"F" は1点、"G" は0点）の依頼を1件作る
+// 狙って作った依頼の計算ランクが合わなければ作り直し、
+// それでも合わなければ固定の安全な組み合わせ（難易度だけを変える）で作る
+function generateQuestWithRank(targetRank) {
+  const targetPoints = targetRank === "F" ? 1 : 0;
+
+  for (
+    let attempt = 0;
+    attempt < QUEST_GUARANTEED_RANK_RETRIES;
+    attempt++
+  ) {
+    const quest = buildLowRankQuest(targetPoints);
+
+    if (quest.rank === targetRank) {
+      quest.id = "q" + (state ? ++state.questCounter : 0);
+      return quest;
+    }
+  }
+
+  // 最後の手段：0点の依頼を作り、F が要るときは難易度「普通」で1点にする
+  const quest = buildLowRankQuest(0);
+  if (targetRank === "F") {
+    quest.difficulty = "普通";
+  }
+  quest.rank = calculateQuestRank(quest);
+  quest.reward = calculateQuestReward(quest);
+  quest.evalType = getQuestEvalType(quest);
+  quest.id = "q" + (state ? ++state.questCounter : 0);
+
+  return quest;
+}
+
+// 保証対象のランクの依頼がストックに無ければ、1件ずつ補充する
+// 補充した依頼を返す（記録は通常の追加と同じ文にする）
+function ensureGuaranteedLowRankQuests() {
+  if (!state) return [];
+
+  const added = [];
+
+  QUEST_GUARANTEED_RANKS.forEach(function (rank) {
+    const exists = getQuestStock().some(function (quest) {
+      return quest.rank === rank;
+    });
+    if (exists) return;
+
+    const quest = generateQuestWithRank(rank);
+    state.questStock.push(quest);
+    added.push(quest);
+
+    addLog(
+      day +
+        "日目：新しい依頼「" +
+        quest.name +
+        "」（依頼人：" +
+        quest.client +
+        "、ランク" +
+        quest.rank +
+        "、報酬" +
+        quest.reward +
+        "G）が届いた。",
+    );
+  });
+
+  return added;
+}
+
 // ストックの依頼の期限を1ターン進める。期限切れの依頼は消える（ペナルティなし）
 // deadlineTurns が数値でない依頼（期限なし）は、そのまま残す
 function tickQuestDeadlines() {
@@ -338,6 +485,9 @@ function processDailyQuests() {
 
   tickQuestDeadlines();
   addDailyQuests();
+
+  // 低ランクの依頼の保証（ストック上限の枠の外で補充する）
+  ensureGuaranteedLowRankQuests();
 
   saveGame();
 }
@@ -1113,6 +1263,16 @@ progress.rank +
 }
 }
 
+// 店主との友好度：成功・大成功で上がる（未達成では上がらない。下がることもない）
+if (adventurer && result!== "failed") {
+addFriendship(
+active.adventurerId,
+result === "great"
+? FRIENDSHIP_GAIN_QUEST_GREAT
+: FRIENDSHIP_GAIN_QUEST_SUCCESS,
+);
+}
+
 // 帰還した日は来店しない（翌日から来店する）
 if (progress) {
 progress.awayUntilDay = day;
@@ -1159,6 +1319,12 @@ saveGame();
 return { result: result, payment: payment};
 }
 
+// ===== 中間イベントの「その頃」シーン（その日だけ。保存しない）=====
+// 冒険中の中間イベントは、記録に残すだけでなく、営業準備の画面にも
+// 「その頃、○○は……」という場面として出す（renderRoadEventScenes）。
+// その日の分だけを貯め、翌日の進行処理で空に戻す。
+var todaysRoadEventScenes = [];
+
 // 進行中の依頼を、1日ぶん進める（1日に1回だけ）
 // 残りターンを1減らし、経過ターンが偶数で最終ターンでなければ中間イベントの判定、
 // 残りターンが0になったら最終結果の判定をする
@@ -1167,6 +1333,9 @@ if (!state) return;
 if (state.adventureProcessedDay === day) return;
 
 state.adventureProcessedDay = day;
+
+// 「その頃」シーンは、その日の分だけを持つ
+todaysRoadEventScenes = [];
 
 const stillActive = [];
 
@@ -1205,6 +1374,8 @@ const adventurer = adventurers.find(function (a) {
 return a.id === active.adventurerId;
 });
 
+const eventText = getQuestEventText(active.quest.category, outcome.result);
+
 addLog(
 day +
 "日目：冒険中の" +
@@ -1212,7 +1383,7 @@ day +
 "（依頼「" +
 active.quest.name +
 "」）：" +
-getQuestEventText(active.quest.category, outcome.result) +
+eventText +
 "（中間イベント：" +
 outcome.label +
 "、道中評価 +" +
@@ -1222,6 +1393,19 @@ active.roadPoints +
 "点）" +
 (regionGainText? " " + regionGainText: ""),
 );
+
+// 「その頃」シーンとして、営業準備の画面にも出す（renderRoadEventScenes）
+todaysRoadEventScenes.push({
+day: day,
+text:
+"その頃、" +
+(adventurer? adventurer.name: active.adventurerId) +
+"は……\n" +
+eventText +
+"（" +
+outcome.label +
+"）",
+});
 }
 
 stillActive.push(active);
@@ -1234,6 +1418,32 @@ resolveQuest(active);
 state.activeQuests = stillActive;
 
 saveGame();
+}
+
+// 今日の中間イベントの「その頃」シーンを、営業準備の画面に出す
+// （冒険の進行は仕込みの最中に起きるので、営業準備へ進んだときに見えるようにする）
+function renderRoadEventScenes() {
+const container = document.getElementById("roadEventScenesPrep");
+if (!container) return;
+
+const todays = todaysRoadEventScenes.filter(function (scene) {
+return scene.day === day;
+});
+
+if (todays.length === 0) {
+container.hidden = true;
+container.textContent = "";
+return;
+}
+
+container.textContent =
+"【冒険の様子】\n" +
+todays
+.map(function (scene) {
+return scene.text;
+})
+.join("\n\n");
+container.hidden = false;
 }
 
 // ===== 進行中の依頼の表示 =====

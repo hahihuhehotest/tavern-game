@@ -295,7 +295,8 @@ function renderInfoExchange(index) {
 }
 
 // 「情報を交換する」ボタンの処理
-// ランダムな地方について、冒険者のランクと友好度に応じた量の
+// ランダムな地方について、冒険者のランクと店主との関係性（友好度と
+// 好みの判明率の平均）に応じた量の
 // 情報度・場所・大型モンスターの情報が増える（竜と街道は増えない）。
 // 会話（話しかける）とは別の行動で、会話の前後どちらでも使える。
 function exchangeInfoWithAdventurer(index) {
@@ -328,12 +329,14 @@ function exchangeInfoWithAdventurer(index) {
   const rank = getAdventurerRank(adventurer);
   const base = REGION_INFO_EXCHANGE_BY_RANK[rank] || 1;
 
-  const friendship = getFriendship(adventurer.id);
+  const relationship = getRelationshipScore(adventurer);
   let bonus = 0;
-  if (friendship >= REGION_INFO_EXCHANGE_FRIENDSHIP_MIN_2) {
-    bonus = REGION_INFO_EXCHANGE_FRIENDSHIP_BONUS_2;
-  } else if (friendship >= REGION_INFO_EXCHANGE_FRIENDSHIP_MIN_1) {
-    bonus = REGION_INFO_EXCHANGE_FRIENDSHIP_BONUS_1;
+  if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_3) {
+    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_3;
+  } else if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_2) {
+    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_2;
+  } else if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_1) {
+    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_1;
   }
 
   const total = base + bonus;
@@ -359,7 +362,7 @@ function exchangeInfoWithAdventurer(index) {
     "（ランク" +
     rank +
     "）" +
-    (bonus > 0 ? "＋友好度ボーナス " + bonus : "") +
+    (bonus > 0 ? "＋関係性ボーナス " + bonus : "") +
     "）";
 
   showResult(message);

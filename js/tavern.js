@@ -781,6 +781,10 @@ function showAdventurer(index) {
     drinkServed = consumeDrinkServing(chosenDrink.id);
   }
 
+  // この冒険者の評価を今日初めて決めるか（評価は来店時に1回だけ決めるので、
+  // 友好度の上昇もこのときだけにする）
+  const isFirstEvaluationToday = !todaysDrinkOrders[index];
+
   // 料理の注文も来店時に1回だけ、用意した数量から1食出す。
   // 売り切れていたら料理の注文は無し扱いにする（会話は今まで通りできる）
   let dishServed = false;
@@ -801,6 +805,16 @@ function showAdventurer(index) {
     ? null
     : getFallbackDrinkName(adventurer);
   todaysDrinkOrders[index].fallbackDrinkName = fallbackDrinkName;
+
+  // 店主との友好度：好物の料理・酒を出せたら上がる（来店時に1回だけ。下がることはない）
+  if (isFirstEvaluationToday) {
+    if (evaluation.dishFavorite) {
+      addFriendship(adventurer.id, FRIENDSHIP_GAIN_DISH_FAVORITE);
+    }
+    if (evaluation.drinkFavorite) {
+      addFriendship(adventurer.id, FRIENDSHIP_GAIN_DRINK_FAVORITE);
+    }
+  }
 
   // 売上は来店時に1回だけ数える。注文したものだけ利益になる
   const sales = calculateOrderSales(
@@ -1162,6 +1176,9 @@ function talkTo(index) {
 
   button.disabled = true;
   button.textContent = "会話済み";
+
+  // 店主との友好度：会話すると上がる（下がることはない）
+  addFriendship(adventurer.id, FRIENDSHIP_GAIN_TALK);
 
   const messages = discoverByAdvances(adventurer, evaluation.advances);
 
