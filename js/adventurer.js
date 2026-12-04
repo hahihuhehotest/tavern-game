@@ -262,7 +262,7 @@ function buildReactionLine(evaluation, adventurer) {
         : "料理を注文した";
   }
 
-  let drinkText = "酒は口に合わなかったようだ";
+  let drinkText = "今日の酒には惹かれなかったようだ";
   if (evaluation.drinkOrdered) {
     drinkText = evaluation.drinkFavorite
       ? getReactionToneText(
