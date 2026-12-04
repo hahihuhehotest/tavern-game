@@ -246,6 +246,17 @@ function renderAdventurerInfo(adventurer, container) {
     "）";
   container.appendChild(knowledgeLine);
 
+  // 性格の種類と一人称
+  const personalityType = getPersonalityType(adventurer);
+  const personalityLine = document.createElement("p");
+  personalityLine.textContent =
+    "性格：" +
+    (personalityType !== null ? personalityType : "不明") +
+    "（一人称：" +
+    getFirstPerson(adventurer) +
+    "）";
+  container.appendChild(personalityLine);
+
   const abilityHeading = document.createElement("p");
   abilityHeading.textContent = "能力";
   abilityHeading.style.fontWeight = "bold";

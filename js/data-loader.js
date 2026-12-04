@@ -10,6 +10,10 @@ let drinks = [];
 // 地方データ（data/regions.json）：地方ごとの街道・場所・大型モンスター・竜の名前
 let regionsData = [];
 
+// 性格データ（data/personalities.json）：性格の種類と口調、性格マトリクス
+// types：[{ name, tone }]、matrix：{ "勇敢さ|判断傾向": [性格名×3] }
+let personalitiesData = null;
+
 // 料理データ
 // data/dishes.json に書いた料理（あれば）と、ゲーム中に作った料理が入る
 // 作った料理には generated: true が付く
@@ -326,6 +330,64 @@ async function loadRegions() {
   });
 
   regionsData = data;
+}
+
+// ===== 性格 =====
+
+// 性格データを読み込む（data/personalities.json）
+// types：性格の種類（名前と口調）の一覧
+// matrix：勇敢さ×判断傾向の組み合わせごとに、候補の性格を3つ
+async function loadPersonalities() {
+  const data = await fetchJson("./data/personalities.json", "性格");
+
+  if (
+    !isPlainObject(data) ||
+    !Array.isArray(data.types) ||
+    data.types.length === 0 ||
+    !isPlainObject(data.matrix)
+  ) {
+    throw new Error(
+      "性格データは types（性格の一覧）と matrix（組み合わせごとの候補）が必要です。"
+    );
+  }
+
+  const names = new Set();
+
+  data.types.forEach(function (type) {
+    if (
+      !type ||
+      typeof type.name !== "string" ||
+      type.name === "" ||
+      typeof type.tone !== "string" ||
+      type.tone === ""
+    ) {
+      throw new Error("性格には name と tone が必要です。");
+    }
+
+    if (names.has(type.name)) {
+      throw new Error("性格の名前が重複しています：" + type.name);
+    }
+    names.add(type.name);
+  });
+
+  Object.keys(data.matrix).forEach(function (key) {
+    const candidates = data.matrix[key];
+
+    if (
+      !Array.isArray(candidates) ||
+      candidates.length === 0 ||
+      !candidates.every(function (name) {
+        return names.has(name);
+      })
+    ) {
+      throw new Error(
+        "性格マトリクス「" + key +
+        "」の候補は、types にある性格名で指定してください。"
+      );
+    }
+  });
+
+  personalitiesData = data;
 }
 
 // ===== 食材・調味料 =====

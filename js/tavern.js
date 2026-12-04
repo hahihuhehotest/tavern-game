@@ -855,7 +855,7 @@ function showAdventurer(index) {
   let reactionText =
     "【料理と酒の反応】\n" +
     adventurer.name +
-    buildReactionLine(evaluation) +
+    buildReactionLine(evaluation, adventurer) +
     (drinkServed && chosenDrink
       ? "\n酒は「" + chosenDrink.name + "」を頼んだ。"
       : fallbackDrinkName

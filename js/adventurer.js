@@ -34,6 +34,76 @@ function getSpecialPrefs(adventurer) {
   };
 }
 
+// ===== 性格の種類・口調・一人称 =====
+
+// 勇敢さ×判断傾向の組み合わせに対する、性格の候補（性格マスターの matrix）
+// 性格データが読み込まれていないときは空
+function getPersonalityCandidates(bravery, judgment) {
+  if (!personalitiesData || !personalitiesData.matrix) return [];
+
+  const candidates = personalitiesData.matrix[bravery + "|" + judgment];
+  return Array.isArray(candidates) ? candidates.slice() : [];
+}
+
+// 冒険者の性格の種類を返す
+// データに書かれていればそれを、無ければマトリクスの候補の先頭を使う
+function getPersonalityType(adventurer) {
+  if (
+    typeof adventurer.personalityType === "string" &&
+    adventurer.personalityType !== ""
+  ) {
+    return adventurer.personalityType;
+  }
+
+  const candidates = getPersonalityCandidates(
+    adventurer.personality.bravery,
+    adventurer.personality.judgment,
+  );
+  return candidates.length > 0 ? candidates[0] : null;
+}
+
+// 冒険者の性格の口調（豪快／冷静／穏やか）を返す
+// 種類が分からないときは「穏やか」
+function getPersonalityTone(adventurer) {
+  const type = getPersonalityType(adventurer);
+
+  if (type !== null && personalitiesData && personalitiesData.types) {
+    const found = personalitiesData.types.find(function (entry) {
+      return entry.name === type;
+    });
+
+    if (found) return found.tone;
+  }
+
+  return "穏やか";
+}
+
+// 冒険者の一人称を返す
+// データに書かれていればそれを、無ければ性別×口調から決める（最後は「私」）
+function getFirstPerson(adventurer) {
+  if (
+    typeof adventurer.firstPerson === "string" &&
+    adventurer.firstPerson !== ""
+  ) {
+    return adventurer.firstPerson;
+  }
+
+  const tone = getPersonalityTone(adventurer);
+
+  if (adventurer.gender === "male") {
+    if (tone === "豪快") return "俺";
+    if (tone === "冷静") return "私";
+    return "僕";
+  }
+
+  if (adventurer.gender === "female") {
+    if (tone === "豪快") return "あたし";
+    return "私";
+  }
+
+  return "私";
+}
+
 // その冒険者が食べる料理の、レア度の下限を返す（0 は制限なし）
 // 今のランク（ランクアップ後を含む）で見る
 function getDishMinRarity(adventurer) {
@@ -141,8 +211,21 @@ function getItemStateLabel(ordered, favorite) {
   return favorite ? "好物" : "注文";
 }
 
+// 好物だったときの反応文を、口調ごとの言い回しで返す（無い口調では標準の言い回し）
+function getReactionToneText(kind, tone, fallback) {
+  const variants = REACTION_TONE_TEXTS[kind];
+
+  if (variants && typeof variants[tone] === "string") {
+    return variants[tone];
+  }
+
+  return fallback;
+}
+
 // 来店時の反応の文（冒険者の名前のあとに続く）
-function buildReactionLine(evaluation) {
+// 好物だったときの言い回しは、冒険者の性格の口調で変わる
+function buildReactionLine(evaluation, adventurer) {
+  const tone = adventurer ? getPersonalityTone(adventurer) : null;
   if (!evaluation.ordered) {
     if (evaluation.dishRarityBlocked) {
       return "は料理の格が物足りないようで手をつけず、酒も口に合わなかったようだ。注文はしなかった。";
@@ -171,14 +254,22 @@ function buildReactionLine(evaluation) {
         evaluation.dishTagLove +
         "」な味が大のお気に入りで、目を輝かせている"
       : evaluation.dishFavorite
-        ? "料理が大のお気に入りの様子だ"
+        ? getReactionToneText(
+            "dishFavorite",
+            tone,
+            "料理が大のお気に入りの様子だ",
+          )
         : "料理を注文した";
   }
 
   let drinkText = "酒は口に合わなかったようだ";
   if (evaluation.drinkOrdered) {
     drinkText = evaluation.drinkFavorite
-      ? "酒が大のお気に入りの様子だ"
+      ? getReactionToneText(
+          "drinkFavorite",
+          tone,
+          "酒が大のお気に入りの様子だ",
+        )
       : "酒を注文した";
   }
 
@@ -191,7 +282,11 @@ function buildReactionLine(evaluation) {
     drinkText +
     "。" +
     (anyFavorite
-      ? "上機嫌で、いろいろ話してくれそうだ。"
+      ? getReactionToneText(
+          "closingFavorite",
+          tone,
+          "上機嫌で、いろいろ話してくれそうだ。",
+        )
       : "話しかけられそうだ。")
   );
 }
@@ -284,7 +379,14 @@ function buildHintText(adventurer, category, key, served, rating, ordered) {
   }
 
   if (templates === null) {
-    templates = HINT_TEXTS[mode][tier];
+    // 口調ごとの言い回しがあれば、そちらを優先する
+    const toneTexts = HINT_TEXTS_BY_TONE[getPersonalityTone(adventurer)];
+
+    if (toneTexts && toneTexts[mode] && toneTexts[mode][tier]) {
+      templates = toneTexts[mode][tier];
+    } else {
+      templates = HINT_TEXTS[mode][tier];
+    }
   }
 
   const subject = HINT_SUBJECTS[category][key] || served;
@@ -293,7 +395,9 @@ function buildHintText(adventurer, category, key, served, rating, ordered) {
     .split("{s}")
     .join(subject)
     .split("{eat}")
-    .join(eat);
+    .join(eat)
+    .split("{fp}")
+    .join(getFirstPerson(adventurer));
 }
 
 // 好みを1項目だけ判明させる。料理か酒のどちらかから選ぶ。判明できる項目がなければ null
@@ -346,13 +450,22 @@ function discoverPreference(adventurer, menu, evaluation) {
     knowledge[adventurer.id].specialPref[picked.kind][picked.tag] = true;
     saveGame();
 
+    // セリフは口調ごとの言い回しを優先し、{tag} と {fp}（一人称）を差し替える
+    const toneRevealTexts =
+      SPECIAL_REVEAL_TEXTS_BY_TONE[getPersonalityTone(adventurer)];
+    const revealTemplate =
+      toneRevealTexts && toneRevealTexts[picked.kind]
+        ? pickRandom(toneRevealTexts[picked.kind])
+        : SPECIAL_REVEAL_TEXTS[picked.kind];
+
     return {
       category: "special",
       key: picked.kind,
-      text:
-        picked.kind === "love"
-          ? "「" + picked.tag + "」な味は大好きなんだ。"
-          : "「" + picked.tag + "」な味は苦手なんだ…。",
+      text: revealTemplate
+        .split("{tag}")
+        .join(picked.tag)
+        .split("{fp}")
+        .join(getFirstPerson(adventurer)),
       summary:
         "特殊な好み「" +
         picked.tag +
