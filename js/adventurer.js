@@ -242,7 +242,7 @@ function buildReactionLine(evaluation, adventurer) {
     return "は料理も酒も口に合わなかったようだ。注文はせず、そっぽを向いている。";
   }
 
-  let dishText = "料理が口に合わなかったようだ";
+  let dishText = "今日のメニューには惹かれなかったようだ";
   if (evaluation.dishRarityBlocked) {
     dishText = "料理は好みに合いそうだったが、格が物足りないようで手をつけなかった";
   } else if (evaluation.dishTagHate) {
