@@ -40,8 +40,8 @@ function morning(action) {
     "「" + action.label + "」を選びました。";
 
   // 今は、どの行動も同じ効果（data/settings.json で変えられる。あとで行動ごとに変えられる）
+  // 評判は朝の行動では上がらない（テスト仕様だった評判ボーナスは廃止。2026-12-05）
   money += MORNING_BONUS_MONEY;
-  reputation += MORNING_BONUS_REPUTATION;
 
   addLog(
     day +
@@ -49,9 +49,7 @@ function morning(action) {
       action.label +
       "」。所持金 +" +
       MORNING_BONUS_MONEY +
-      "G、評判 +" +
-      MORNING_BONUS_REPUTATION +
-      "。",
+      "G。",
   );
 
   if (action.type === "cook") {
