@@ -105,6 +105,7 @@ async function initGame() {
     await loadDrinks();
     await loadRegions();
     await loadPersonalities();
+    await loadNames();
 
     // セーブデータの読み込み（なければ新しいゲーム）
     const isNewGame = loadGame();

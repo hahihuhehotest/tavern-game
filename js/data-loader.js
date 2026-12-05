@@ -7,6 +7,15 @@ let ingredients = [];
 let seasonings = [];
 let drinks = [];
 
+// 冒険者のマスター（読み込んだままの控え）
+// ゲーム中は adventurers のほうが、その周回用の名簿（state.rosterAdventurers）
+// に差し替わる。固定コアや purpose の一覧は、こちらから取る
+let adventurerMaster = [];
+
+// 名前データ（data/names.json）：冒険者の生成に使う名前プールと姓プール
+// pools：{ "種族|性別": [{ name, romaji }] }、surnames：{ "種族": [{ name, romaji }] }
+let namesData = null;
+
 // 地方データ（data/regions.json）：地方ごとの街道・場所・大型モンスター・竜の名前
 let regionsData = [];
 
@@ -288,6 +297,61 @@ async function loadAdventurers() {
   });
 
   adventurers = data;
+  adventurerMaster = data;
+}
+
+// ===== 名前プール =====
+
+// 名前データを読み込む（data/names.json）
+// 冒険者の生成（generation.js）が使う、種族×性別ごとの名前プールと、
+// プールが足りなくなったときの種族ごとの姓プール
+async function loadNames() {
+  const data = await fetchJson("./data/names.json", "名前");
+
+  if (
+    !isPlainObject(data) ||
+    !isPlainObject(data.pools) ||
+    !isPlainObject(data.surnames)
+  ) {
+    throw new Error(
+      "名前データは pools（名前プール）と surnames（姓プール）が必要です。"
+    );
+  }
+
+  function checkEntries(entries, where) {
+    if (!Array.isArray(entries) || entries.length === 0) {
+      throw new Error(where + "が空か、配列形式ではありません。");
+    }
+
+    const seenNames = new Set();
+
+    entries.forEach(function (entry) {
+      if (
+        !entry ||
+        typeof entry.name !== "string" ||
+        entry.name === "" ||
+        typeof entry.romaji !== "string" ||
+        entry.romaji === ""
+      ) {
+        throw new Error(where + "には name と romaji が必要です。");
+      }
+
+      if (seenNames.has(entry.name)) {
+        throw new Error(where + "に名前が重複しています：" + entry.name);
+      }
+      seenNames.add(entry.name);
+    });
+  }
+
+  Object.keys(data.pools).forEach(function (key) {
+    checkEntries(data.pools[key], "名前プール「" + key + "」");
+  });
+
+  Object.keys(data.surnames).forEach(function (race) {
+    checkEntries(data.surnames[race], "姓プール「" + race + "」");
+  });
+
+  namesData = data;
 }
 
 // ===== 地方 =====

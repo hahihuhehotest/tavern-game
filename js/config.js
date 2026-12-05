@@ -984,6 +984,113 @@ const REGION_INFO_BUY_GAINS = { info: 4, road: 3, place: 4, large: 3 };
 const REGION_INFO_BUY_DRAGON_GAIN = 3;
 const REGION_INFO_BUY_DRAGON_CHANCE = 0.4;
 
+// ===== 冒険者の生成の設定 =====
+// 新しい周回を始めるときに、その周回用の冒険者名簿を生成する（generation.js）。
+// 名簿は「固定コア（今のマスターの冒険者）＋生成 GENERATED_COUNT 人」で、
+// セーブ側（state.rosterAdventurers）に持つ。マスターには書き戻さない。
+// 数値はどれも【仮置き】で、あとから調整する前提。
+
+// 生成する冒険者の人数【仮置き】
+const GENERATED_COUNT = 50;
+
+// 生成する冒険者のランクの内訳（合計が GENERATED_COUNT になるようにする）
+// A・S は生成しない（ランクアップで到達する枠）
+const GENERATED_RANK_COUNTS = { B: 2, C: 5, D: 10, E: 12, F: 12, G: 9 };
+
+// 生成する冒険者の種族の重み（weight の比率で抽選する）
+const GENERATED_RACE_WEIGHTS = [
+  { race: "人間", weight: 44 },
+  { race: "エルフ", weight: 28 },
+  { race: "ドワーフ", weight: 28 }
+];
+
+// 能力の生成：まず4能力をそれぞれ ABILITY_BASE_MIN〜ABILITY_BASE_MAX で振り、
+// 得意な能力を1つ +2（上限10）、苦手な能力を1つ −2（下限1）する。
+// そのあと、合計がランクごとの帯（ABILITY_SUM_BANDS）に収まるよう、
+// 一番高い／低い能力を ±1 ずつ調整する
+const GENERATED_ABILITY_BASE_MIN = 3;
+const GENERATED_ABILITY_BASE_MAX = 8;
+const GENERATED_ABILITY_SUM_BANDS = {
+  G: { min: 14, max: 18 },
+  F: { min: 15, max: 19 },
+  E: { min: 16, max: 20 },
+  D: { min: 17, max: 21 },
+  C: { min: 18, max: 22 },
+  B: { min: 19, max: 24 }
+};
+
+// 種族の傾向（弱いバイアス）：得意な能力の抽選で、この能力の重みを2倍にする
+const GENERATED_RACE_FORTE_ABILITY = {
+  "ドワーフ": "stamina",
+  "エルフ": "magic"
+};
+
+// 生成プール全体の点検：4能力それぞれについて、
+// 「POOL_ABILITY_THRESHOLD 以上を持つ生成冒険者が POOL_ABILITY_MIN_COUNT 人以上」
+// いるようにする。足りない能力は、その能力がプール内で一番高い冒険者を
+// POOL_ABILITY_THRESHOLD まで引き上げて補う（合計の帯より点検を優先する）
+const GENERATED_POOL_ABILITY_THRESHOLD = 7;
+const GENERATED_POOL_ABILITY_MIN_COUNT = 3;
+
+// 特殊な好み：大好きなタグは SPECIAL_TAGS から必ず1つ。
+// 苦手なタグは、この確率で1つ付く（大好きなタグとは別のタグ）
+const GENERATED_SPECIAL_HATE_CHANCE = 0.4;
+
+// 一人称の表（種族×性別×口調）
+// 値が配列のセルは、その中からランダムに1つ選ぶ
+const GENERATED_FIRST_PERSON_TABLE = {
+  "人間|male|豪快": "俺",
+  "人間|male|冷静": "僕",
+  "人間|male|穏やか": ["俺", "僕"],
+  "人間|female|豪快": "私",
+  "人間|female|冷静": "私",
+  "人間|female|穏やか": ["私", "あたし"],
+  "エルフ|male|豪快": "僕",
+  "エルフ|male|冷静": "私",
+  "エルフ|male|穏やか": "僕",
+  "エルフ|female|豪快": "私",
+  "エルフ|female|冷静": "わたくし",
+  "エルフ|female|穏やか": "私",
+  "ドワーフ|male|豪快": "おれ",
+  "ドワーフ|male|冷静": "わし",
+  "ドワーフ|male|穏やか": "わし",
+  "ドワーフ|female|豪快": "あたし",
+  "ドワーフ|female|冷静": "わし",
+  "ドワーフ|female|穏やか": "あたし"
+};
+
+// 生成冒険者の第一印象（purpose ごと。ここに無い purpose は default を使う）
+const GENERATED_IMPRESSION_TEMPLATES = {
+  "討伐依頼": "討伐の話に興味があるようだ。",
+  "採取・植物": "採取や植物の話に詳しそうだ。",
+  "酒・装備": "酒や装備の話をしたそうだ。",
+  "default": "何か依頼を探しているようだ。"
+};
+
+// 生成冒険者のセリフ（口調ごと × purpose）
+// {name}：冒険者の名前、{fp}：一人称
+// purpose に対応する文が無い口調では、その口調の default を使う
+const GENERATED_DIALOGUE_TEMPLATES = {
+  "豪快": {
+    "討伐依頼": "{name}「近頃、街道に魔物が出るらしい。討伐依頼があれば{fp}に任せろ。」",
+    "採取・植物": "{name}「森の奥に珍しい薬草があるらしい。採取の依頼なら{fp}が行くぞ。」",
+    "酒・装備": "{name}「いい酒と頑丈な装備が欲しいんだ。鉱石や材料の話があれば{fp}に聞かせてくれ。」",
+    "default": "{name}「何か面白い依頼はないか？あれば{fp}に任せろ。」"
+  },
+  "冷静": {
+    "討伐依頼": "{name}「街道に魔物が出ていると聞きました。討伐の依頼があれば、{fp}にお任せください。」",
+    "採取・植物": "{name}「森で珍しい薬草を見つけました。採取の依頼があれば、{fp}に教えてください。」",
+    "酒・装備": "{name}「良い装備を探しています。材料になる鉱石の話があれば、{fp}に教えてください。」",
+    "default": "{name}「何か依頼があれば、{fp}に聞かせてください。」"
+  },
+  "穏やか": {
+    "討伐依頼": "{name}「街道に魔物が出ているんだって。討伐の依頼があれば、{fp}も力になりたいな。」",
+    "採取・植物": "{name}「森の奥で珍しい薬草を見つけたの。採取の依頼があれば、ぜひ{fp}に教えてほしいな。」",
+    "酒・装備": "{name}「いい酒と頑丈な装備が欲しいな。材料になる鉱石の話も、{fp}は歓迎だよ。」",
+    "default": "{name}「何か面白い話があれば、{fp}に聞かせてほしいな。」"
+  }
+};
+
 // ===== 共通の小さな関数 =====
 
 // 配列からランダムに1つ選ぶ

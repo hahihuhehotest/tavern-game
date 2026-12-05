@@ -19,6 +19,9 @@
 //                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
 //                  依頼の追加・期限処理をしたかの記録）
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
+//   rosterAdventurers：その周回用の冒険者名簿（固定コア＋生成冒険者）。
+//                  新規ゲームのときに generation.js が生成し、
+//                  ゲーム全体はこの名簿を adventurers として使う
 //   flags       ：全体のフラグ（まだ使っていない）
 //   world       ：世界の状況（まだ使っていない）
 //
@@ -262,6 +265,9 @@ function createNewState() {
     adventurerFriendship: {},
     regionProgress: createAllRegionProgress(),
     adventurers: {},
+    // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
+    // （この関数は data-loader.js より先に読み込まれるので、ここでは生成しない）
+    rosterAdventurers: null,
     flags: {},
     world: { activeEffects: [] },
   };
@@ -444,6 +450,28 @@ function normalizeState(saved) {
   result.regionProgress = normalizeRegionProgress(s.regionProgress);
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
+
+  // その周回用の冒険者名簿（無い古いセーブでは null のままにして、
+  // あとで applyRosterToGame が固定コアだけの名簿を補う）
+  // 形が整っていない冒険者は外す（外した結果が空なら、名簿が無い扱いになる）
+  result.rosterAdventurers = null;
+  if (Array.isArray(s.rosterAdventurers)) {
+    const roster = s.rosterAdventurers.filter(function (a) {
+      return (
+        isPlainObject(a) &&
+        typeof a.id === "string" &&
+        a.id !== "" &&
+        typeof a.name === "string" &&
+        a.name !== "" &&
+        isPlainObject(a.preferences)
+      );
+    });
+
+    if (roster.length > 0) {
+      result.rosterAdventurers = roster;
+    }
+  }
+
   result.flags = isPlainObject(s.flags) ? s.flags : {};
 
   result.world = Object.assign(
@@ -751,6 +779,26 @@ function saveGame() {
   }
 }
 
+// その周回用の冒険者名簿を用意して、グローバル adventurers に適用する
+// データの読み込みが終わったあと（loadGame の中）で呼ぶこと。
+// 名簿が無いときは：
+//   新規ゲーム → generation.js で「固定コア＋生成冒険者」の名簿を生成する
+//   旧セーブ   → 固定コア（マスター）だけの名簿を補い、従来通り遊べるようにする
+// 「最初からやり直す」（resetAllGame）はセーブを消して再読み込みするので、
+// 次回の loadGame が新規ゲームとして名簿を生成し直す。
+function applyRosterToGame(isNewGame) {
+  if (
+    !Array.isArray(state.rosterAdventurers) ||
+    state.rosterAdventurers.length === 0
+  ) {
+    state.rosterAdventurers = isNewGame
+      ? generateRunRoster()
+      : cloneGameData(adventurerMaster);
+  }
+
+  adventurers = state.rosterAdventurers;
+}
+
 // ゲームの状態を読み込む（保存データがなければ、新しいゲームを始める）
 // 新しいゲームのときは true を返す
 function loadGame() {
@@ -774,6 +822,10 @@ function loadGame() {
   } else {
     state = createNewState();
   }
+
+  // 冒険者名簿を用意して、ゲーム全体が使う adventurers に適用する
+  // （このあとの、冒険者ごとの状態の整理は、適用後の名簿に対して行う）
+  applyRosterToGame(isNewGame);
 
   // 冒険者ごとの状態（データから消えた冒険者は外す）
   knowledge = {};
