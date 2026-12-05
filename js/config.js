@@ -650,13 +650,48 @@ const QUEST_GUARANTEED_RANKS = ["F", "G"];
 // 保証用の依頼を作るときの、作り直しの上限回数【仮置き】
 const QUEST_GUARANTEED_RANK_RETRIES = 50;
 
-// 竜を対象にする依頼は、評判がこれ以上でないと出現しない
-// （Notion では「一定以上」とだけ決まっていたので、具体値は仮置き）
+// 竜を対象にする依頼の出現条件は、評判ではなく「その地方の情報度」で
+// 縛ることにした（2026-12-05 のユーザー決定）。
+// QUEST_DRAGON_MIN_REPUTATION は旧仕様の名残として経緯を残すだけで、もう使わない。
 const QUEST_DRAGON_MIN_REPUTATION = 10;
 
+// 竜を対象にする依頼は、その地方の情報度がこれ以上でないと出現しない【仮置き】
+const DRAGON_QUEST_MIN_AREA_INFO = 50;
+
 // 毎ターン新しく届く依頼の件数（評判が高いほど上限に近づく）
-const QUEST_NEW_PER_TURN_MIN = 1;
+const QUEST_NEW_PER_TURN_MIN = 2;
 const QUEST_NEW_PER_TURN_MAX = 3;
+
+// 追加の1件が出る確率 = 評判 / QUEST_NEW_CHANCE_DIVISOR（上限は1）【仮置き】
+const QUEST_NEW_CHANCE_DIVISOR = 60;
+
+// 届く依頼のランク上限【仮置き】
+// 上限は「評判による上限」と「その地方の開拓度による上限」の低い方で決まる。
+// 評判が高くても、その地域の調査が進んでいなければ危険な依頼は来ないし、
+// 地域の調査が進んでいても、評判が低い店に格の高い依頼は頼まれない。
+const QUEST_RANK_CAP_BY_REPUTATION = [
+  { min: 0, rank: "F" },
+  { min: 15, rank: "E" },
+  { min: 40, rank: "D" },
+  { min: 80, rank: "C" },
+  { min: 140, rank: "B" },
+  { min: 220, rank: "A" },
+  { min: 350, rank: "S" },
+];
+const QUEST_RANK_CAP_BY_DEVELOPMENT = [
+  { min: 0, rank: "F" },
+  { min: 10, rank: "E" },
+  { min: 25, rank: "D" },
+  { min: 40, rank: "C" },
+  { min: 60, rank: "B" },
+  { min: 80, rank: "A" },
+  { min: 95, rank: "S" },
+];
+
+// 上限を超えた依頼を作り直す回数の上限【仮置き】
+// 超えた分は捨てて作り直し、上限まで繰り返しても上限以下にならなければ
+// 安全な低ランク依頼（ランクF）で代える。
+const QUEST_RANK_CAP_RETRIES = 50;
 
 // 依頼の分類と出現割合（rate の合計が 100 になるようにする）
 const QUEST_CATEGORY_RATES = [

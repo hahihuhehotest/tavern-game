@@ -30,7 +30,7 @@ const QUEST_GATHER_ITEMS = [
 const QUEST_PLACES = ["古い遺跡", "洞窟", "湖", "深い森", "廃村", "街道沿いの祠"];
 
 // 分類ごとに対象タグの候補（null は「対象なし」）
-// 竜は評判が QUEST_DRAGON_MIN_REPUTATION 以上のときだけ、討伐の候補に加わる
+// 竜はここには含めず、その地方の情報度が足りるときだけ、生成時に討伐の候補へ加える
 // 対象は1つだけなので、「竜」と「大型」が同時に対象になることはない
 const QUEST_TARGET_POOLS = {
   討伐: ["小型", "小型", "群れ", "大型"],
@@ -207,21 +207,66 @@ function buildNatureTags() {
   return shuffled.slice(0, questRandomInt(0, 2));
 }
 
-// 依頼を1件作る（ID は state.questCounter の連番）
-function generateQuest() {
+// ===== 依頼ランクの上限 =====
+// 届く依頼のランクには上限があり、「評判による上限」と
+// 「その地方の開拓度による上限」の低い方で決まる（段階表は config）。
+// 評判が高くても、その地域の調査が進んでいなければ危険な依頼は来ないし、
+// 地域の調査が進んでいても、評判が低い店に格の高い依頼は頼まれない。
+
+// 段階表（{ min, rank } の並び）から、値に対応する上限ランクを返す
+function questRankCapFromTable(table, value) {
+  let cap = table[0].rank;
+
+  table.forEach(function (entry) {
+    if (value >= entry.min) cap = entry.rank;
+  });
+
+  return cap;
+}
+
+// その地方に届く依頼のランク上限を返す
+// QUEST_RANKS は強い順（S→G）なので、添字の大きい方（弱い方）が上限になる
+function getQuestRankCap(area) {
+  const byReputation = questRankCapFromTable(
+    QUEST_RANK_CAP_BY_REPUTATION,
+    Math.max(0, reputation),
+  );
+  const byDevelopment = questRankCapFromTable(
+    QUEST_RANK_CAP_BY_DEVELOPMENT,
+    getDevelopmentRate(area),
+  );
+
+  return QUEST_RANKS[
+    Math.max(QUEST_RANKS.indexOf(byReputation), QUEST_RANKS.indexOf(byDevelopment))
+  ];
+}
+
+// 依頼のランクが、その地方の上限を超えているかを返す
+function exceedsQuestRankCap(quest) {
+  const cap = getQuestRankCap(quest.tags.area);
+  return QUEST_RANKS.indexOf(quest.rank) < QUEST_RANKS.indexOf(cap);
+}
+
+// 依頼を1件作る（ID はまだ振らない）
+// 地方を先に決めるのは、対象の候補（竜）とランク上限が地方で決まるため。
+function buildQuestOnce() {
   const category = pickQuestCategory();
 
-  // 対象タグ：分類ごとの候補から選ぶ。竜は評判が足りるときだけ討伐の候補に入る
+  const area = pickRandom(QUEST_AREAS);
+
+  // 対象タグ：分類ごとの候補から選ぶ。竜は、その地方の情報度が
+  // DRAGON_QUEST_MIN_AREA_INFO 以上のときだけ討伐の候補に入る
   const targetPool = QUEST_TARGET_POOLS[category].slice();
-  if (category === "討伐" && reputation >= QUEST_DRAGON_MIN_REPUTATION) {
+  if (
+    category === "討伐" &&
+    getRegionProgress(area).info >= DRAGON_QUEST_MIN_AREA_INFO
+  ) {
     targetPool.push("竜");
   }
   const target = pickRandom(targetPool);
 
-  const area = pickRandom(QUEST_AREAS);
-
   const quest = {
-    id: "q" + (state ? ++state.questCounter : 0),
+    id: null,
     name: buildQuestName(category, target, area),
     client: pickRandom(Object.keys(QUEST_CLIENT_BONUS)),
     category: category,
@@ -248,14 +293,32 @@ function generateQuest() {
   return quest;
 }
 
+// 依頼を1件作る（ID は state.questCounter の連番）
+// ランクが上限を超えたら捨てて作り直し、上限回数まで繰り返しても
+// 上限以下にならなければ、安全な低ランク依頼（ランクF）で代える。
+// 保証用の低ランク依頼（generateQuestWithRank）は、この上限の対象外
+// （F・G はどの上限でも常に範囲内）。
+function generateQuest() {
+  for (let attempt = 0; attempt < QUEST_RANK_CAP_RETRIES; attempt++) {
+    const quest = buildQuestOnce();
+
+    if (!exceedsQuestRankCap(quest)) {
+      quest.id = "q" + (state ? ++state.questCounter : 0);
+      return quest;
+    }
+  }
+
+  return generateQuestWithRank("F");
+}
+
 // 今日新しく届く依頼を作る（まだストックに入れない）
 // 件数は評判が高いほど上限（QUEST_NEW_PER_TURN_MAX）に近づく：
-//   追加の1件ごとに、確率 min(1, 評判/20) で成功したら +1 件（仮の目安）
+//   追加の1件ごとに、確率 min(1, 評判 / QUEST_NEW_CHANCE_DIVISOR) で成功したら +1 件（仮の目安）
 // ストックの空きが足りなければ、その分だけ少なく作る
 function generateDailyQuests() {
   let count = QUEST_NEW_PER_TURN_MIN;
 
-  const chance = Math.min(1, Math.max(0, reputation / 20));
+  const chance = Math.min(1, Math.max(0, reputation / QUEST_NEW_CHANCE_DIVISOR));
   for (let i = QUEST_NEW_PER_TURN_MIN; i < QUEST_NEW_PER_TURN_MAX; i++) {
     if (Math.random() < chance) count++;
   }
