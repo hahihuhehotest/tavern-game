@@ -22,8 +22,9 @@ let MORNING_BONUS_MONEY = 100;
 let MORNING_BONUS_REPUTATION = 1;
 
 // 一般客の収容上限（キャパ）の段階。増築すると上がる（増築は未実装。今は先頭の30が上限）
-// 1プレイ（200ターン想定）で増築は3回程度の想定
-const GENERAL_CUSTOMER_CAPACITY_LEVELS = [30, 40, 50, 60];
+// 1プレイ（200ターン想定）で増築は3回程度の想定。段階は後半ほど広く取り、
+// 評判×0.125のペースで約60・86・133・186ターン目に届く目安
+const GENERAL_CUSTOMER_CAPACITY_LEVELS = [30, 45, 70, 100];
 
 // 一般客の最低人数：評判が低くても、毎日0〜この人数の範囲で最低限は来る（序盤の賑わい用）
 const GENERAL_CUSTOMER_MIN_FLOOR = 3;
