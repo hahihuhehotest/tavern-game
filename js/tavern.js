@@ -1347,10 +1347,17 @@ function introduceQuestToAdventurer(index) {
 // ===== 一般客（冒険者以外の来客） =====
 // 評判に応じて来る。会話やイベントはなく、残っている料理と酒を消費して売上になるだけ。
 
-// 一般客の人数：評判の70%〜120%の範囲でランダム（仮）
+// 今の店のキャパ（増築の段階が入るまでは、初期値だけを返す）
+function getGeneralCustomerCapacity() {
+  return GENERAL_CUSTOMER_CAPACITY_LEVELS[0];
+}
+
+// 一般客の人数：評判の50%〜100%の範囲でランダム。ただし店のキャパ（収容上限）を超えない
+// キャパは増築で上がる（今は増築が未実装なので、初期値の10が上限）
 function rollGeneralCustomerCount() {
   const base = Math.max(0, reputation);
-  return Math.round(base * (0.7 + Math.random() * 0.5));
+  const rolled = Math.round(base * (0.5 + Math.random() * 0.5));
+  return Math.min(rolled, getGeneralCustomerCapacity());
 }
 
 // 一般客の対応：1人につき、料理が残っていれば1食、酒が残っていればランダムな酒を1杯

@@ -39,18 +39,8 @@ function morning(action) {
   document.getElementById("morningResult").textContent =
     "「" + action.label + "」を選びました。";
 
-  // 今は、どの行動も同じ効果（data/settings.json で変えられる。あとで行動ごとに変えられる）
-  // 評判は朝の行動では上がらない（テスト仕様だった評判ボーナスは廃止。2026-12-05）
-  money += MORNING_BONUS_MONEY;
-
-  addLog(
-    day +
-      "日目：朝の行動「" +
-      action.label +
-      "」。所持金 +" +
-      MORNING_BONUS_MONEY +
-      "G。",
-  );
+  // 朝の行動ではお金も評判も増えない（テスト仕様だったボーナスは廃止。2026-12-05）
+  addLog(day + "日目：朝の行動「" + action.label + "」。");
 
   if (action.type === "cook") {
     phase = "cooking";
