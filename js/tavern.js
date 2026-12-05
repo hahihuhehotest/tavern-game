@@ -1355,10 +1355,12 @@ function getGeneralCustomerCapacity() {
 // 一般客の人数：評判の10%〜15%の範囲でランダム。ただし店のキャパ（収容上限）を超えない
 // キャパは増築で上がる（今は増築が未実装なので、初期値の30が上限）
 // 係数の目安：評判が平均+4/ターンで伸びると、60ターン目（評判約240）に平均30人＝キャパに届く
+// 最低人数：評判が低くても、0〜GENERAL_CUSTOMER_MIN_FLOOR 人の範囲でランダムな下限が毎日ある
 function rollGeneralCustomerCount() {
   const base = Math.max(0, reputation);
   const rolled = Math.round(base * (0.1 + Math.random() * 0.05));
-  return Math.min(rolled, getGeneralCustomerCapacity());
+  const floor = Math.floor(Math.random() * (GENERAL_CUSTOMER_MIN_FLOOR + 1));
+  return Math.min(Math.max(rolled, floor), getGeneralCustomerCapacity());
 }
 
 // 一般客の対応：1人につき、料理が残っていれば1食、酒が残っていればランダムな酒を1杯

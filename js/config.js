@@ -25,6 +25,9 @@ let MORNING_BONUS_REPUTATION = 1;
 // 1プレイ（200ターン想定）で増築は3回程度の想定
 const GENERAL_CUSTOMER_CAPACITY_LEVELS = [30, 40, 50, 60];
 
+// 一般客の最低人数：評判が低くても、毎日0〜この人数の範囲で最低限は来る（序盤の賑わい用）
+const GENERAL_CUSTOMER_MIN_FLOOR = 3;
+
 // 最初から持っている食材・調味料のレア度の上限（この数以下のものを持って始める）
 let INITIAL_OWNED_MAX_RARITY = 1;
 
