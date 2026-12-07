@@ -69,9 +69,11 @@ label {
   color: #79552b;
   line-height: 1.6;
 }
-#dishSelectBox h4 {
-  margin: 10px 0 2px;
-  color: #79552b;
+/* 営業準備の料理・酒の選択枠（プルダウン）は、1枠ずつ縦に並べる */
+#dishSelectBox select,
+#drinkSelectBox select {
+  display: block;
+  margin: 6px 0;
 }
 .owned-summary {
   font-size: 13px;
