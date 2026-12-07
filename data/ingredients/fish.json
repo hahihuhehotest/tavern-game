@@ -12,5 +12,13 @@
     "rarity": 3,
     "food_text": "大マグロ",
     "description": "なかなか獲られない大型のマグロ"
+  },
+  {
+    "id": "rainbow_scale_fish",
+    "name": "虹鱗魚",
+    "rarity": 4,
+    "food_text": "虹鱗魚",
+    "description": "鱗が虹色に光る珍しい魚。身は締まって上品な味。商会でのみ手に入る",
+    "commerceOnly": true
   }
 ]

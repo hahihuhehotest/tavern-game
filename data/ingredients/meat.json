@@ -12,5 +12,13 @@
     "rarity": 4,
     "food_text": "竜の尾",
     "description": "竜の尾から取れる貴重な肉。濃い旨みと弾力がある"
+  },
+  {
+    "id": "silver_wool_meat",
+    "name": "銀毛羊の肉",
+    "rarity": 4,
+    "food_text": "銀毛羊の肉",
+    "description": "雪原に住む銀毛の羊の肉。脂が甘く、焼くと香ばしい。商会でのみ手に入る",
+    "commerceOnly": true
   }
 ]

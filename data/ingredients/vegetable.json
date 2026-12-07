@@ -20,5 +20,13 @@
     "food_text": "爆裂唐辛子",
     "description": "一口で汗が噴き出すほど辛い唐辛子。辛いもの好きにはたまらない",
     "fixedTag": "激辛"
+  },
+  {
+    "id": "great_tree_fruit",
+    "name": "大樹の実",
+    "rarity": 4,
+    "food_text": "大樹の実",
+    "description": "常夏の密林の大樹に実る大きな実。濃厚な甘みと栄養がある。商会でのみ手に入る",
+    "commerceOnly": true
   }
 ]
