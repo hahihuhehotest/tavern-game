@@ -1,0 +1,231 @@
+// ===== このファイルについて =====
+// 商会の新しい役割（2026-12-07 のユーザー決定）のうち、
+// 「少しレアな食材・酒が手に入る」部分。
+//
+// 仕組み：
+// 商会には候補リスト（data/commerce.json）があって、少しレアな食材3件・
+// 酒3件が最初から「見えて」いる。各候補には解放条件があり、条件を満たした
+// ものだけが購入可能になる。お金を払って買うと、所持に加わる（1回買えば
+// 所持済みで、以後はリストに「所持済み」と出る）。
+// 未解放の候補は条件文つきで見えるので、目標が分かるようになっている。
+// 候補の食材・酒はマスター側に commerceOnly の印が付いていて、市場の
+// 買い物など通常の入手経路では出てこない。
+// アイテム名・価格・条件・数値はすべて（data/commerce.json）。
+//
+// 商会のもう1つの役割「情報を買う」は regions.js の buyRegionInfo で、
+// 朝の商会画面（morning.js）から使う。
+// （「条件は揃っているのに未入手の情報を買う」救済措置は、発見要素が
+// 未実装のため今回は入れていない。）
+
+// ===== 候補とマスターの対応 =====
+
+// 商会データの kind を、所持データ（state.items）の kind に直す
+function commerceStateKind(entry) {
+return entry.kind === "ingredient"? "ingredients": "drinks";
+}
+
+// 候補に対応するマスター（食材 or 酒）を返す（なければ null）
+function getCommerceMasterItem(entry) {
+const list = entry.kind === "ingredient"? ingredients: drinks;
+
+return (
+list.find(function (item) {
+return item.id === entry.id;
+}) || null
+);
+}
+
+// 候補の一覧を返す（kind を渡すと、その種別だけ）
+function getCommerceEntries(kind) {
+if (!Array.isArray(commerceData)) return [];
+
+if (!kind) return commerceData.slice();
+
+return commerceData.filter(function (entry) {
+return entry.kind === kind;
+});
+}
+
+// ===== 解放条件の判定 =====
+
+// 候補の解放条件を満たしているかを返す
+// 条件の種類（data/commerce.json の condition.type）：
+// areaInfo ：その地方の情報度が min 以上
+// placeSurvey：その地方の場所（placeIndex）の調査度が min 以上
+// development：その地方の開拓度が min ％以上
+// 判定には regions.js の getRegionProgress / getDevelopmentRate を使う
+function isCommerceConditionMet(entry) {
+const condition = entry.condition;
+if (!condition) return false;
+
+if (condition.type === "areaInfo") {
+return getRegionProgress(condition.area).info >= condition.min;
+}
+
+if (condition.type === "placeSurvey") {
+const progress = getRegionProgress(condition.area);
+const value = progress.places[condition.placeIndex];
+return typeof value === "number" && value >= condition.min;
+}
+
+if (condition.type === "development") {
+return getDevelopmentRate(condition.area) >= condition.min;
+}
+
+return false;
+}
+
+// 候補の状態を返す："owned"（所持済み）／"available"（購入可能）／"locked"（条件未達）
+function getCommerceItemState(entry) {
+if (isItemOwned(commerceStateKind(entry), entry.id)) return "owned";
+return isCommerceConditionMet(entry)? "available": "locked";
+}
+
+// ===== 購入 =====
+
+// 商会で候補を1つ買う。結果の文章を返す。
+// 所持済み・条件未達・所持金不足のときは買えず、その旨の文章を返す
+// （所持金は減らない）。買えたら所持金が価格ぶん減り、所持に加わる。
+function buyCommerceItem(entryId) {
+const entry = getCommerceEntries().find(function (e) {
+return e.id === entryId;
+});
+
+if (!entry) {
+return "その品物は商会にありません。";
+}
+
+const master = getCommerceMasterItem(entry);
+const name = master? master.name: entry.name;
+const kindLabel = entry.kind === "ingredient"? "食材": "酒";
+
+const itemState = getCommerceItemState(entry);
+
+if (itemState === "owned") {
+return kindLabel + "「" + name + "」は、もう持っています。";
+}
+
+if (itemState === "locked") {
+return (
+kindLabel +
+"「" +
+name +
+"」は、まだ条件を満たしていません（条件：" +
+entry.conditionText +
+"）。"
+);
+}
+
+if (money < entry.price) {
+return (
+kindLabel +
+"「" +
+name +
+"」を買うには " +
+entry.price +
+" G が必要ですが、所持金が " +
+money +
+" G しかありません。"
+);
+}
+
+money -= entry.price;
+giveItem(commerceStateKind(entry), entry.id);
+updateStatus();
+
+const message =
+"商会で" +
+kindLabel +
+"「" +
+name +
+"」（レア度" +
+(master? master.rarity: "?") +
+"）を買った（" +
+entry.price +
+" G）。" +
+(entry.kind === "drink"? "出せる酒の種類が増えた。": "") +
+(master && master.description? "\n" + master.description: "");
+
+addLog(day + "日目：" + message.replace(/\n/g, " "));
+
+return message;
+}
+
+// ===== 商会画面のリスト表示 =====
+
+// 候補1件の行を作る（名前・価格・状態。買えるときは購入ボタン）
+function buildCommerceRow(entry) {
+const master = getCommerceMasterItem(entry);
+const name = master? master.name: entry.name;
+const itemState = getCommerceItemState(entry);
+
+const wrapper = document.createElement("div");
+wrapper.className = "market-option";
+
+const label = document.createElement("p");
+label.textContent =
+name +
+"（レア度" +
+(master? master.rarity: "?") +
+"）：" +
+entry.price +
+" G";
+
+const status = document.createElement("p");
+
+if (itemState === "owned") {
+status.textContent = "所持済み";
+} else if (itemState === "available") {
+status.textContent = "購入できます";
+
+const button = document.createElement("button");
+button.type = "button";
+button.textContent = "買う（" + entry.price + " G）";
+button.addEventListener("click", function () {
+purchaseCommerceItemFromList(entry.id);
+});
+wrapper.appendChild(button);
+} else {
+status.textContent = "条件未達：" + entry.conditionText;
+}
+
+wrapper.appendChild(label);
+wrapper.appendChild(status);
+
+return wrapper;
+}
+
+// 候補リスト（食材・酒）を描き直す（商会画面を開いたときと、購入のあとに呼ぶ）
+function renderCommerceLists() {
+const kinds = [
+{ kind: "ingredient", containerId: "commerceRareIngredients"},
+{ kind: "drink", containerId: "commerceRareDrinks"},
+];
+
+kinds.forEach(function (def) {
+const container = document.getElementById(def.containerId);
+if (!container) return;
+
+container.replaceChildren();
+
+getCommerceEntries(def.kind).forEach(function (entry) {
+container.appendChild(buildCommerceRow(entry));
+});
+});
+}
+
+// リストの購入ボタンから買う（結果を商会の結果欄に出し、リストと所持金を更新する）
+function purchaseCommerceItemFromList(entryId) {
+if (phase!== "commerce") return;
+
+const message = buyCommerceItem(entryId);
+
+const resultBox = document.getElementById("commerceResult");
+if (resultBox) {
+resultBox.textContent = message;
+resultBox.hidden = false;
+}
+
+renderCommerceLists();
+updateStatus();
+}

@@ -73,6 +73,7 @@ async function initGame() {
     await loadPresetDishes();
     await loadDrinks();
     await loadRegions();
+    await loadCommerce();
     await loadPersonalities();
     await loadNames();
 

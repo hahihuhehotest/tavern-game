@@ -83,10 +83,13 @@ function isInitialOwnedDrink(id) {
 function createNewState() {
   const items = { ingredients: {}, seasonings: {}, drinks: {} };
 
+  // 商会専用（commerceOnly）の食材・酒は、最初は持っていない
+  // （商会で解放条件を満たして買うもの。特に酒は初期所持が "all" なので、
+  // ここで除外しないと最初から持っていることになってしまう）
   ingredients.forEach(function (item) {
     items.ingredients[item.id] = {
       unlocked: true,
-      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY,
+      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY && !item.commerceOnly,
     };
   });
 
@@ -100,7 +103,7 @@ function createNewState() {
   drinks.forEach(function (item) {
     items.drinks[item.id] = {
       unlocked: true,
-      owned: isInitialOwnedDrink(item.id),
+      owned: isInitialOwnedDrink(item.id) && !item.commerceOnly,
     };
   });
 

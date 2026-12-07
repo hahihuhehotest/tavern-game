@@ -19,6 +19,12 @@ let namesData = null;
 // 地方データ（data/regions.json）：地方ごとの街道・場所・大型モンスター・竜の名前
 let regionsData = [];
 
+// 商会データ（data/commerce.json）：商会でのみ買える、少しレアな食材・酒の候補の一覧
+// 各エントリは { id, kind（ingredient／drink）, name, price, condition, conditionText }
+// condition は解放条件で、種類は areaInfo（地方の情報度）／placeSurvey（場所の調査度）／
+// development（地方の開拓度）の3種。数値・条件はどれも【仮置き】
+let commerceData = [];
+
 // 性格データ（data/personalities.json）：性格の種類と口調、性格マトリクス
 // types：[{ name, tone }]、matrix：{ "勇敢さ|判断傾向": [性格名×3] }
 let personalitiesData = null;
@@ -374,6 +380,144 @@ async function loadRegions() {
   regionsData = data;
 }
 
+// ===== 商会 =====
+
+// 商会データを読み込む（data/commerce.json）
+// 商会でのみ買える、少しレアな食材・酒の候補の一覧。
+// エントリの id は、食材マスター（data/ingredients/）か酒マスター（data/drinks.json）に
+// ある id で、そのマスター側に commerceOnly（商会専用）の印が付いている必要がある。
+// 解放条件（condition）の種類は次の3種：
+//   areaInfo   ：{ type, area, min }              その地方の情報度が min 以上
+//   placeSurvey：{ type, area, placeIndex, min } その地方の場所の調査度が min 以上
+//   development：{ type, area, min }              その地方の開拓度が min ％以上
+// 地方データ（regions.json）を先に読み込んでおくこと（地方・場所の確認に使う）
+async function loadCommerce() {
+  const data = await fetchJson("./data/commerce.json", "商会");
+
+  if (!Array.isArray(data)) {
+    throw new Error("商会データが配列形式ではありません。");
+  }
+
+  const ids = new Set();
+  const areas = getRegionAreas();
+
+  data.forEach(function (entry) {
+    if (
+      !entry ||
+      typeof entry.id !== "string" ||
+      entry.id === "" ||
+      (entry.kind !== "ingredient" && entry.kind !== "drink") ||
+      typeof entry.name !== "string" ||
+      entry.name === "" ||
+      !Number.isInteger(entry.price) ||
+      entry.price <= 0 ||
+      typeof entry.conditionText !== "string" ||
+      entry.conditionText === "" ||
+      !isPlainObject(entry.condition)
+    ) {
+      throw new Error(
+        "商会データには id、kind（ingredient／drink）、name、正の整数の price、" +
+          "condition、conditionText が必要です。",
+      );
+    }
+
+    if (ids.has(entry.id)) {
+      throw new Error("商会データのIDが重複しています：" + entry.id);
+    }
+    ids.add(entry.id);
+
+    // 対応するマスターに実在し、商会専用（commerceOnly）の印が付いていること
+    const master =
+      entry.kind === "ingredient"
+        ? ingredients.find(function (item) {
+            return item.id === entry.id;
+          })
+        : drinks.find(function (item) {
+            return item.id === entry.id;
+          });
+
+    if (!master) {
+      throw new Error(
+        "商会データの「" +
+          entry.name +
+          "」（" +
+          entry.id +
+          "）が、対応するマスターにありません。",
+      );
+    }
+
+    if (master.commerceOnly !== true) {
+      throw new Error(
+        "商会データの「" +
+          entry.name +
+          "」（" +
+          entry.id +
+          "）には、マスター側に commerceOnly の印が必要です。",
+      );
+    }
+
+    if (master.name !== entry.name) {
+      dataWarnings.push(
+        "商会データの「" +
+          entry.id +
+          "」の名前がマスターと違うので、マスターの名前（" +
+          master.name +
+          "）を使います。",
+      );
+    }
+
+    const condition = entry.condition;
+
+    if (!areas.includes(condition.area)) {
+      throw new Error(
+        "商会データの「" +
+          entry.name +
+          "」の解放条件の地方が不正です：" +
+          condition.area,
+      );
+    }
+
+    if (
+      !Number.isInteger(condition.min) ||
+      condition.min < 1 ||
+      condition.min > 100
+    ) {
+      throw new Error(
+        "商会データの「" +
+          entry.name +
+          "」の解放条件の min は1〜100の整数にしてください。",
+      );
+    }
+
+    if (condition.type === "placeSurvey") {
+      if (
+        !Number.isInteger(condition.placeIndex) ||
+        condition.placeIndex < 0 ||
+        condition.placeIndex >= getRegionPlaceCount(condition.area)
+      ) {
+        throw new Error(
+          "商会データの「" +
+            entry.name +
+            "」の解放条件の placeIndex が不正です。",
+        );
+      }
+    } else if (
+      condition.type !== "areaInfo" &&
+      condition.type !== "development"
+    ) {
+      throw new Error(
+        "商会データの「" +
+          entry.name +
+          "」の解放条件の type が不正です：" +
+          condition.type +
+          "（areaInfo／placeSurvey／development のいずれか）",
+      );
+    }
+  });
+
+  commerceData = data;
+}
+
 // ===== 性格 =====
 
 // 性格データを読み込む（data/personalities.json）
@@ -485,6 +629,11 @@ function normalizeMaterial(item, where) {
   // 特殊タグが付くときの固定タグ（食材だけが持つ。例：爆裂唐辛子 → 激辛）
   if (typeof item.fixedTag === "string" && item.fixedTag !== "") {
     result.fixedTag = item.fixedTag;
+  }
+
+  // 商会でのみ買える食材（市場の買い物など、通常の入手経路では出てこない）
+  if (item.commerceOnly === true) {
+    result.commerceOnly = true;
   }
 
   return result;

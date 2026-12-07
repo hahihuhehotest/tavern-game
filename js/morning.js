@@ -76,6 +76,7 @@ function buyRandomMaterial() {
   ingredients.forEach(function (item) {
     if (
       item.rarity <= SHOPPING_MAX_RARITY &&
+      !item.commerceOnly &&
       isItemUnlocked("ingredients", item.id) &&
       !isItemOwned("ingredients", item.id)
     ) {
@@ -105,6 +106,7 @@ function buyRandomMaterial() {
     const rarity = typeof item.rarity === "number" ? item.rarity : 0;
     if (
       rarity <= SHOPPING_MAX_RARITY &&
+      !item.commerceOnly &&
       isItemUnlocked("drinks", item.id) &&
       !isItemOwned("drinks", item.id)
     ) {
@@ -381,38 +383,18 @@ function finishMarket() {
 
 // ===== 商会 =====
 
-// 商会の「食材を仕入れる」：解禁されていて、まだ持っていない、レア度が
-// PURCHASE_MIN_RARITY 以上 PURCHASE_MAX_RARITY 以下の食材から、ランダムに1つ手に入れる
-// 手に入れた食材を返す（仕入れられるものがなければ null）
-function buyRareIngredient() {
-  const candidates = ingredients.filter(function (item) {
-    return (
-      item.rarity >= PURCHASE_MIN_RARITY &&
-      item.rarity <= PURCHASE_MAX_RARITY &&
-      isItemUnlocked("ingredients", item.id) &&
-      !isItemOwned("ingredients", item.id)
-    );
-  });
-
-  if (candidates.length === 0) {
-    return null;
-  }
-
-  const picked = pickRandom(candidates);
-
-  giveItem("ingredients", picked.id);
-
-  return picked;
-}
-
-// 商会の画面を開いたときの準備（選択肢を出し、結果の表示は隠す）
+// 商会の画面を開いたときの準備（選択肢と候補リストを出し、結果の表示は隠す）
+// 候補リスト（少しレアな食材・酒）は commerce.js が描く。
+// リストで買い物だけして終えることもあるので、「営業準備へ進む」ボタンは
+// 最初から出しておく
 function resetCommerceScreen() {
   renderCommerceOptions();
+  renderCommerceLists();
 
   document.getElementById("commercePrompt").hidden = false;
   document.getElementById("commerceOptions").hidden = false;
   document.getElementById("commerceResult").hidden = true;
-  document.getElementById("finishCommerceButton").hidden = true;
+  document.getElementById("finishCommerceButton").hidden = false;
 }
 
 // 商会で選べる行動のボタンを作る（説明つき）
@@ -441,33 +423,16 @@ function renderCommerceOptions() {
 }
 
 // 商会で行動を選んだときの処理
-// 「食材を仕入れる」と「情報を買う」は効果あり。
-// （酒の仕入れと融資は廃止した。2026-12-07 の簡素化）
+// 選択肢は「情報を買う」だけ（少しレアな食材・酒は、画面の候補リストから
+// 買う。commerce.js）。
+// （旧「食材を仕入れる」は市場の役割と重なるため撤去。酒の仕入れと融資も
+// 廃止済み。2026-12-07 の簡素化）
 function chooseCommerceOption(option) {
   if (phase !== "commerce") return;
 
   let message = "";
 
-  if (option.id === "buyIngredient") {
-    const bought = buyRareIngredient();
-
-    if (bought) {
-      message =
-        "商会で食材「" +
-        bought.name +
-        "」（レア度" +
-        bought.rarity +
-        "）を仕入れた。\n" +
-        bought.description;
-    } else {
-      message =
-        "商会に行ったが、仕入れられる食材（レア度" +
-        PURCHASE_MIN_RARITY +
-        "〜" +
-        PURCHASE_MAX_RARITY +
-        "）は、もうすべて持っている。";
-    }
-  } else if (option.id === "buyInfo") {
+  if (option.id === "buyInfo") {
     // 地方の情報を買う（お金が足りなければ何も消費しない。regions.js）
     message = buyRegionInfo();
   } else {
@@ -484,6 +449,10 @@ function chooseCommerceOption(option) {
   resultBox.hidden = false;
 
   document.getElementById("finishCommerceButton").hidden = false;
+
+  // 情報を買うと地域の情報・調査が進み、候補の解放条件を新たに満たすことが
+  // あるので、リストを最新の状態に描き直す（リスト自体は隠さない）
+  renderCommerceLists();
 }
 
 // 「営業準備へ進む」ボタンの処理（商会から営業準備へ）
