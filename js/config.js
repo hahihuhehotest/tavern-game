@@ -14,7 +14,6 @@ const SAVE_STORAGE_KEY = "tavernGame_save_v1";
 
 // ===== data/settings.json で変えられる数字（標準値） =====
 let INITIAL_MONEY = 1000;
-let INITIAL_DEBT = 3000;
 let INITIAL_REPUTATION = 0;
 
 // 朝の行動を選んだときの、仮の効果
@@ -43,9 +42,11 @@ let SHOPPING_MAX_RARITY = 3;
 let PURCHASE_MIN_RARITY = 2;
 let PURCHASE_MAX_RARITY = 4;
 
-// 借金の上限、借りる・返済するときに選べる金額
-let LOAN_MAX_DEBT = 10000;
-let LOAN_AMOUNTS = [500, 1000];
+// 1日に出せる料理・酒の種類数（増築で増える想定。当面はどちらも1種類）
+// 料理は営業準備で SERVE_DISH_SLOTS 種類まで、酒は所持している種類から
+// SERVE_DRINK_SLOTS 種類まで選んで出す
+const SERVE_DISH_SLOTS = 1;
+const SERVE_DRINK_SLOTS = 1;
 
 // 料理（または酒）の各項目の評価点の平均が、これ以上なら注文する（料理と酒は別々に判定）
 let ORDER_AVERAGE = 2.5;
@@ -162,6 +163,8 @@ const MARKET_OPTIONS = [
 ];
 
 // 商会で選べる行動（レア度の範囲を説明に出すので、設定を読み込んだあとに作る）
+// 酒の仕入れと融資は廃止した（2026-12-07 の簡素化）。商会の役割は
+// 「少しレアな食材」と「情報を買う」が中心になる
 function getCommerceOptions() {
   return [
     {
@@ -171,19 +174,9 @@ function getCommerceOptions() {
         PURCHASE_MIN_RARITY + "〜" + PURCHASE_MAX_RARITY + "）"
     },
     {
-      id: "buyDrink",
-      label: "酒を仕入れる",
-      description: "条件を満たした酒が購入できる（条件が未定のため、今は選択肢だけ）"
-    },
-    {
       id: "buyInfo",
       label: "情報を買う",
       description: "地方の情報・調査が進む（" + REGION_INFO_BUY_COST + " G）"
-    },
-    {
-      id: "loan",
-      label: "融資の相談",
-      description: "借金の返済か、追加の借入を行う"
     }
   ];
 }
@@ -846,8 +839,8 @@ const SPECIAL_TAGS = [
 // 出どころは2つある：
 //   (a) 仲良くなった冒険者が、酒場での会話のあとに頼む
 //   (b) 朝の行動のあと（営業準備へ進むとき）に、町の人や偉い人などが頼む
-// どちらの場合も、レシピで条件に合う料理を生成すると、営業前に
-// 依頼人が来て食べて、依頼達成になる（生成した料理そのものは消費されない）。
+// どちらの場合も、条件に合う料理を「今日出す料理」として選んで営業を始めると、
+// 営業開始時に依頼人が来て食べて、依頼達成になる（出した料理そのものは消費されない）。
 // 依頼した冒険者が斡旋依頼で冒険中のときは、戻って動けるようになるまで
 // 達成は先送りされる（町の人は常時対応できる）。
 // 数値はどれも【仮置き】で、あとから調整する前提。
@@ -927,7 +920,7 @@ const PAIR_ADDITIONAL_CHANCE_PER_POINT = 0.25;
 // 追加イベントの金額【仮置き】
 //   体力の一致（腕自慢大会）：一般客も巻き込んで、この金額が直接入る
 //   料理・酒の好みの一致（大盤振る舞い）：奢ってもらって、この金額が入る
-//   物を壊されたときの損害：この金額を失う（酒瓶が割れる場合もある）
+//   物を壊されたときの損害：この金額を失う（所持金がこれ未満なら、所持金まで）
 const PAIR_STAMINA_EVENT_GOLD = 100;
 const PAIR_PREF_EVENT_GOLD = 150;
 const PAIR_BREAKAGE_GOLD = 100;

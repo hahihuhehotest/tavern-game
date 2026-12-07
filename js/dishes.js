@@ -351,8 +351,9 @@ function addGeneratedDish(dish) {
   updateMenuPreview();
   renderOwnedDishList();
 
-  // 店主への依頼：条件に合う料理ができたら、営業前に依頼人が来て食べる
-  processShopRequestFulfillment(dish);
+  // 店主への依頼は、料理を作っただけでは達成にならない。
+  // その料理を「今日出す料理」として選んで営業を始めた日に達成になる
+  // （tavern.js の openTavern で判定する）。
 }
 
 // 特殊タグの一覧を比べる（並び順は見ない）
@@ -854,8 +855,7 @@ function cookDish() {
         dish.name +
         "」と同じ料理ができた。（増えなかった）",
     );
-    // 店主への依頼：同じ料理がすでにある場合も、生成したことには変わらないので判定する
-    processShopRequestFulfillment(dish);
+    // 店主への依頼は生成では達成にならない（出した日に達成）ので、ここでは何もしない
     updateCookingControls();
     return;
   }

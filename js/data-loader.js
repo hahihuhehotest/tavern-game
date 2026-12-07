@@ -126,7 +126,6 @@ async function loadSettings() {
   }
 
   INITIAL_MONEY = readNumber("initial_money", INITIAL_MONEY, 0, true);
-  INITIAL_DEBT = readNumber("initial_debt", INITIAL_DEBT, 0, true);
   INITIAL_REPUTATION = readNumber("initial_reputation", INITIAL_REPUTATION);
 
   MORNING_BONUS_MONEY = readNumber("morning_bonus_money", MORNING_BONUS_MONEY, 0, true);
@@ -140,8 +139,6 @@ async function loadSettings() {
   PURCHASE_MIN_RARITY = readNumber("purchase_min_rarity", PURCHASE_MIN_RARITY, 0);
   PURCHASE_MAX_RARITY = readNumber("purchase_max_rarity", PURCHASE_MAX_RARITY, 0);
 
-  LOAN_MAX_DEBT = readNumber("loan_max_debt", LOAN_MAX_DEBT, 0, true);
-
   ORDER_AVERAGE = readNumber("order_average", ORDER_AVERAGE);
   FAVORITE_AVERAGE = readNumber("favorite_average", FAVORITE_AVERAGE);
 
@@ -152,25 +149,6 @@ async function loadSettings() {
     "stage_advance_favorite", STAGE_ADVANCE_FAVORITE, 0, true
   );
   HINT_COUNT = readNumber("hint_count", HINT_COUNT, 0, true);
-
-  // 借りる・返済するときの金額（1以上の整数の一覧）
-  if ("loan_amounts" in data) {
-    const amounts = data.loan_amounts;
-
-    if (
-      Array.isArray(amounts) &&
-      amounts.length > 0 &&
-      amounts.every(function(n) {
-        return Number.isInteger(n) && n > 0;
-      })
-    ) {
-      LOAN_AMOUNTS = amounts;
-    } else {
-      dataWarnings.push(
-        "settings.json の loan_amounts は、1以上の整数の一覧にしてください。標準の値を使います。"
-      );
-    }
-  }
 
   // 最初から持っている酒・料理（"all" か、IDの一覧）
   ["initial_owned_drinks", "initial_owned_dishes"].forEach(function(key) {

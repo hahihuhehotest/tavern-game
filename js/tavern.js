@@ -1,19 +1,14 @@
 // ===== このファイルについて =====
-// 営業準備（料理を選ぶ。酒は指定せず、在庫の表示だけ）と、
-// 酒場の営業（冒険者の来店、会話、1日の終わり）。
-// 酒は冒険者が倉庫の中から好みのものを自分で頼む。
-// ===== このファイルについて =====
-// 営業準備（料理を選ぶ。酒は指定せず、在庫の表示だけ）と、
-// 酒場の営業（冒険者の来店、会話、1日の終わり）。
-// 酒は冒険者が倉庫の中から好みのものを自分で頼む。
+// 営業準備（今日出す料理と酒を選ぶ）と、酒場の営業（冒険者の来店、会話、1日の終わり）。
+// 料理は選んだものを無制限に出し、売れた分だけ利益が入る（仕込みコスト・在庫は廃止）。
+// 酒は所持している種類から選んで出し、冒険者がその中から好みのものを自分で頼む。
 
 // ===== 売上・利益 =====
 // 利益のルール：注文されたものだけ、そのまま利益になる（好物かどうかは金額に影響しない）。
 // 料理の利益は dishes.js の getDishProfit(dish)（レア度・消費から計算済み）。
-// 酒の利益は1人分あたりで、マスターの profit を使う（getDrinkProfit）。
-// 仕入れ値は1本あたりで、マスターの cost を仕入れのときに支払う（morning.js）。
+// 酒の利益は1杯あたりで、マスターの profit を使う（getDrinkProfit）。
+// 原価・仕入れ値は無く、売れた分だけ所持金が増える（資金はマイナスにならない）。
 // 1人の注文は来店時に1回だけ数える（talkTo では数えない）。
-// そのときに倉庫から1人分減らす（consumeDrinkServing）。残りが無ければ酒の注文は無し扱い。
 // その日の合計は openTavern() でリセットし、endDay() で精算ログを出す。
 var todaysSales = {
   dish: 0,
@@ -55,11 +50,7 @@ function formatSales(sales) {
   return parts.join(" / ") + " ＝ 合計 +" + sales.total + " G";
 }
 
-// ===== その日の記録（料理の在庫・品目別の売上・一般客） =====
-
-// 用意した料理の残り食数と、その仕入れ値（営業開始時に決まる）
-var todaysDishStock = 0;
-var todaysDishPrepCost = 0;
+// ===== その日の記録（品目別の売上・一般客） =====
 
 // 品目別の売上（営業結果の表に使う）。キー：種類＋品目ID
 var todaysItemSales = {};
@@ -92,56 +83,34 @@ function recordItemSale(kind, item, unitProfit, amount) {
     typeof amount === "number" ? amount : unitProfit;
 }
 
-// ===== 料理の用意する数量と仕入れ値 =====
-
-// 営業準備で設定した、用意する料理の数量を返す
-// 入力欄が無い画面（旧 index.html）では 10 とする
-function getDishQuantity() {
-  const input = document.getElementById("dishQuantity");
-  if (!input) return 10;
-
-  const n = parseInt(input.value, 10);
-  return isNaN(n) || n < 0 ? 0 : n;
-}
-
-// 料理1食あたりの仕入れ値：必要な食材（消費の合計単位）× 10G
-function getDishUnitCost(dish) {
-  if (!dish) return 0;
-  const consumption =
-    typeof getDishConsumption === "function"
-      ? getDishConsumption(dish)
-      : dish.consumption || {};
-  const total = ["meat", "fish", "grain", "vegetable"].reduce(function (
-    sum,
-    key,
-  ) {
-    return sum + (Number(consumption[key]) || 0);
-  }, 0);
-  const unitPrice =
-    typeof INGREDIENT_UNIT_PRICE_G === "number" ? INGREDIENT_UNIT_PRICE_G : 10;
-  return total * unitPrice;
-}
-
-// 用意する数量ぶんの仕入れ値
-function getDishPrepCost(dish, quantity) {
-  return getDishUnitCost(dish) * quantity;
-}
-
 // ===== 酒 =====
-// 酒は料理と違い、倉庫（state.drinkWarehouse）で管理する。
-// 10スロット、各スロットに酒瓶1本、1本＝10人分。瓶ごとに1スロット使う（B方式）。
-// 酒はこちらでは指定しない。冒険者が倉庫の中から好みのものを自分で頼む。
-// 営業準備で出すのは在庫の表示だけ。
+// 酒は「所持している種類」の中から、営業準備で SERVE_DRINK_SLOTS 種類までを選んで出す。
+// 在庫・瓶・仕入れは廃止した（2026-12-07 の簡素化）。出した酒は減らない。
+// 冒険者は、出ている酒の中から好みのものを自分で頼む。
 
-// 倉庫にある酒だけを出す（残り1人分以上あるもの）
-function getWarehouseDrinks() {
-  const ids = getWarehouseDrinkIds();
+// 選択中の酒のID（営業準備の選択UIと連動する。保存はしない）
+// drinkSelectionInitialized が false のあいだは「まだ何も選んでいない」扱いで、
+// 先頭の所持酒を既定として出す。プレイヤーが明示的に全部外したら、
+// その日は酒を出さない（冒険者は代わりの飲み物を飲む）
+var selectedDrinkIds = [];
+var drinkSelectionInitialized = false;
+
+// 所持している酒の一覧
+function getOwnedDrinks() {
   return drinks.filter(function (d) {
-    return ids.includes(d.id);
+    return ownedDrinkIds.includes(d.id);
   });
 }
 
-// 酒の原料（マスターの type）の種類を、マスターに出てくる順で返す
+// 今日出す酒の一覧（営業中は営業開始時に決めた todaysMenu.drinks、
+// 営業前は選択中の酒）
+function getServedDrinks() {
+  if (todaysMenu && Array.isArray(todaysMenu.drinks)) {
+    return todaysMenu.drinks;
+  }
+  return getSelectedDrinks();
+}
+
 // 酒の原料（マスターの type）の表示順は、米・麦・果実・その他の順で固定
 const DRINK_TYPE_DISPLAY_ORDER = ["米", "麦", "果実", "その他"];
 
@@ -172,48 +141,76 @@ function getDrinkTypes() {
     });
 }
 
-// 原料ごとに、在庫のまとめを返す
-// その原料で一番レア度の高い酒（同レアなら残りが多いほう）だけ名前を出し、
-// あとは「他○種類」にまとめる。将来倉庫が大きくなっても羅列にならないように
-function getDrinkStockSummaryByType() {
-  const warehouseDrinks = getWarehouseDrinks();
+// 選択中の酒を返す（所持していない・重複は除き、SERVE_DRINK_SLOTS 種類まで）。
+// まだ何も選んでいない（初期化前）ときは、先頭の所持酒を既定として返す。
+// プレイヤーが明示的に全部外したときは、空の一覧（酒を出さない）になる
+function getSelectedDrinks() {
+  const owned = getOwnedDrinks();
+
+  if (!drinkSelectionInitialized && selectedDrinkIds.length === 0) {
+    return owned.slice(0, SERVE_DRINK_SLOTS);
+  }
+
+  const selected = [];
+
+  selectedDrinkIds.forEach(function (id) {
+    const drink = owned.find(function (d) {
+      return d.id === id;
+    });
+    if (drink && !selected.includes(drink)) {
+      selected.push(drink);
+    }
+  });
+
+  return selected.slice(0, SERVE_DRINK_SLOTS);
+}
+
+// 選択中の酒のうち、先頭の1つを返す（互換用）
+function getSelectedDrink() {
+  const selected = getSelectedDrinks();
+  return selected.length > 0 ? selected[0] : null;
+}
+
+// 原料ごとに、所持している酒のまとめを返す
+// その原料で一番レア度の高い酒だけ名前を出し、あとは「他○種類」にまとめる
+function getOwnedDrinkSummaryByType() {
+  const ownedDrinks = getOwnedDrinks();
 
   return getDrinkTypes().map(function (type) {
-    const stocked = warehouseDrinks
+    const owned = ownedDrinks
       .filter(function (d) {
         return d.type === type;
       })
       .sort(function (a, b) {
         const ra = typeof a.rarity === "number" ? a.rarity : 0;
         const rb = typeof b.rarity === "number" ? b.rarity : 0;
-        if (rb !== ra) return rb - ra;
-        return getDrinkServingsLeft(b.id) - getDrinkServingsLeft(a.id);
+        return rb - ra;
       });
 
     return {
       type: type,
-      topDrink: stocked[0] || null,
-      otherKindCount: Math.max(0, stocked.length - 1),
+      topDrink: owned[0] || null,
+      otherKindCount: Math.max(0, owned.length - 1),
     };
   });
 }
 
-// 在庫表示の例：
-//   米　　在庫無し
+// 所持している酒の表示の例：
+//   米　　米の清酒
 //   麦　　麦のエール
-//   果実　森の木苺酒　他3種類
-function formatDrinkStockSummary() {
-  const lines = getDrinkStockSummaryByType();
+//   果実　（持っていない）
+function formatOwnedDrinkSummary() {
+  const lines = getOwnedDrinkSummaryByType();
 
   if (lines.length === 0) {
-    return "倉庫に酒がありません。朝の行動で仕入れてください。";
+    return "酒のデータがありません。";
   }
 
   return lines
     .map(function (line) {
       const padding = "　".repeat(Math.max(1, 3 - line.type.length));
       if (!line.topDrink) {
-        return line.type + padding + "在庫無し";
+        return line.type + padding + "（持っていない）";
       }
       return (
         line.type +
@@ -225,302 +222,76 @@ function formatDrinkStockSummary() {
     .join("\n");
 }
 
-// 在庫の表示を更新する（選ぶ欄はもう無いので、表示だけ）
-// 古い index.html（選択欄がある版）でも壊れないよう、選択欄があれば中身だけ入れて選べなくする
+// 酒の選択UI（チェックボックス）を、所持している種類で作り直す
+// 選択は最大で SERVE_DRINK_SLOTS 種類まで。選び直すたびにメニュー表示を更新する
 function renderDrinkSelect() {
-  const display = document.getElementById("drinkStockDisplay");
-  if (display) {
-    display.textContent = formatDrinkStockSummary();
+  const owned = getOwnedDrinks();
+
+  // 所持していない酒の選択は外す
+  selectedDrinkIds = selectedDrinkIds.filter(function (id) {
+    return owned.some(function (d) {
+      return d.id === id;
+    });
+  });
+  // 初回だけ、先頭の所持酒を既定で選んでおく
+  // （このあとプレイヤーが全部外したら、その日は酒を出さない扱いになる）
+  if (!drinkSelectionInitialized) {
+    drinkSelectionInitialized = true;
+    if (selectedDrinkIds.length === 0 && owned.length > 0) {
+      selectedDrinkIds = [owned[0].id];
+    }
+  }
+  if (selectedDrinkIds.length > SERVE_DRINK_SLOTS) {
+    selectedDrinkIds = selectedDrinkIds.slice(0, SERVE_DRINK_SLOTS);
+  }
+
+  const box = document.getElementById("drinkSelectBox");
+  if (box) {
+    box.replaceChildren();
+
+    if (owned.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "持っている酒がありません。";
+      box.appendChild(empty);
+    }
+
+    owned.forEach(function (drink) {
+      const label = document.createElement("label");
+      label.className = "drink-option";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selectedDrinkIds.includes(drink.id);
+      checkbox.addEventListener("change", function () {
+        if (checkbox.checked) {
+          if (selectedDrinkIds.length >= SERVE_DRINK_SLOTS) {
+            // 上限を超える選択は受け付けない（チェックを戻す）
+            checkbox.checked = false;
+            return;
+          }
+          selectedDrinkIds.push(drink.id);
+        } else {
+          selectedDrinkIds = selectedDrinkIds.filter(function (id) {
+            return id !== drink.id;
+          });
+        }
+        updateMenuPreview();
+      });
+
+      const text = document.createElement("span");
+      text.textContent =
+        " " + drink.name + "（利益 " + getDrinkProfit(drink) + " G／杯）";
+
+      label.appendChild(checkbox);
+      label.appendChild(text);
+      box.appendChild(label);
+    });
   }
 
   const detail = document.getElementById("drinkDetail");
-  if (detail && !display) {
-    detail.textContent = formatDrinkStockSummary();
+  if (detail) {
+    detail.textContent = formatOwnedDrinkSummary();
   }
-
-  const select = document.getElementById("drinkSelect");
-  if (select && select.tagName === "SELECT") {
-    select.replaceChildren();
-    getWarehouseDrinks().forEach(function (d) {
-      const option = document.createElement("option");
-      option.value = d.id;
-      option.textContent = d.name;
-      select.appendChild(option);
-    });
-    select.disabled = true;
-  }
-}
-
-// ===== 営業準備での酒の仕入れ =====
-// 料理の数量を決めるのと同じタイミング（営業準備）でも、酒を仕入れられる
-// 仕入れ値（マスターの cost、1本あたり）× 本数を支払って、倉庫に入れる
-
-// 仕入れられる酒の一覧を、選択欄に反映する
-function renderDrinkBuySelect() {
-  const select = document.getElementById("drinkBuySelect");
-  if (!select || select.tagName !== "SELECT") return;
-
-  const current = select.value;
-  select.replaceChildren();
-
-  drinks.forEach(function (d) {
-    const option = document.createElement("option");
-    option.value = d.id;
-    option.textContent =
-      d.name +
-      "（仕入れ値 " +
-      (typeof d.cost === "number" ? d.cost : 0) +
-      " G／本、利益 " +
-      getDrinkProfit(d) +
-      " G／人分）";
-    select.appendChild(option);
-  });
-
-  if (current) {
-    select.value = current;
-  }
-}
-
-// 倉庫の空きスロット数
-function getDrinkWarehouseFreeSlots() {
-  const totalBottles = drinks.reduce(function (sum, d) {
-    return sum + countDrinkBottles(d.id);
-  }, 0);
-  const slots =
-    typeof DRINK_WAREHOUSE_SLOTS === "number" ? DRINK_WAREHOUSE_SLOTS : 10;
-  return slots - totalBottles;
-}
-
-// 営業準備で酒を仕入れるボタンの処理
-function buyDrinkAtPreparation() {
-  if (phase !== "preparation") return;
-
-  const messageBox = document.getElementById("drinkBuyMessage");
-  const showMessage = function (text) {
-    if (messageBox) messageBox.textContent = text;
-  };
-
-  const select = document.getElementById("drinkBuySelect");
-  if (!select) return;
-
-  const drink = drinks.find(function (d) {
-    return d.id === select.value;
-  });
-  if (!drink) {
-    showMessage("仕入れる酒が選ばれていません。");
-    return;
-  }
-
-  const quantityInput = document.getElementById("drinkBuyQuantity");
-  const quantity = quantityInput ? parseInt(quantityInput.value, 10) : 1;
-  if (isNaN(quantity) || quantity < 1) {
-    showMessage("本数は1以上にしてください。");
-    return;
-  }
-
-  const freeSlots = getDrinkWarehouseFreeSlots();
-  if (quantity > freeSlots) {
-    showMessage("倉庫の空きが足りません。（空き " + freeSlots + " 本）");
-    return;
-  }
-
-  const cost = typeof drink.cost === "number" ? drink.cost : 0;
-  const totalCost = cost * quantity;
-  if (money < totalCost) {
-    showMessage(
-      "仕入れ値 " +
-        totalCost +
-        " G が必要ですが、所持金が " +
-        money +
-        " G しかありません。",
-    );
-    return;
-  }
-
-  money -= totalCost;
-  for (let i = 0; i < quantity; i++) {
-    addDrinkBottle(drink.id);
-  }
-
-  const message =
-    "酒「" +
-    drink.name +
-    "」を" +
-    quantity +
-    "本仕入れた。仕入れ値 " +
-    totalCost +
-    " Gを支払った。（その酒の残りは合計" +
-    getDrinkServingsLeft(drink.id) +
-    "人分・" +
-    countDrinkBottles(drink.id) +
-    "本）";
-  showMessage(message);
-  addLog(day + "日目：営業準備で" + message);
-
-  updateStatus();
-  if (typeof saveGame === "function") saveGame();
-  updateMenuPreview();
-}
-
-// ===== 酒の在庫の詳細 =====
-// 朝の行動と営業準備で押せる「在庫を確認する」ボタン用。
-// 原料の表示順（米・麦・果実・その他）→ レア度の高い順に並べる
-
-// 在庫の詳細データ（酒ごと：本数、残り人分、瓶ごとの残り）
-function getDrinkStockDetails() {
-  return getWarehouseDrinks()
-    .map(function (drink) {
-      const servingsPerBottle = getDrinkWarehouse()
-        .filter(function (slot) {
-          return slot && slot.drinkId === drink.id;
-        })
-        .map(function (slot) {
-          return slot.servingsLeft;
-        });
-      return {
-        drink: drink,
-        bottles: servingsPerBottle.length,
-        servings: servingsPerBottle.reduce(function (sum, n) {
-          return sum + n;
-        }, 0),
-        servingsPerBottle: servingsPerBottle,
-      };
-    })
-    .sort(function (a, b) {
-      const typeOrderA = DRINK_TYPE_DISPLAY_ORDER.indexOf(a.drink.type);
-      const typeOrderB = DRINK_TYPE_DISPLAY_ORDER.indexOf(b.drink.type);
-      const orderA =
-        typeOrderA === -1 ? DRINK_TYPE_DISPLAY_ORDER.length : typeOrderA;
-      const orderB =
-        typeOrderB === -1 ? DRINK_TYPE_DISPLAY_ORDER.length : typeOrderB;
-      if (orderA !== orderB) return orderA - orderB;
-      const rarityA = typeof a.drink.rarity === "number" ? a.drink.rarity : 0;
-      const rarityB = typeof b.drink.rarity === "number" ? b.drink.rarity : 0;
-      return rarityB - rarityA;
-    });
-}
-
-// 在庫の詳細を、表として表示する
-function renderDrinkStockDetail(container) {
-  if (!container) return;
-
-  container.replaceChildren();
-
-  const details = getDrinkStockDetails();
-
-  if (details.length === 0) {
-    const empty = document.createElement("p");
-    empty.textContent = "倉庫に酒はありません。";
-    container.appendChild(empty);
-    return;
-  }
-
-  const totalBottles = details.reduce(function (sum, d) {
-    return sum + d.bottles;
-  }, 0);
-  const totalServings = details.reduce(function (sum, d) {
-    return sum + d.servings;
-  }, 0);
-  const slots =
-    typeof DRINK_WAREHOUSE_SLOTS === "number" ? DRINK_WAREHOUSE_SLOTS : 10;
-
-  const summary = document.createElement("p");
-  summary.textContent =
-    "合計 " +
-    details.length +
-    "種類・" +
-    totalBottles +
-    "本・" +
-    totalServings +
-    "人分（倉庫 " +
-    totalBottles +
-    "/" +
-    slots +
-    "）";
-  container.appendChild(summary);
-
-  const table = document.createElement("table");
-  table.className = "summary-table";
-
-  const addRow = function (cells, isHeader) {
-    const tr = document.createElement("tr");
-    cells.forEach(function (cell) {
-      const el = document.createElement(isHeader ? "th" : "td");
-      el.textContent = cell.text;
-      if (cell.num) el.className = "num";
-      tr.appendChild(el);
-    });
-    table.appendChild(tr);
-  };
-
-  addRow(
-    [
-      { text: "酒" },
-      { text: "原料" },
-      { text: "レア度", num: true },
-      { text: "本数", num: true },
-      { text: "残り（人分）", num: true },
-      { text: "仕入れ値／本", num: true },
-      { text: "利益／人分", num: true },
-    ],
-    true,
-  );
-
-  details.forEach(function (detail) {
-    const drink = detail.drink;
-    // 瓶ごとに残りが違うときは内訳も出す（例：17（10・7））
-    const servingsText =
-      detail.bottles > 1
-        ? detail.servings + "（" + detail.servingsPerBottle.join("・") + "）"
-        : String(detail.servings);
-    addRow(
-      [
-        { text: drink.name },
-        { text: drink.type },
-        {
-          text: String(typeof drink.rarity === "number" ? drink.rarity : "-"),
-          num: true,
-        },
-        { text: detail.bottles + "本", num: true },
-        { text: servingsText, num: true },
-        {
-          text: (typeof drink.cost === "number" ? drink.cost : 0) + "G",
-          num: true,
-        },
-        { text: getDrinkProfit(drink) + "G", num: true },
-      ],
-      false,
-    );
-  });
-
-  container.appendChild(table);
-}
-
-// 在庫の詳細の表示／非表示を切り替える（開くたびに最新の在庫で作り直す）
-function toggleDrinkStockDetail(targetId) {
-  const container = document.getElementById(targetId);
-  if (!container) return;
-
-  if (container.hidden) {
-    renderDrinkStockDetail(container);
-    container.hidden = false;
-  } else {
-    container.hidden = true;
-  }
-}
-
-// 開いたままの在庫詳細があれば、最新の在庫で描き直す
-// （開いたまま日をまたいだり、仕入れたりすると、表示が古いままになるため）
-function refreshOpenDrinkStockDetails() {
-  ["drinkStockDetailMorning", "drinkStockDetailPrep"].forEach(function (id) {
-    const el = document.getElementById(id);
-    if (el && !el.hidden) renderDrinkStockDetail(el);
-  });
-}
-
-// 酒はプレイヤーが選ばないので、選択中の酒というものは無い（互換のために残してある）
-function getSelectedDrink() {
-  return null;
 }
 
 function drinkToText(drink) {
@@ -539,14 +310,9 @@ function drinkToText(drink) {
     "口当たり：" +
     drink.mouthfeel +
     "\n" +
-    "残り：" +
-    getDrinkServingsLeft(drink.id) +
-    "人分（" +
-    countDrinkBottles(drink.id) +
-    "本）\n" +
     "利益：" +
     getDrinkProfit(drink) +
-    " G（1人分あたり）"
+    " G（1杯あたり）"
   );
 }
 
@@ -581,13 +347,13 @@ function getTodaysVisitorNames() {
 }
 
 // 冒険者が自分で頼む酒を決める
-// 倉庫にある酒を1つずつ評価してみて（evaluateMenu をその酒で呼ぶ）、
+// 今日出ている酒を1つずつ評価してみて（evaluateMenu をその酒で呼ぶ）、
 // 酒の平均がいちばん高いものを、その人の「一番の好み」とする
-// 倉庫に酒が無ければ null。評価でエラーになる酒は飛ばす
+// 出ている酒が無ければ null。評価でエラーになる酒は飛ばす
 function pickDrinkForAdventurer(adventurer) {
   let best = null;
 
-  getWarehouseDrinks().forEach(function (drink) {
+  getServedDrinks().forEach(function (drink) {
     let evaluation = null;
     try {
       evaluation = evaluateMenu(adventurer, {
@@ -607,8 +373,8 @@ function pickDrinkForAdventurer(adventurer) {
   return best;
 }
 
-// 倉庫の酒が飲めなかったときの、代わりの飲み物
-// 利益は0で、倉庫の在庫は使わない（いつでも出せる）
+// 出ている酒が飲めなかったときの、代わりの飲み物
+// 利益は0（いつでも出せる）
 // アルコールで一番好みなのが「なし」（ノンアルコール）の冒険者は、ただの水にする
 function getFallbackDrinkName(adventurer) {
   const alcoholPrefs =
@@ -632,7 +398,7 @@ function getFallbackDrinkName(adventurer) {
   return "ただのビール";
 }
 
-// 倉庫に酒が無い日のための、料理だけの評価
+// 出ている酒が無い日のための、料理だけの評価
 // 酒なしで評価できない場合は、適当な酒で評価してから酒の注文だけ無しにする
 function evaluateWithoutDrink(adventurer) {
   try {
@@ -651,33 +417,30 @@ function evaluateWithoutDrink(adventurer) {
 function getMenu() {
   return {
     dish: getSelectedDish(),
-    drink: null,
+    drinks: getSelectedDrinks(),
   };
 }
 
 function menuToText(menu) {
   const dishText = menu.dish ? dishToText(menu.dish) : "（料理が未選択）";
 
-  const quantity = getDishQuantity();
-  const prepCost = menu.dish ? getDishPrepCost(menu.dish, quantity) : 0;
+  const servedDrinks = Array.isArray(menu.drinks) ? menu.drinks : [];
+  const drinkText =
+    servedDrinks.length > 0
+      ? servedDrinks
+          .map(function (d) {
+            return d.name;
+          })
+          .join("、")
+      : "（酒が未選択）";
 
   return (
     "料理\n" +
     dishText +
-    (menu.dish
-      ? "\n用意する数量：" +
-        quantity +
-        "食（1食の仕入れ値 " +
-        getDishUnitCost(menu.dish) +
-        " G × " +
-        quantity +
-        " = " +
-        prepCost +
-        " G）"
-      : "") +
     "\n\n" +
-    "酒の在庫（冒険者が好みのものを自分で頼みます）\n" +
-    formatDrinkStockSummary()
+    "出す酒\n" +
+    drinkText +
+    "\n（冒険者はこの中から、好みのものを自分で頼みます）"
   );
 }
 
@@ -688,16 +451,10 @@ function updateMenuPreview() {
     ? dishToText(dish)
     : "手持ちの料理がありません。";
 
-  const drinkDetail = document.getElementById("drinkDetail");
-  if (drinkDetail) {
-    drinkDetail.textContent = formatDrinkStockSummary();
-  }
+  // 酒の選択UIと、所持している酒の表示を更新する
   renderDrinkSelect();
-  renderDrinkBuySelect();
 
   document.getElementById("menuPreview").textContent = menuToText(getMenu());
-
-  refreshOpenDrinkStockDetails();
 }
 
 // 営業準備の画面を開いたときの準備
@@ -768,30 +525,21 @@ function drawVisitorIndexes(availableIndexes) {
 function showAdventurer(index) {
   const adventurer = adventurers[index];
 
-  // 酒は冒険者が自分で選ぶ。倉庫の酒の中で一番好みのものを評価の対象にする
+  // 酒は冒険者が自分で選ぶ。出ている酒の中で一番好みのものを評価の対象にする
   const pick = pickDrinkForAdventurer(adventurer);
   const chosenDrink = pick ? pick.drink : null;
   const evaluation = pick ? pick.evaluation : evaluateWithoutDrink(adventurer);
   const adventurerMenu = { dish: todaysMenu.dish, drink: chosenDrink };
 
-  // 酒の注文は来店時に1回だけ、倉庫から1人分出す。
-  // 残りが無ければ（営業中に飲み切った場合）酒の注文は無し扱いにする
-  let drinkServed = false;
-  if (evaluation.drinkOrdered && chosenDrink) {
-    drinkServed = consumeDrinkServing(chosenDrink.id);
-  }
+  // 酒の注文は来店時に1回だけ数える（酒は減らないので、出せないことはない）
+  const drinkServed = !!(evaluation.drinkOrdered && chosenDrink);
 
   // この冒険者の評価を今日初めて決めるか（評価は来店時に1回だけ決めるので、
   // 友好度の上昇もこのときだけにする）
   const isFirstEvaluationToday = !todaysDrinkOrders[index];
 
-  // 料理の注文も来店時に1回だけ、用意した数量から1食出す。
-  // 売り切れていたら料理の注文は無し扱いにする（会話は今まで通りできる）
-  let dishServed = false;
-  if (evaluation.dishOrdered && todaysDishStock > 0) {
-    dishServed = true;
-    todaysDishStock--;
-  }
+  // 料理の注文も来店時に1回だけ数える（料理は無制限に出せる）
+  const dishServed = !!evaluation.dishOrdered;
 
   todaysDrinkOrders[index] = {
     drink: chosenDrink,
@@ -799,7 +547,7 @@ function showAdventurer(index) {
     drinkServed: drinkServed,
   };
 
-  // 倉庫の酒が出なかったときは、代わりにただのビール（または水）を飲む
+  // 出ている酒が出なかったときは、代わりにただのビール（または水）を飲む
   // 利益は0、会話や情報の進み具合には影響しない
   const fallbackDrinkName = drinkServed
     ? null
@@ -866,10 +614,6 @@ function showAdventurer(index) {
     "（本日の合計 +" +
     todaysSales.total +
     " G）";
-
-  if (evaluation.dishOrdered && !dishServed) {
-    reactionText += "\n（料理は売り切れのため、出せなかった）";
-  }
 
   if (hints.length > 0) {
     reactionText +=
@@ -990,30 +734,8 @@ function openTavern() {
       return;
     }
 
-    // 用意する数量と仕入れ値（必要な食材 × 数量）の確認
-    const dishQuantity = getDishQuantity();
-    const dishPrepCost = getDishPrepCost(menu.dish, dishQuantity);
-
-    if (dishQuantity < 1) {
-      showPrepMessage("用意する料理の数量が0です。1以上にしてください。");
-      return;
-    }
-
-    if (money < dishPrepCost) {
-      showPrepMessage(
-        "料理の仕入れ値 " +
-          dishPrepCost +
-          " G が必要ですが、所持金が " +
-          money +
-          " G しかありません。数量を減らしてください。",
-      );
-      return;
-    }
-
-    money -= dishPrepCost;
-    todaysDishStock = dishQuantity;
-    todaysDishPrepCost = dishPrepCost;
-
+    // 仕込みコストは無いので、営業開始でお金は減らない。
+    // 選んだ料理・酒が、その日のメニューになる
     todaysMenu = menu;
     phase = "tavern";
     handledCount = 0;
@@ -1123,18 +845,20 @@ function openTavern() {
       day +
         "日目：酒場の営業を開始。料理「" +
         todaysMenu.dish.name +
-        "」を" +
-        dishQuantity +
-        "食用意した（仕入れ値 " +
-        dishPrepCost +
-        " Gを支払った）。酒は在庫から冒険者が自分で頼む（在庫：" +
-        getWarehouseDrinks().length +
-        "種類・合計" +
-        getWarehouseDrinks().reduce(function (sum, d) {
-          return sum + getDrinkServingsLeft(d.id);
-        }, 0) +
-        "人分）。",
+        "」を出す。出す酒は " +
+        (todaysMenu.drinks.length > 0
+          ? todaysMenu.drinks
+              .map(function (d) {
+                return "「" + d.name + "」";
+              })
+              .join("、")
+          : "なし") +
+        "（冒険者はこの中から自分で頼む）。",
     );
+
+    // 店主への依頼：今日出す料理が条件に合う依頼があれば、
+    // 営業開始時に依頼人が来て食べて、達成になる
+    processShopRequestsForServedDish(todaysMenu.dish);
 
     // 画面を営業中に切り替えてから、最初の冒険者を迎える
     updateStatus();
@@ -1168,10 +892,13 @@ function talkTo(index) {
   if (button.disabled || button.hidden) return;
 
   // 来店時に決めた評価を使う（酒を選び直したり、出したりはしない）
+  // 来店時の記録が無い場合だけ、出ている酒から選び直して評価する
   const storedOrder = todaysDrinkOrders[index];
-  const evaluation = storedOrder
-    ? storedOrder.evaluation
-    : evaluateMenu(adventurer, todaysMenu);
+  let evaluation = storedOrder ? storedOrder.evaluation : null;
+  if (!evaluation) {
+    const pick = pickDrinkForAdventurer(adventurer);
+    evaluation = pick ? pick.evaluation : evaluateWithoutDrink(adventurer);
+  }
   if (!evaluation.canTalk) return;
 
   button.disabled = true;
@@ -1345,7 +1072,7 @@ function introduceQuestToAdventurer(index) {
 }
 
 // ===== 一般客（冒険者以外の来客） =====
-// 評判に応じて来る。会話やイベントはなく、残っている料理と酒を消費して売上になるだけ。
+// 評判に応じて来る。会話やイベントはなく、今日出す料理と酒を食べて売上になるだけ。
 
 // 今の店のキャパ（増築の段階が入るまでは、初期値だけを返す）
 function getGeneralCustomerCapacity() {
@@ -1363,7 +1090,8 @@ function rollGeneralCustomerCount() {
   return Math.min(Math.max(rolled, floor), getGeneralCustomerCapacity());
 }
 
-// 一般客の対応：1人につき、料理が残っていれば1食、酒が残っていればランダムな酒を1杯
+// 一般客の対応：1人につき、今日出す料理を1食、出ている酒からランダムな1杯
+// （料理・酒とも無制限に出せるので、売り切れはない）
 // 売上は冒険者と同じく、その場で所持金とその日の合計に足す。
 // ただし金額には、冒険者同士の出来事で決まった売上倍率（todaysGeneralSalesRate）がかかる：
 // 1件ごとに「利益 × 倍率」を四捨五入した金額を足す（件数・単価の表示はそのまま）。
@@ -1374,9 +1102,10 @@ function processGeneralCustomers() {
   const rate =
     typeof todaysGeneralSalesRate === "number" ? todaysGeneralSalesRate : 1;
 
+  const servedDrinks = getServedDrinks();
+
   for (let i = 0; i < todaysGeneralCustomers; i++) {
-    if (todaysDishStock > 0 && todaysMenu.dish) {
-      todaysDishStock--;
+    if (todaysMenu.dish) {
       const profit = getDishProfit(todaysMenu.dish);
       const amount = Math.round(profit * rate);
       money += amount;
@@ -1386,18 +1115,15 @@ function processGeneralCustomers() {
       recordItemSale("dish", todaysMenu.dish, profit, amount);
     }
 
-    const stockedDrinks = getWarehouseDrinks();
-    if (stockedDrinks.length > 0) {
-      const drink = pickRandom(stockedDrinks);
-      if (consumeDrinkServing(drink.id)) {
-        const profit = getDrinkProfit(drink);
-        const amount = Math.round(profit * rate);
-        money += amount;
-        todaysSales.drink += amount;
-        todaysSales.total += amount;
-        todaysSales.drinkOrders++;
-        recordItemSale("drink", drink, profit, amount);
-      }
+    if (servedDrinks.length > 0) {
+      const drink = pickRandom(servedDrinks);
+      const profit = getDrinkProfit(drink);
+      const amount = Math.round(profit * rate);
+      money += amount;
+      todaysSales.drink += amount;
+      todaysSales.total += amount;
+      todaysSales.drinkOrders++;
+      recordItemSale("drink", drink, profit, amount);
     }
   }
 
@@ -1462,10 +1188,6 @@ function buildDaySummary() {
         todaysGeneralSalesRate +
         "（冒険者同士の出来事の影響）",
     );
-  }
-  if (todaysDishPrepCost > 0) {
-    lines.push("料理の仕入れ値　-" + todaysDishPrepCost + "G");
-    lines.push("差し引き　" + (todaysSales.total - todaysDishPrepCost) + "G");
   }
 
   return lines.join("\n");
@@ -1555,23 +1277,6 @@ function renderDaySummary(container) {
     false,
   );
 
-  if (todaysDishPrepCost > 0) {
-    addRow(
-      [
-        { text: "料理の仕入れ値", span: 3 },
-        { text: "-" + todaysDishPrepCost + "G", num: true },
-      ],
-      false,
-    );
-    addRow(
-      [
-        { text: "差し引き", span: 3 },
-        { text: todaysSales.total - todaysDishPrepCost + "G", num: true },
-      ],
-      false,
-    );
-  }
-
   container.appendChild(table);
 }
 
@@ -1617,7 +1322,6 @@ function endDay() {
   document.getElementById("morningResult").textContent =
     "【" + finishedDay + "日目の営業結果】\n今日の行動を選んでください。";
   renderDaySummary(document.getElementById("morningSummary"));
-  refreshOpenDrinkStockDetails();
 
   addLog(day + "日目：新しい朝を迎えました。");
   updateStatus();

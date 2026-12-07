@@ -331,45 +331,6 @@ function revealRandomUnknownPreference(adventurer) {
   );
 }
 
-// ===== 酒瓶の破損 =====
-
-// 倉庫に、割れる酒瓶が1本以上あるか
-function hasDrinkBottleToBreak() {
-  return getDrinkWarehouse().some(function (slot) {
-    return slot && slot.servingsLeft > 0;
-  });
-}
-
-// 倉庫で一番残りの少ない酒瓶を1本割る（瓶ごと無くなる）
-// 割れた酒の名前を返す。割れる瓶がなければ null
-function breakDrinkBottle() {
-  const warehouse = getDrinkWarehouse();
-
-  let targetIndex = -1;
-
-  warehouse.forEach(function (slot, index) {
-    if (slot && slot.servingsLeft > 0) {
-      if (
-        targetIndex === -1 ||
-        slot.servingsLeft < warehouse[targetIndex].servingsLeft
-      ) {
-        targetIndex = index;
-      }
-    }
-  });
-
-  if (targetIndex === -1) return null;
-
-  const drinkId = warehouse[targetIndex].drinkId;
-  warehouse[targetIndex] = null;
-
-  const drink = drinks.find(function (d) {
-    return d.id === drinkId;
-  });
-
-  return drink ? drink.name : drinkId;
-}
-
 // ===== 出来事の実行 =====
 
 // 良イベントの追加イベント（一致した項目ごとに内容が変わる）
@@ -437,8 +398,8 @@ function applyPairAdditionalEvent(def, adventurerA, adventurerB, lines) {
 }
 
 // 悪い追加イベント（口喧嘩か、物を壊すか）。友好度には影響しない
-// 物を壊す場合、酒瓶が割れるか資金の損害かは、両方ありうるときは抽選で決める
-// （倉庫に瓶がなければ、資金の損害になる）
+// 物を壊す場合は資金の損害になる（酒の在庫は廃止したので、瓶は割れない）。
+// 資金はマイナスにならないので、損害は今の所持金を上限にする
 function applyPairBadEvent(adventurerA, adventurerB, lines) {
   if (Math.random() < 0.5) {
     reputation -= 1;
@@ -448,21 +409,12 @@ function applyPairBadEvent(adventurerA, adventurerB, lines) {
     return;
   }
 
-  if (hasDrinkBottleToBreak() && Math.random() < 0.5) {
-    const brokenName = breakDrinkBottle();
-    lines.push(
-      "喧嘩で酒瓶が割れた！「" +
-        brokenName +
-        "」を1本失った。",
-    );
-    return;
-  }
-
-  money -= PAIR_BREAKAGE_GOLD;
+  const damage = Math.min(money, PAIR_BREAKAGE_GOLD);
+  money -= damage;
   lines.push(
-    "喧嘩で物を壊された。（所持金 -" +
-      PAIR_BREAKAGE_GOLD +
-      "G）",
+    damage > 0
+      ? "喧嘩で物を壊された。（所持金 -" + damage + "G）"
+      : "喧嘩で物を壊されたが、失うお金はなかった。",
   );
 }
 

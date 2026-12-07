@@ -32,7 +32,6 @@ function updateHandledCount() {
 function updateStatus() {
   document.getElementById("day").textContent = day;
   document.getElementById("money").textContent = money;
-  document.getElementById("debt").textContent = debt;
   document.getElementById("reputation").textContent = reputation;
 
   const phaseNames = {

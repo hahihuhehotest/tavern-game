@@ -9,10 +9,10 @@
 //       （processDailyQuests と同じ4か所の遷移で processDailyShopRequests を呼ぶ）
 //
 // 達成の流れ（どちらの出どころでも同じ）：
-//   レシピで条件に合う料理を生成すると、営業前に依頼人が来て食べて、
-//   報酬が支払われて依頼達成になる（dishes.js から
-//   processShopRequestFulfillment を呼ぶ。生成した料理そのものは消費されず、
-//   その日の料理・在庫としてそのまま残る）。
+//   条件に合う料理を「今日出す料理」として選んで営業を始めると、
+//   営業開始時に依頼人が来て食べて、報酬が支払われて依頼達成になる
+//   （tavern.js の openTavern から processShopRequestsForServedDish を呼ぶ。
+//   料理を作っただけでは達成にならない。出した料理そのものは消費されない）。
 //   依頼した冒険者が斡旋依頼で冒険中（isAdventurerAway）のときは、
 //   戻って動けるようになるまで達成は先送りされる（町の人は常時対応できる）。
 //
@@ -20,6 +20,7 @@
 
 // ===== 達成イベントの記録（その日だけ。保存しない）=====
 // 達成したときにここへ貯めておき、営業準備の画面に出す。
+// （達成は営業開始時に起きるので、その文は営業中の画面と記録にも残る）
 // 記録（ログ）にも同じ文が残るので、読み直しても内容は追える。
 var shopRequestEvents = [];
 
@@ -381,13 +382,15 @@ function shopRequestMatchesDish(request, dish) {
   return true;
 }
 
-// レシピで料理を生成したときに呼ぶ。条件に合う依頼があれば達成処理をする。
+// 営業開始時に「今日出す料理」として選ばれた料理について呼ぶ。
+// 条件に合う依頼があれば達成処理をする。
+// 料理を作った（生成した）だけでは呼ばれないので、達成にはならない。
 // 依頼人が冒険者で、その人が斡旋依頼で冒険中（isAdventurerAway）のときは
-// 達成せずに残す（戻ってから、もう一度その料理を作れば達成になる）。
-// 先送りのときは記録も出さない（同じ料理を作るたびに記録が増えるのを防ぐため）。
-// 生成した料理そのものは消費されない。
+// 達成せずに残す（戻ってから、その料理をまた出せば達成になる）。
+// 先送りのときは記録も出さない（同じ料理を出すたびに記録が増えるのを防ぐため）。
+// 出した料理そのものは消費されない。
 // 戻り値：達成した依頼のイベント文の一覧
-function processShopRequestFulfillment(dish) {
+function processShopRequestsForServedDish(dish) {
   if (!state || !dish) return [];
 
   const messages = [];
@@ -502,7 +505,7 @@ function renderShopRequests(container) {
 }
 
 // 今日達成した店主への依頼のイベントを、営業準備の画面に出す
-// （達成は仕込みの最中に起きるので、営業準備へ進んだときに見えるようにする）
+// （達成は営業開始時に起きるので、営業準備へ進んだときに見えるようにする）
 function renderShopRequestEvents() {
   const container = document.getElementById("shopRequestEventsPrep");
   if (!container) return;
