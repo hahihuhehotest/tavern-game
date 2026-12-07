@@ -573,17 +573,25 @@ function renderDishSelect() {
       checkbox.checked = selectedDishIds.includes(dish.id);
       checkbox.addEventListener("change", function () {
         if (checkbox.checked) {
-          if (selectedDishIds.length >= getDishServeSlots()) {
-            // 上限を超える選択は受け付けない（チェックを戻す）
-            checkbox.checked = false;
-            return;
+          const slots = getDishServeSlots();
+          // 上限に達していたら、最も古くに選んだ料理を外して新しい料理に置き換える
+          // （切り替えのために、先に今のチェックを外す必要はない）
+          while (
+            selectedDishIds.length >= slots &&
+            selectedDishIds.length > 0
+          ) {
+            selectedDishIds.shift();
           }
-          selectedDishIds.push(dish.id);
+          if (slots > 0) {
+            selectedDishIds.push(dish.id);
+          }
         } else {
           selectedDishIds = selectedDishIds.filter(function (id) {
             return id !== dish.id;
           });
         }
+        // 外れた料理のチェック表示も直すため、選択UIを作り直してから表示を更新する
+        renderDishSelect();
         updateMenuPreview();
       });
 

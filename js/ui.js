@@ -28,7 +28,7 @@ function updateHandledCount() {
     "対応済み：" + handledCount + " / " + getTodaysVisitorCount() + "人";
 }
 
-// 画面の状態（日数・所持金など）と、今の段階に合った画面の表示を更新し、ゲームを保存する
+// 画面の状態（日数・所持金など）と、今の場面に合った画面の表示を更新し、ゲームを保存する
 function updateStatus() {
   document.getElementById("day").textContent = day;
   document.getElementById("money").textContent = money;

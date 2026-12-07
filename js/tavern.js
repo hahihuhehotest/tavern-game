@@ -52,7 +52,8 @@ function formatSales(sales) {
 
 // ===== その日の記録（品目別の売上・一般客） =====
 
-// 品目別の売上（営業結果の表に使う）。キー：種類＋品目ID
+// 品目別の売上（営業結果の表に使う）。キー：種類＋品目ID＋実効単価
+// （定価と倍率適用後で単価が違うぶんは別の行になる）
 var todaysItemSales = {};
 
 // その日に来た一般客（冒険者以外）の人数
@@ -64,23 +65,28 @@ function resetTodaysItemSales() {
 }
 
 // 売れた品目を1件ぶん記録する
-// amount を渡すと、合計には単価ではなくその金額を足す
+// amount を渡すと、その金額がこの1件の実効単価になる
 // （一般客の売上に倍率がかかっているとき用。件数はそのまま1件ぶん数える）
+// 集計は「品目 × 実効単価」単位で分ける：冒険者ぶん（定価）と一般客ぶん
+// （倍率適用後の金額）が同じ品目でも、単価が違えば別の行になる。
+// これで、どの行でも 単価 × 数量 ＝ 小計 が一致する。
+// 倍率が1の日は実効単価が定価と一致するので、行は従来通り品目ごとに1行になる
 function recordItemSale(kind, item, unitProfit, amount) {
-  const key = kind + ":" + item.id;
+  const effectiveUnitProfit =
+    typeof amount === "number" ? amount : unitProfit;
+  const key = kind + ":" + item.id + ":" + effectiveUnitProfit;
   if (!todaysItemSales[key]) {
     todaysItemSales[key] = {
       kind: kind,
       name: item.name,
       unit: kind === "dish" ? "食" : "杯",
       count: 0,
-      unitProfit: unitProfit,
+      unitProfit: effectiveUnitProfit,
       total: 0,
     };
   }
   todaysItemSales[key].count++;
-  todaysItemSales[key].total +=
-    typeof amount === "number" ? amount : unitProfit;
+  todaysItemSales[key].total += effectiveUnitProfit;
 }
 
 // ===== 酒 =====
@@ -283,12 +289,18 @@ function renderDrinkSelect() {
       checkbox.checked = selectedDrinkIds.includes(drink.id);
       checkbox.addEventListener("change", function () {
         if (checkbox.checked) {
-          if (selectedDrinkIds.length >= getDrinkServeSlots()) {
-            // 上限を超える選択は受け付けない（チェックを戻す）
-            checkbox.checked = false;
-            return;
+          const slots = getDrinkServeSlots();
+          // 上限に達していたら、最も古くに選んだ酒を外して新しい酒に置き換える
+          // （切り替えのために、先に今のチェックを外す必要はない）
+          while (
+            selectedDrinkIds.length >= slots &&
+            selectedDrinkIds.length > 0
+          ) {
+            selectedDrinkIds.shift();
           }
-          selectedDrinkIds.push(drink.id);
+          if (slots > 0) {
+            selectedDrinkIds.push(drink.id);
+          }
         } else {
           selectedDrinkIds = selectedDrinkIds.filter(function (id) {
             return id !== drink.id;
@@ -803,7 +815,7 @@ function openTavern() {
   try {
     if (phase !== "preparation") {
       showPrepMessage(
-        "営業準備の段階ではないため、営業を始められません。現在の段階：" +
+        "営業準備の場面ではないため、営業を始められません。現在の場面：" +
           phase,
       );
       return;
@@ -918,6 +930,20 @@ function openTavern() {
 
       document.getElementById("nextButton" + index).hidden = true;
     });
+
+    // 前日の営業結果の表示が、営業中にも残って見えないように消しておく
+    // （当日の結果は endDay で改めて表示する。翌朝の morningSummary も
+    //  endDay が描き直すので、ここで消しても翌朝の表示は壊れない）
+    const daySummaryEl = document.getElementById("daySummary");
+    if (daySummaryEl) {
+      daySummaryEl.replaceChildren();
+      daySummaryEl.hidden = true;
+    }
+    const morningSummaryEl = document.getElementById("morningSummary");
+    if (morningSummaryEl) {
+      morningSummaryEl.replaceChildren();
+      morningSummaryEl.hidden = true;
+    }
 
     document.getElementById("tavernResult").textContent =
       day + "日目の酒場を営業しています。";
@@ -1375,7 +1401,9 @@ function rollGeneralCustomerCount() {
 // （料理・酒とも無制限に出せるので、売り切れはない）
 // 売上は冒険者と同じく、その場で所持金とその日の合計に足す。
 // ただし金額には、冒険者同士の出来事で決まった売上倍率（todaysGeneralSalesRate）がかかる：
-// 1件ごとに「利益 × 倍率」を四捨五入した金額を足す（件数・単価の表示はそのまま）。
+// 1件ごとに「利益 × 倍率」を四捨五入した金額を足す。
+// 売上表では、その金額が一般客ぶんの実効単価として冒険者ぶん（定価）と別の行になる
+// （recordItemSale が品目 × 実効単価で分けるため）。
 // 倍率が1でない日は、営業結果のまとめにもその旨が出る（buildDaySummary / renderDaySummary）。
 function processGeneralCustomers() {
   todaysGeneralCustomers = rollGeneralCustomerCount();
