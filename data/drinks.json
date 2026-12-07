@@ -42,5 +42,41 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30
+  },
+  {
+    "id": "sun_honey_fruit_wine",
+    "name": "太陽蜜の果実酒",
+    "type": "果実",
+    "alcohol": "低",
+    "smell": "芳醇",
+    "mouthfeel": "ツヤ",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "commerceOnly": true
+  },
+  {
+    "id": "stardust_spirit",
+    "name": "星屑の蒸留酒",
+    "type": "その他",
+    "alcohol": "高",
+    "smell": "芳醇",
+    "mouthfeel": "コク",
+    "rarity": 5,
+    "cost": 500,
+    "profit": 75,
+    "commerceOnly": true
+  },
+  {
+    "id": "elder_hidden_sake",
+    "name": "翁の秘蔵酒",
+    "type": "米",
+    "alcohol": "高",
+    "smell": "穏やか",
+    "mouthfeel": "コク",
+    "rarity": 5,
+    "cost": 500,
+    "profit": 75,
+    "commerceOnly": true
   }
 ]
