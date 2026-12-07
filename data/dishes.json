@@ -7,7 +7,6 @@
     "cooking": "汁物",
     "style": "素朴",
     "rarity": 5,
-    "consumption": { "meat": 6, "fish": 0, "grain": 2, "vegetable": 2 },
     "profit": 300
   },
   {
@@ -18,7 +17,6 @@
     "cooking": "焼き物",
     "style": "精緻",
     "rarity": 2,
-    "consumption": { "meat": 0, "fish": 4, "grain": 0, "vegetable": 1 },
     "profit": 100
   },
   {
@@ -29,7 +27,6 @@
     "cooking": "煮込み",
     "style": "豪快",
     "rarity": 1,
-    "consumption": { "meat": 0, "fish": 0, "grain": 2, "vegetable": 1 },
     "profit": 45
   },
   {
@@ -40,7 +37,6 @@
     "cooking": "生",
     "style": "前衛的",
     "rarity": 3,
-    "consumption": { "meat": 0, "fish": 0, "grain": 2, "vegetable": 5 },
     "profit": 175
   }
 ]
