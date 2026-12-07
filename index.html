@@ -71,7 +71,6 @@
       <h2>酒場の状態</h2>
       <p>日数：<span id="day">1</span>日目</p>
       <p>所持金：<span id="money">1000</span> G</p>
-      <p>借金：<span id="debt">0</span> G</p>
       <p>評判：<span id="reputation">0</span></p>
       <p>現在の段階：<span id="phase" class="status">読み込み中</span></p>
       <p id="saveStatus" class="save-status">
@@ -98,10 +97,6 @@
       <div id="morningActions"></div>
       <p id="morningResult">今日の行動を選んでください。</p>
       <div id="morningSummary" class="info-box" hidden></div>
-      <button id="showDrinkStockMorningButton" type="button">
-        酒の在庫を確認する
-      </button>
-      <div id="drinkStockDetailMorning" class="info-box" hidden></div>
 
       <button id="showRegionInfoMorningButton" type="button">
         地域情報を見る
@@ -173,13 +168,6 @@
       <p id="commercePrompt">商会で何をしますか？</p>
       <div id="commerceOptions"></div>
 
-      <div id="loanPanel" class="cook-box" hidden>
-        <h3>融資の相談</h3>
-        <div id="loanStatus" class="info-box"></div>
-        <div id="loanButtons"></div>
-        <p id="loanMessage" class="owned-summary"></p>
-      </div>
-
       <div id="commerceResult" class="menu-box" hidden></div>
       <button id="finishCommerceButton" type="button" hidden>
         営業準備へ進む
@@ -189,7 +177,7 @@
     <section id="preparationSection" hidden>
       <h2>営業準備</h2>
       <p>
-        今日のお客に出す料理を決めましょう。酒は冒険者が好みのものを自分で頼みます。
+        今日のお客に出す料理と酒を決めましょう。酒は、選んだ中から冒険者が好みのものを自分で頼みます。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
       <div id="roadEventScenesPrep" class="info-box" hidden></div>
@@ -199,28 +187,11 @@
       <select id="dishSelect"></select>
       <div id="dishDetail" class="info-box"></div>
 
-      <label for="dishQuantity">用意する数量（食）</label>
-      <input id="dishQuantity" type="number" min="1" step="1" value="10" />
-      <p>
-        仕入れ値は「料理に必要な食材 ×
-        数量」で計算され、営業開始のときに支払います。
-      </p>
-
-      <h3>酒の在庫</h3>
-      <div id="drinkStockDisplay" class="info-box"></div>
-      <div id="drinkDetail" class="info-box" hidden></div>
-      <button id="showDrinkStockPrepButton" type="button">
-        酒の在庫の詳細を確認する
-      </button>
-      <div id="drinkStockDetailPrep" class="info-box" hidden></div>
-
-      <h3>酒の仕入れ</h3>
-      <label for="drinkBuySelect">仕入れる酒</label>
-      <select id="drinkBuySelect"></select>
-      <label for="drinkBuyQuantity">本数</label>
-      <input id="drinkBuyQuantity" type="number" min="1" step="1" value="1" />
-      <button id="buyDrinkButton" type="button">仕入れる</button>
-      <p id="drinkBuyMessage"></p>
+      <h3>酒の選択</h3>
+      <p>出す酒は、持っている種類から最大で1種類まで選べます。</p>
+      <div id="drinkSelectBox"></div>
+      <h4>持っている酒</h4>
+      <div id="drinkDetail" class="info-box"></div>
 
       <h3>依頼一覧</h3>
       <div id="questStockPrep" class="info-box"></div>
