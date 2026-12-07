@@ -177,18 +177,25 @@
     <section id="preparationSection" hidden>
       <h2>営業準備</h2>
       <p>
-        今日のお客に出す料理と酒を決めましょう。酒は、選んだ中から冒険者が好みのものを自分で頼みます。
+        今日のお客に出す料理と酒を決めましょう。冒険者は、選んだ中から好みのものを自分で頼みます。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
       <div id="roadEventScenesPrep" class="info-box" hidden></div>
 
+      <h3>増築</h3>
+      <div id="expansionBox" class="info-box"></div>
+
       <h3>料理の選択</h3>
-      <label for="dishSelect">手持ちの料理</label>
-      <select id="dishSelect"></select>
+      <p id="dishSelectNote">
+        出す料理は、持っている料理から最大で1種類まで選べます。
+      </p>
+      <div id="dishSelectBox"></div>
       <div id="dishDetail" class="info-box"></div>
 
       <h3>酒の選択</h3>
-      <p>出す酒は、持っている種類から最大で1種類まで選べます。</p>
+      <p id="drinkSelectNote">
+        出す酒は、持っている種類から最大で1種類まで選べます。
+      </p>
       <div id="drinkSelectBox"></div>
       <h4>持っている酒</h4>
       <div id="drinkDetail" class="info-box"></div>
