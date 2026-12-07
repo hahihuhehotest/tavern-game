@@ -20,10 +20,29 @@ let INITIAL_REPUTATION = 0;
 let MORNING_BONUS_MONEY = 100;
 let MORNING_BONUS_REPUTATION = 1;
 
-// 一般客の収容上限（キャパ）の段階。増築すると上がる（増築は未実装。今は先頭の30が上限）
-// 1プレイ（200ターン想定）で増築は3回程度の想定。段階は後半ほど広く取り、
-// 評判×0.125のペースで約60・86・133・186ターン目に届く目安
-const GENERAL_CUSTOMER_CAPACITY_LEVELS = [30, 45, 70, 100];
+// ===== 増築 =====
+// 増築は4段階。評判がしきい値以上で、費用を払えば増築できる。
+// 効果は2つ：出せる料理・酒の種類数と、一般客の収容上限（キャパ）。
+// 数字はすべて【仮置き】（2026-12-07 の簡素化で決めた配分案。あとで調整する）。
+// 段階0が初期状態で、段階が1つ上がるごとに次の行の内容になる。
+//   dishSlots / drinkSlots：営業準備で選んで出せる、料理・酒の種類数
+//   capacity：一般客の収容上限
+//   requiredReputation / cost：その段階へ増築するのに必要な評判と費用
+//     （段階0は初期状態なので、どちらも0）
+const EXPANSION_STAGES = [
+  { dishSlots: 1, drinkSlots: 1, capacity: 30, requiredReputation: 0, cost: 0 },
+  { dishSlots: 1, drinkSlots: 2, capacity: 45, requiredReputation: 100, cost: 2000 },
+  { dishSlots: 2, drinkSlots: 2, capacity: 70, requiredReputation: 250, cost: 5000 },
+  { dishSlots: 2, drinkSlots: 3, capacity: 100, requiredReputation: 450, cost: 12000 },
+  { dishSlots: 3, drinkSlots: 3, capacity: 100, requiredReputation: 700, cost: 25000 },
+];
+
+// 一般客の収容上限（キャパ）の一覧（増築の段階と対応させて、EXPANSION_STAGES から作る）
+// 係数の目安：評判が平均+4/ターンで伸びると、キャパに届くのは
+// 評判240・360・560・800（約60・86・133・186ターン目）のあたり
+const GENERAL_CUSTOMER_CAPACITY_LEVELS = EXPANSION_STAGES.map(function (stage) {
+  return stage.capacity;
+});
 
 // 一般客の最低人数：評判が低くても、毎日0〜この人数の範囲で最低限は来る（序盤の賑わい用）
 const GENERAL_CUSTOMER_MIN_FLOOR = 3;
@@ -42,11 +61,9 @@ let SHOPPING_MAX_RARITY = 3;
 let PURCHASE_MIN_RARITY = 2;
 let PURCHASE_MAX_RARITY = 4;
 
-// 1日に出せる料理・酒の種類数（増築で増える想定。当面はどちらも1種類）
-// 料理は営業準備で SERVE_DISH_SLOTS 種類まで、酒は所持している種類から
-// SERVE_DRINK_SLOTS 種類まで選んで出す
-const SERVE_DISH_SLOTS = 1;
-const SERVE_DRINK_SLOTS = 1;
+// 1日に出せる料理・酒の種類数は、増築の段階で決まる（上の EXPANSION_STAGES）。
+// 今の段階で出せる種類数は、tavern.js の
+// getDishServeSlots() / getDrinkServeSlots() で引く。
 
 // 料理（または酒）の各項目の評価点の平均が、これ以上なら注文する（料理と酒は別々に判定）
 let ORDER_AVERAGE = 2.5;

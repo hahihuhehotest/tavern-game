@@ -3,6 +3,8 @@
 //
 // セーブデータは1つにまとめて保存する（state）：
 //   player      ：日数、所持金、評判（借金は廃止した。2026-12-07 の簡素化）
+//   expansionStage：増築の段階（0が初期状態。段階ごとの内容は config.js の
+//                  EXPANSION_STAGES。出せる料理・酒の種類数と一般客のキャパが決まる）
 //   items       ：食材・調味料・酒ごとの { unlocked（解禁）, owned（所持） }
 //                  酒は「種類を持っているか」だけで管理する（瓶・在庫は廃止）
 //   dishes      ：作った料理
@@ -109,6 +111,7 @@ function createNewState() {
       money: INITIAL_MONEY,
       reputation: INITIAL_REPUTATION,
     },
+    expansionStage: 0,
     items: items,
     dishes: { counter: 0, list: [] },
     questStock: [],
@@ -151,6 +154,12 @@ function normalizeState(saved) {
       ? p.reputation
       : INITIAL_REPUTATION,
   };
+
+  // 増築の段階（無い古いセーブでは0。範囲外の値は、最終段階までに丸める）
+  result.expansionStage =
+    Number.isInteger(s.expansionStage) && s.expansionStage >= 0
+      ? Math.min(s.expansionStage, EXPANSION_STAGES.length - 1)
+      : 0;
 
   const savedItems = isPlainObject(s.items) ? s.items : {};
   result.items = { ingredients: {}, seasonings: {}, drinks: {} };
@@ -778,6 +787,10 @@ function resetOwnedItems() {
   });
   generatedCounter = 0;
   pendingDish = null;
+
+  // 料理の選択も最初の状態に戻す（消えた料理が選ばれたままにならないように）
+  selectedDishIds = [];
+  dishSelectionInitialized = false;
 
   saveGame();
 

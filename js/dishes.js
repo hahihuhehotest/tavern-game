@@ -340,14 +340,24 @@ function generateDish(ingredient, seasoning) {
   };
 }
 
-// 作った料理を、手持ちに加えて保存する。営業準備の選択欄にも追加し、選んだ状態にする
+// 作った料理を、手持ちに加えて保存する。営業準備の選択にも追加し、選んだ状態にする
 function addGeneratedDish(dish) {
   dishes.push(dish);
   ownedDishIds.push(dish.id);
   saveGame();
 
+  // 作った料理を選んだ状態にする（出せる種類数の上限を超える分は、
+  // 前から選んでいた料理の後ろのほうから外れる）
+  dishSelectionInitialized = true;
+  selectedDishIds = [dish.id]
+    .concat(
+      selectedDishIds.filter(function (id) {
+        return id !== dish.id;
+      }),
+    )
+    .slice(0, getDishServeSlots());
+
   renderDishSelect();
-  document.getElementById("dishSelect").value = dish.id;
   updateMenuPreview();
   renderOwnedDishList();
 
@@ -468,47 +478,130 @@ function getOwnedDishes() {
     .sort(compareDishes);
 }
 
-// 手持ちの料理を選択欄に反映する（食材の種類ごとにグループ分け）
-function renderDishSelect() {
-  const select = document.getElementById("dishSelect");
-  select.replaceChildren();
+// ===== 料理の選択（営業準備） =====
+// 酒の選択と同じ方式：チェックボックスで選ぶ。
+// 選択中の料理のID（営業準備の選択UIと連動する。保存はしない）
+// dishSelectionInitialized が false のあいだは「まだ何も選んでいない」扱いで、
+// 先頭の手持ち料理を既定として出す。プレイヤーが明示的に全部外したら、
+// その日は料理を出さない（料理が無いと営業できない）
+var selectedDishIds = [];
+var dishSelectionInitialized = false;
 
-  groupDishesByMain(getOwnedDishes()).forEach(function (groupInfo) {
-    const group = document.createElement("optgroup");
-    group.label = groupInfo.label;
+// 選択中の料理を返す（手持ちにない・重複は除き、
+// 今の増築段階で出せる種類数＝getDishServeSlots() まで）。
+// まだ何も選んでいない（初期化前）ときは、先頭の手持ち料理を既定として返す。
+// プレイヤーが明示的に全部外したときは、空の一覧（料理を出さない）になる
+function getSelectedDishes() {
+  const owned = getOwnedDishes();
+  const slots = getDishServeSlots();
 
-    groupInfo.items.forEach(function (d) {
-      const option = document.createElement("option");
-      option.value = d.id;
-      option.textContent =
-        d.name +
-        "（レア度" +
-        getDishRarity(d) +
-        "・利益" +
-        getDishProfit(d) +
-        " G）";
-      group.appendChild(option);
+  if (!dishSelectionInitialized && selectedDishIds.length === 0) {
+    return owned.slice(0, slots);
+  }
+
+  const selected = [];
+
+  selectedDishIds.forEach(function (id) {
+    const dish = owned.find(function (d) {
+      return d.id === id;
     });
-
-    select.appendChild(group);
+    if (dish && !selected.includes(dish)) {
+      selected.push(dish);
+    }
   });
 
-  // 先頭の料理を選んだ状態にしておく
-  if (select.options.length > 0) {
-    select.selectedIndex = 0;
-  }
+  return selected.slice(0, slots);
 }
 
-// 選択中の料理を返す。選ばれていなければ先頭の手持ち料理を返す
+// 選択中の料理のうち、先頭の1つを返す（互換用）
 function getSelectedDish() {
+  const selected = getSelectedDishes();
+  return selected.length > 0 ? selected[0] : null;
+}
+
+// 手持ちの料理の選択UI（チェックボックス）を、食材の種類ごとに作り直す
+// 選択は最大で、今の増築段階で出せる種類数まで。選び直すたびにメニュー表示を更新する
+function renderDishSelect() {
   const owned = getOwnedDishes();
-  const id = document.getElementById("dishSelect").value;
+  const slots = getDishServeSlots();
 
-  const found = owned.find(function (d) {
-    return d.id === id;
+  // 手持ちにない料理の選択は外す
+  selectedDishIds = selectedDishIds.filter(function (id) {
+    return owned.some(function (d) {
+      return d.id === id;
+    });
   });
+  // 初回だけ、先頭の手持ち料理を既定で選んでおく
+  // （このあとプレイヤーが全部外したら、その日は料理を出さない扱いになる）
+  if (!dishSelectionInitialized) {
+    dishSelectionInitialized = true;
+    if (selectedDishIds.length === 0 && owned.length > 0) {
+      selectedDishIds = [owned[0].id];
+    }
+  }
+  if (selectedDishIds.length > slots) {
+    selectedDishIds = selectedDishIds.slice(0, slots);
+  }
 
-  return found || owned[0];
+  const note = document.getElementById("dishSelectNote");
+  if (note) {
+    note.textContent =
+      "出す料理は、持っている料理から最大で" + slots + "種類まで選べます。";
+  }
+
+  const box = document.getElementById("dishSelectBox");
+  if (!box) return;
+  box.replaceChildren();
+
+  if (owned.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "持っている料理がありません。";
+    box.appendChild(empty);
+  }
+
+  groupDishesByMain(owned).forEach(function (groupInfo) {
+    const heading = document.createElement("h4");
+    heading.textContent = groupInfo.label;
+    box.appendChild(heading);
+
+    groupInfo.items.forEach(function (dish) {
+      const label = document.createElement("label");
+      label.className = "dish-option";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selectedDishIds.includes(dish.id);
+      checkbox.addEventListener("change", function () {
+        if (checkbox.checked) {
+          if (selectedDishIds.length >= getDishServeSlots()) {
+            // 上限を超える選択は受け付けない（チェックを戻す）
+            checkbox.checked = false;
+            return;
+          }
+          selectedDishIds.push(dish.id);
+        } else {
+          selectedDishIds = selectedDishIds.filter(function (id) {
+            return id !== dish.id;
+          });
+        }
+        updateMenuPreview();
+      });
+
+      const text = document.createElement("span");
+      text.textContent =
+        " " +
+        dish.name +
+        "（レア度" +
+        getDishRarity(dish) +
+        "・利益" +
+        getDishProfit(dish) +
+        " G）";
+
+      label.appendChild(checkbox);
+      label.appendChild(text);
+      box.appendChild(label);
+    });
+  });
 }
 
 function dishToText(dish) {

@@ -84,7 +84,8 @@ function recordItemSale(kind, item, unitProfit, amount) {
 }
 
 // ===== 酒 =====
-// 酒は「所持している種類」の中から、営業準備で SERVE_DRINK_SLOTS 種類までを選んで出す。
+// 酒は「所持している種類」の中から、営業準備で今の増築段階で出せる種類数
+// （getDrinkServeSlots()）までを選んで出す。
 // 在庫・瓶・仕入れは廃止した（2026-12-07 の簡素化）。出した酒は減らない。
 // 冒険者は、出ている酒の中から好みのものを自分で頼む。
 
@@ -109,6 +110,15 @@ function getServedDrinks() {
     return todaysMenu.drinks;
   }
   return getSelectedDrinks();
+}
+
+// 今日出す料理の一覧（営業中は営業開始時に決めた todaysMenu.dishes、
+// 営業前は選択中の料理）
+function getServedDishes() {
+  if (todaysMenu && Array.isArray(todaysMenu.dishes)) {
+    return todaysMenu.dishes;
+  }
+  return getSelectedDishes();
 }
 
 // 酒の原料（マスターの type）の表示順は、米・麦・果実・その他の順で固定
@@ -141,14 +151,16 @@ function getDrinkTypes() {
     });
 }
 
-// 選択中の酒を返す（所持していない・重複は除き、SERVE_DRINK_SLOTS 種類まで）。
+// 選択中の酒を返す（所持していない・重複は除き、
+// 今の増築段階で出せる種類数＝getDrinkServeSlots() まで）。
 // まだ何も選んでいない（初期化前）ときは、先頭の所持酒を既定として返す。
 // プレイヤーが明示的に全部外したときは、空の一覧（酒を出さない）になる
 function getSelectedDrinks() {
   const owned = getOwnedDrinks();
+  const slots = getDrinkServeSlots();
 
   if (!drinkSelectionInitialized && selectedDrinkIds.length === 0) {
-    return owned.slice(0, SERVE_DRINK_SLOTS);
+    return owned.slice(0, slots);
   }
 
   const selected = [];
@@ -162,7 +174,7 @@ function getSelectedDrinks() {
     }
   });
 
-  return selected.slice(0, SERVE_DRINK_SLOTS);
+  return selected.slice(0, slots);
 }
 
 // 選択中の酒のうち、先頭の1つを返す（互換用）
@@ -223,9 +235,10 @@ function formatOwnedDrinkSummary() {
 }
 
 // 酒の選択UI（チェックボックス）を、所持している種類で作り直す
-// 選択は最大で SERVE_DRINK_SLOTS 種類まで。選び直すたびにメニュー表示を更新する
+// 選択は最大で、今の増築段階で出せる種類数まで。選び直すたびにメニュー表示を更新する
 function renderDrinkSelect() {
   const owned = getOwnedDrinks();
+  const slots = getDrinkServeSlots();
 
   // 所持していない酒の選択は外す
   selectedDrinkIds = selectedDrinkIds.filter(function (id) {
@@ -241,8 +254,14 @@ function renderDrinkSelect() {
       selectedDrinkIds = [owned[0].id];
     }
   }
-  if (selectedDrinkIds.length > SERVE_DRINK_SLOTS) {
-    selectedDrinkIds = selectedDrinkIds.slice(0, SERVE_DRINK_SLOTS);
+  if (selectedDrinkIds.length > slots) {
+    selectedDrinkIds = selectedDrinkIds.slice(0, slots);
+  }
+
+  const note = document.getElementById("drinkSelectNote");
+  if (note) {
+    note.textContent =
+      "出す酒は、持っている種類から最大で" + slots + "種類まで選べます。";
   }
 
   const box = document.getElementById("drinkSelectBox");
@@ -264,7 +283,7 @@ function renderDrinkSelect() {
       checkbox.checked = selectedDrinkIds.includes(drink.id);
       checkbox.addEventListener("change", function () {
         if (checkbox.checked) {
-          if (selectedDrinkIds.length >= SERVE_DRINK_SLOTS) {
+          if (selectedDrinkIds.length >= getDrinkServeSlots()) {
             // 上限を超える選択は受け付けない（チェックを戻す）
             checkbox.checked = false;
             return;
@@ -318,7 +337,7 @@ function drinkToText(drink) {
 
 // ===== 営業準備 =====
 
-// その日に各冒険者が頼んだ酒と、そのときの評価（来店時に決める。talkTo では決め直さない）
+// その日に各冒険者が頼んだ料理・酒と、そのときの評価（来店時に決める。talkTo では決め直さない）
 var todaysDrinkOrders = {};
 
 // その日に来店する冒険者の番号（adventurers の添字）の一覧
@@ -346,18 +365,57 @@ function getTodaysVisitorNames() {
   });
 }
 
+// 冒険者が食べる料理を決める
+// 今日出ている料理を1つずつ評価してみて（evaluateMenu をその料理で呼ぶ）、
+// 一番好みのものを、その人が注文する料理とする。
+// 比べ方：注文できる料理を優先し、好物かどうか、最後に料理の平均で比べる
+// （特殊タグやレア度の下限で「平均は高いのに注文できない」料理があるため、
+//  平均だけで比べない）。出ている料理が無ければ null。評価でエラーになる料理は飛ばす
+function pickDishForAdventurer(adventurer) {
+  let best = null;
+
+  getServedDishes().forEach(function (dish) {
+    let evaluation = null;
+    try {
+      evaluation = evaluateMenu(adventurer, { dish: dish, drink: null });
+    } catch (error) {
+      return;
+    }
+    if (!evaluation) return;
+
+    if (!best || isBetterDishPick(evaluation, best.evaluation)) {
+      best = { dish: dish, evaluation: evaluation };
+    }
+  });
+
+  return best;
+}
+
+// 料理の評価同士を比べて、candidate のほうが好みかどうかを返す
+// 注文できる方 → 好物の方 → 料理の平均が高い方の順で比べる
+function isBetterDishPick(candidate, current) {
+  if (candidate.dishOrdered !== current.dishOrdered) {
+    return candidate.dishOrdered;
+  }
+  if (candidate.dishFavorite !== current.dishFavorite) {
+    return candidate.dishFavorite;
+  }
+  return candidate.dishAverage > current.dishAverage;
+}
+
 // 冒険者が自分で頼む酒を決める
 // 今日出ている酒を1つずつ評価してみて（evaluateMenu をその酒で呼ぶ）、
 // 酒の平均がいちばん高いものを、その人の「一番の好み」とする
+// dish は、その人が食べる料理（pickDishForAdventurer で決めたもの）
 // 出ている酒が無ければ null。評価でエラーになる酒は飛ばす
-function pickDrinkForAdventurer(adventurer) {
+function pickDrinkForAdventurer(adventurer, dish) {
   let best = null;
 
   getServedDrinks().forEach(function (drink) {
     let evaluation = null;
     try {
       evaluation = evaluateMenu(adventurer, {
-        dish: todaysMenu.dish,
+        dish: dish,
         drink: drink,
       });
     } catch (error) {
@@ -400,12 +458,12 @@ function getFallbackDrinkName(adventurer) {
 
 // 出ている酒が無い日のための、料理だけの評価
 // 酒なしで評価できない場合は、適当な酒で評価してから酒の注文だけ無しにする
-function evaluateWithoutDrink(adventurer) {
+function evaluateWithoutDrink(adventurer, dish) {
   try {
-    return evaluateMenu(adventurer, { dish: todaysMenu.dish, drink: null });
+    return evaluateMenu(adventurer, { dish: dish, drink: null });
   } catch (error) {
     const fallback = evaluateMenu(adventurer, {
-      dish: todaysMenu.dish,
+      dish: dish,
       drink: drinks[0],
     });
     fallback.drinkOrdered = false;
@@ -416,13 +474,21 @@ function evaluateWithoutDrink(adventurer) {
 
 function getMenu() {
   return {
-    dish: getSelectedDish(),
+    dishes: getSelectedDishes(),
     drinks: getSelectedDrinks(),
   };
 }
 
 function menuToText(menu) {
-  const dishText = menu.dish ? dishToText(menu.dish) : "（料理が未選択）";
+  const servedDishes = Array.isArray(menu.dishes) ? menu.dishes : [];
+  const dishText =
+    servedDishes.length > 0
+      ? servedDishes
+          .map(function (d) {
+            return dishToText(d);
+          })
+          .join("\n\n")
+      : "（料理が未選択）";
 
   const servedDrinks = Array.isArray(menu.drinks) ? menu.drinks : [];
   const drinkText =
@@ -445,11 +511,16 @@ function menuToText(menu) {
 }
 
 function updateMenuPreview() {
-  const dish = getSelectedDish();
+  const selectedDishes = getSelectedDishes();
 
-  document.getElementById("dishDetail").textContent = dish
-    ? dishToText(dish)
-    : "手持ちの料理がありません。";
+  document.getElementById("dishDetail").textContent =
+    selectedDishes.length > 0
+      ? selectedDishes
+          .map(function (d) {
+            return dishToText(d);
+          })
+          .join("\n\n")
+      : "手持ちの料理がありません。";
 
   // 酒の選択UIと、所持している酒の表示を更新する
   renderDrinkSelect();
@@ -464,6 +535,9 @@ function updatePreparationState() {
 
   document.getElementById("openTavernButton").disabled = !hasDish;
   document.getElementById("skipDayButton").hidden = hasDish;
+
+  // 増築欄（今の段階と、次の増築の条件）を最新の状態で描き直す
+  renderExpansion();
 
   if (hasDish) {
     clearPrepMessage();
@@ -525,11 +599,19 @@ function drawVisitorIndexes(availableIndexes) {
 function showAdventurer(index) {
   const adventurer = adventurers[index];
 
+  // 料理は、出ている料理の中で一番好みのものを選んで食べる
+  const dishPick = pickDishForAdventurer(adventurer);
+  const chosenDish = dishPick ? dishPick.dish : null;
+
   // 酒は冒険者が自分で選ぶ。出ている酒の中で一番好みのものを評価の対象にする
-  const pick = pickDrinkForAdventurer(adventurer);
+  const pick = pickDrinkForAdventurer(adventurer, chosenDish);
   const chosenDrink = pick ? pick.drink : null;
-  const evaluation = pick ? pick.evaluation : evaluateWithoutDrink(adventurer);
-  const adventurerMenu = { dish: todaysMenu.dish, drink: chosenDrink };
+  const evaluation = pick
+    ? pick.evaluation
+    : dishPick
+      ? dishPick.evaluation
+      : evaluateWithoutDrink(adventurer, chosenDish);
+  const adventurerMenu = { dish: chosenDish, drink: chosenDrink };
 
   // 酒の注文は来店時に1回だけ数える（酒は減らないので、出せないことはない）
   const drinkServed = !!(evaluation.drinkOrdered && chosenDrink);
@@ -542,6 +624,7 @@ function showAdventurer(index) {
   const dishServed = !!evaluation.dishOrdered;
 
   todaysDrinkOrders[index] = {
+    dish: chosenDish,
     drink: chosenDrink,
     evaluation: evaluation,
     drinkServed: drinkServed,
@@ -582,8 +665,8 @@ function showAdventurer(index) {
     updateStatus();
     if (typeof saveGame === "function") saveGame();
   }
-  if (dishServed) {
-    recordItemSale("dish", todaysMenu.dish, sales.dishProfit);
+  if (dishServed && chosenDish) {
+    recordItemSale("dish", chosenDish, sales.dishProfit);
   }
   if (drinkServed && chosenDrink) {
     recordItemSale("drink", chosenDrink, sales.drinkProfit);
@@ -604,6 +687,9 @@ function showAdventurer(index) {
     "【料理と酒の反応】\n" +
     adventurer.name +
     buildReactionLine(evaluation, adventurer) +
+    (dishServed && chosenDish
+      ? "\n料理は「" + chosenDish.name + "」を頼んだ。"
+      : "") +
     (drinkServed && chosenDrink
       ? "\n酒は「" + chosenDrink.name + "」を頼んだ。"
       : fallbackDrinkName
@@ -681,6 +767,9 @@ function showAdventurer(index) {
             })
             .join("・")
         : "会話なし。") +
+      (dishServed && chosenDish
+        ? " 料理は「" + chosenDish.name + "」を注文。"
+        : "") +
       (drinkServed && chosenDrink
         ? " 酒は「" + chosenDrink.name + "」を注文。"
         : fallbackDrinkName
@@ -727,9 +816,10 @@ function openTavern() {
 
     const menu = getMenu();
 
-    if (!menu.dish) {
+    if (menu.dishes.length === 0) {
       showPrepMessage(
-        "手持ちの料理がありません。朝の行動で「酒場で仕込みをする」を選ぶと、料理を作れます。",
+        "出す料理が選ばれていません。料理を選んでから営業してください。" +
+          "（手持ちの料理が1つもないときは、朝の行動で「酒場で仕込みをする」を選ぶと、料理を作れます）",
       );
       return;
     }
@@ -843,9 +933,13 @@ function openTavern() {
 
     addLog(
       day +
-        "日目：酒場の営業を開始。料理「" +
-        todaysMenu.dish.name +
-        "」を出す。出す酒は " +
+        "日目：酒場の営業を開始。料理は " +
+        todaysMenu.dishes
+          .map(function (d) {
+            return "「" + d.name + "」";
+          })
+          .join("、") +
+        " を出す。出す酒は " +
         (todaysMenu.drinks.length > 0
           ? todaysMenu.drinks
               .map(function (d) {
@@ -857,8 +951,10 @@ function openTavern() {
     );
 
     // 店主への依頼：今日出す料理が条件に合う依頼があれば、
-    // 営業開始時に依頼人が来て食べて、達成になる
-    processShopRequestsForServedDish(todaysMenu.dish);
+    // 営業開始時に依頼人が来て食べて、達成になる（出す料理すべてが対象）
+    todaysMenu.dishes.forEach(function (dish) {
+      processShopRequestsForServedDish(dish);
+    });
 
     // 画面を営業中に切り替えてから、最初の冒険者を迎える
     updateStatus();
@@ -896,8 +992,14 @@ function talkTo(index) {
   const storedOrder = todaysDrinkOrders[index];
   let evaluation = storedOrder ? storedOrder.evaluation : null;
   if (!evaluation) {
-    const pick = pickDrinkForAdventurer(adventurer);
-    evaluation = pick ? pick.evaluation : evaluateWithoutDrink(adventurer);
+    const dishPick = pickDishForAdventurer(adventurer);
+    const chosenDish = dishPick ? dishPick.dish : null;
+    const pick = pickDrinkForAdventurer(adventurer, chosenDish);
+    evaluation = pick
+      ? pick.evaluation
+      : dishPick
+        ? dishPick.evaluation
+        : evaluateWithoutDrink(adventurer, chosenDish);
   }
   if (!evaluation.canTalk) return;
 
@@ -1071,16 +1173,195 @@ function introduceQuestToAdventurer(index) {
   renderQuestIntro(index);
 }
 
+// ===== 増築 =====
+// 増築は4段階。段階は state.expansionStage に保存する（0が初期状態）。
+// 段階ごとの内容（出せる料理・酒の種類数、一般客のキャパ、必要な評判と費用）は
+// config.js の EXPANSION_STAGES【仮置き】。
+// 評判がしきい値以上で、費用を払えば増築できる。費用は所持金が足りるときだけ
+// 払えるので、資金がマイナスになることはない。
+
+// 今の増築の段階（番号）を返す。state がまだ無いときは0
+function getExpansionStage() {
+  if (!state || !Number.isInteger(state.expansionStage)) return 0;
+  return Math.min(
+    Math.max(state.expansionStage, 0),
+    EXPANSION_STAGES.length - 1,
+  );
+}
+
+// 今の段階の定義を返す
+function getExpansionStageDef() {
+  return EXPANSION_STAGES[getExpansionStage()];
+}
+
+// 次の段階の定義を返す（最終段階では null）
+function getNextExpansionStageDef() {
+  const next = getExpansionStage() + 1;
+  return next < EXPANSION_STAGES.length ? EXPANSION_STAGES[next] : null;
+}
+
+// 今の段階で出せる料理の種類数
+function getDishServeSlots() {
+  return getExpansionStageDef().dishSlots;
+}
+
+// 今の段階で出せる酒の種類数
+function getDrinkServeSlots() {
+  return getExpansionStageDef().drinkSlots;
+}
+
+// 次の段階へ増築できない理由の一覧を返す（増築できるときは空）
+// 最終段階では、その旨を1件返す
+function getExpansionBlockers() {
+  const next = getNextExpansionStageDef();
+  if (!next) return ["最大まで増築済み"];
+
+  const blockers = [];
+
+  if (reputation < next.requiredReputation) {
+    blockers.push(
+      "評判があと " +
+        (next.requiredReputation - reputation) +
+        " 必要（現在 " +
+        reputation +
+        " ／ 必要 " +
+        next.requiredReputation +
+        "）",
+    );
+  }
+
+  if (money < next.cost) {
+    blockers.push(
+      "所持金があと " +
+        (next.cost - money) +
+        " G 必要（現在 " +
+        money +
+        " G ／ 必要 " +
+        next.cost +
+        " G）",
+    );
+  }
+
+  return blockers;
+}
+
+// 次の段階へ増築できるかどうか
+function canExpand() {
+  return (
+    getNextExpansionStageDef() !== null && getExpansionBlockers().length === 0
+  );
+}
+
+// 増築を実行する（費用を引いて段階を1つ上げる）。成功したら true
+function doExpansion() {
+  const next = getNextExpansionStageDef();
+  if (!next || !canExpand()) return false;
+
+  money -= next.cost;
+  state.expansionStage = getExpansionStage() + 1;
+
+  addLog(
+    day +
+      "日目：店を増築した（段階" +
+      state.expansionStage +
+      "）。費用 " +
+      next.cost +
+      " G。出せる料理 " +
+      next.dishSlots +
+      "種類・酒 " +
+      next.drinkSlots +
+      "種類、一般客のキャパ " +
+      next.capacity +
+      "人になった。",
+  );
+
+  // 選べる種類数が増えたので、選択UIと増築欄を作り直す
+  renderDishSelect();
+  renderDrinkSelect();
+  renderExpansion();
+  updateMenuPreview();
+  updateStatus();
+
+  return true;
+}
+
+// 営業準備の「増築」欄を作り直す
+// 今の段階の内容と、次の段階の内容（必要な評判・費用）を出す。
+// 条件を満たせばボタンで増築でき、満たさなければ不足している条件を出す
+function renderExpansion() {
+  const box = document.getElementById("expansionBox");
+  if (!box) return;
+  box.replaceChildren();
+
+  const stage = getExpansionStage();
+  const current = getExpansionStageDef();
+  const next = getNextExpansionStageDef();
+
+  const currentLine = document.createElement("p");
+  currentLine.textContent =
+    "現在の広さ：段階" +
+    stage +
+    "（料理 " +
+    current.dishSlots +
+    "種類・酒 " +
+    current.drinkSlots +
+    "種類まで出せる／一般客のキャパ " +
+    current.capacity +
+    "人）";
+  box.appendChild(currentLine);
+
+  if (!next) {
+    const done = document.createElement("p");
+    done.textContent = "最大まで増築済みです。";
+    box.appendChild(done);
+    return;
+  }
+
+  const nextLine = document.createElement("p");
+  nextLine.textContent =
+    "次の増築（段階" +
+    (stage + 1) +
+    "）：料理 " +
+    next.dishSlots +
+    "種類・酒 " +
+    next.drinkSlots +
+    "種類／一般客のキャパ " +
+    next.capacity +
+    "人　必要：評判 " +
+    next.requiredReputation +
+    " 以上・費用 " +
+    next.cost +
+    " G";
+  box.appendChild(nextLine);
+
+  const blockers = getExpansionBlockers();
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "増築する（" + next.cost + " G）";
+  button.disabled = blockers.length > 0;
+  button.addEventListener("click", function () {
+    doExpansion();
+  });
+  box.appendChild(button);
+
+  if (blockers.length > 0) {
+    const note = document.createElement("p");
+    note.textContent = "まだ増築できません：" + blockers.join("／");
+    box.appendChild(note);
+  }
+}
+
 // ===== 一般客（冒険者以外の来客） =====
 // 評判に応じて来る。会話やイベントはなく、今日出す料理と酒を食べて売上になるだけ。
 
-// 今の店のキャパ（増築の段階が入るまでは、初期値だけを返す）
+// 今の店のキャパ（今の増築段階のキャパ）
 function getGeneralCustomerCapacity() {
-  return GENERAL_CUSTOMER_CAPACITY_LEVELS[0];
+  return getExpansionStageDef().capacity;
 }
 
 // 一般客の人数：評判の10%〜15%の範囲でランダム。ただし店のキャパ（収容上限）を超えない
-// キャパは増築で上がる（今は増築が未実装なので、初期値の30が上限）
+// キャパは増築で上がる（getGeneralCustomerCapacity）
 // 係数の目安：評判が平均+4/ターンで伸びると、60ターン目（評判約240）に平均30人＝キャパに届く
 // 最低人数：評判が低くても、0〜GENERAL_CUSTOMER_MIN_FLOOR 人の範囲でランダムな下限が毎日ある
 function rollGeneralCustomerCount() {
@@ -1090,7 +1371,7 @@ function rollGeneralCustomerCount() {
   return Math.min(Math.max(rolled, floor), getGeneralCustomerCapacity());
 }
 
-// 一般客の対応：1人につき、今日出す料理を1食、出ている酒からランダムな1杯
+// 一般客の対応：1人につき、出ている料理からランダムな1食、出ている酒からランダムな1杯
 // （料理・酒とも無制限に出せるので、売り切れはない）
 // 売上は冒険者と同じく、その場で所持金とその日の合計に足す。
 // ただし金額には、冒険者同士の出来事で決まった売上倍率（todaysGeneralSalesRate）がかかる：
@@ -1103,16 +1384,18 @@ function processGeneralCustomers() {
     typeof todaysGeneralSalesRate === "number" ? todaysGeneralSalesRate : 1;
 
   const servedDrinks = getServedDrinks();
+  const servedDishes = getServedDishes();
 
   for (let i = 0; i < todaysGeneralCustomers; i++) {
-    if (todaysMenu.dish) {
-      const profit = getDishProfit(todaysMenu.dish);
+    if (servedDishes.length > 0) {
+      const dish = pickRandom(servedDishes);
+      const profit = getDishProfit(dish);
       const amount = Math.round(profit * rate);
       money += amount;
       todaysSales.dish += amount;
       todaysSales.total += amount;
       todaysSales.dishOrders++;
-      recordItemSale("dish", todaysMenu.dish, profit, amount);
+      recordItemSale("dish", dish, profit, amount);
     }
 
     if (servedDrinks.length > 0) {

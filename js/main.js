@@ -58,10 +58,9 @@ function setupEventListeners() {
     document.getElementById(id).addEventListener("change", updateCookDetails);
   });
 
-  // 料理を選び直したときに、メニューの表示を更新する
-  ["dishSelect"].forEach(function (id) {
-    document.getElementById(id).addEventListener("change", updateMenuPreview);
-  });
+  // 料理・酒の選択（チェックボックス）は、選択UIを作る側
+  // （dishes.js の renderDishSelect / tavern.js の renderDrinkSelect）が
+  // 変更のたびに updateMenuPreview を呼ぶので、ここでは登録しない
 }
 
 async function initGame() {
