@@ -559,7 +559,6 @@ function loadGeneratedDishesFromState() {
       ingredientId: d.ingredientId || "",
       seasoningId: d.seasoningId || "",
       rarity: typeof d.rarity === "number" ? d.rarity : undefined,
-      consumption: isPlainObject(d.consumption) ? d.consumption : undefined,
       profit: typeof d.profit === "number" ? d.profit : undefined,
       tags: Array.isArray(d.tags)
         ? d.tags.filter(function (tag) {
@@ -612,7 +611,6 @@ function saveGame() {
         ingredientId: d.ingredientId || "",
         seasoningId: d.seasoningId || "",
         rarity: typeof d.rarity === "number" ? d.rarity : undefined,
-        consumption: isPlainObject(d.consumption) ? d.consumption : undefined,
         profit: typeof d.profit === "number" ? d.profit : undefined,
         tags: Array.isArray(d.tags) ? d.tags.slice() : [],
       };

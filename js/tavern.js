@@ -5,8 +5,8 @@
 
 // ===== 売上・利益 =====
 // 利益のルール：注文されたものだけ、そのまま利益になる（好物かどうかは金額に影響しない）。
-// 料理の利益は dishes.js の getDishProfit(dish)（レア度・消費から計算済み）。
-// 酒の利益は1杯あたりで、マスターの profit を使う（getDrinkProfit）。
+// 料理の利益は dishes.js の getDishProfit(dish)（レア度から計算済み）。
+// 酒の利益は、マスターの profit を使う（getDrinkProfit）。
 // 原価・仕入れ値は無く、売れた分だけ所持金が増える（資金はマイナスにならない）。
 // 1人の注文は来店時に1回だけ数える（talkTo では数えない）。
 // その日の合計は openTavern() でリセットし、endDay() で精算ログを出す。
@@ -52,8 +52,7 @@ function formatSales(sales) {
 
 // ===== その日の記録（品目別の売上・一般客） =====
 
-// 品目別の売上（営業結果の表に使う）。キー：種類＋品目ID＋実効単価
-// （定価と倍率適用後で単価が違うぶんは別の行になる）
+// 品目別の売上（営業結果の表に使う）。キー：種類＋品目ID＋単価
 var todaysItemSales = {};
 
 // その日に来た一般客（冒険者以外）の人数
@@ -65,12 +64,8 @@ function resetTodaysItemSales() {
 }
 
 // 売れた品目を1件ぶん記録する
-// amount を渡すと、その金額がこの1件の実効単価になる
-// （一般客の売上に倍率がかかっているとき用。件数はそのまま1件ぶん数える）
-// 集計は「品目 × 実効単価」単位で分ける：冒険者ぶん（定価）と一般客ぶん
-// （倍率適用後の金額）が同じ品目でも、単価が違えば別の行になる。
-// これで、どの行でも 単価 × 数量 ＝ 小計 が一致する。
-// 倍率が1の日は実効単価が定価と一致するので、行は従来通り品目ごとに1行になる
+// 集計は「品目 × 単価」単位で分けるので、どの行でも 単価 × 数量 ＝ 小計 が一致する。
+// amount を渡すと、その金額がこの1件の単価になる（通常は定価の unitProfit でよい）
 function recordItemSale(kind, item, unitProfit, amount) {
   const effectiveUnitProfit =
     typeof amount === "number" ? amount : unitProfit;
@@ -240,8 +235,10 @@ function formatOwnedDrinkSummary() {
     .join("\n");
 }
 
-// 酒の選択UI（チェックボックス）を、所持している種類で作り直す
-// 選択は最大で、今の増築段階で出せる種類数まで。選び直すたびにメニュー表示を更新する
+// 酒の選択UI（プルダウン）を、出せる種類数ぶん並べて作り直す
+// 各プルダウンの選択肢は「（出さない）」＋所持している種類すべて。
+// 他の枠で選択中の酒は、その枠では選べない（無効化する）ので、重複は起きない。
+// 選び直すたびにメニュー表示を更新する
 function renderDrinkSelect() {
   const owned = getOwnedDrinks();
   const slots = getDrinkServeSlots();
@@ -253,7 +250,7 @@ function renderDrinkSelect() {
     });
   });
   // 初回だけ、先頭の所持酒を既定で選んでおく
-  // （このあとプレイヤーが全部外したら、その日は酒を出さない扱いになる）
+  // （このあとプレイヤーが全部「出さない」にしたら、その日は酒を出さない扱いになる）
   if (!drinkSelectionInitialized) {
     drinkSelectionInitialized = true;
     if (selectedDrinkIds.length === 0 && owned.length > 0) {
@@ -278,51 +275,63 @@ function renderDrinkSelect() {
       const empty = document.createElement("p");
       empty.textContent = "持っている酒がありません。";
       box.appendChild(empty);
-    }
+    } else {
+      for (let slot = 0; slot < slots; slot++) {
+        const select = document.createElement("select");
+        select.className = "drink-slot-select";
 
-    owned.forEach(function (drink) {
-      const label = document.createElement("label");
-      label.className = "drink-option";
+        const noneOption = document.createElement("option");
+        noneOption.value = "";
+        noneOption.textContent = "（出さない）";
+        select.appendChild(noneOption);
 
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = selectedDrinkIds.includes(drink.id);
-      checkbox.addEventListener("change", function () {
-        if (checkbox.checked) {
-          const slots = getDrinkServeSlots();
-          // 上限に達していたら、最も古くに選んだ酒を外して新しい酒に置き換える
-          // （切り替えのために、先に今のチェックを外す必要はない）
-          while (
-            selectedDrinkIds.length >= slots &&
-            selectedDrinkIds.length > 0
+        owned.forEach(function (drink) {
+          const option = document.createElement("option");
+          option.value = drink.id;
+          option.textContent =
+            drink.name + "（利益 " + getDrinkProfit(drink) + "G）";
+          // 他の枠で選択中の酒は選べないようにする（この枠で選択中のものは除く）
+          if (
+            selectedDrinkIds.includes(drink.id) &&
+            selectedDrinkIds[slot] !== drink.id
           ) {
-            selectedDrinkIds.shift();
+            option.disabled = true;
           }
-          if (slots > 0) {
-            selectedDrinkIds.push(drink.id);
-          }
-        } else {
-          selectedDrinkIds = selectedDrinkIds.filter(function (id) {
-            return id !== drink.id;
-          });
-        }
-        updateMenuPreview();
-      });
+          select.appendChild(option);
+        });
 
-      const text = document.createElement("span");
-      text.textContent =
-        " " + drink.name + "（利益 " + getDrinkProfit(drink) + " G／杯）";
+        select.value = selectedDrinkIds[slot] || "";
+        select.addEventListener("change", function () {
+          setDrinkSlotSelection(slot, select.value);
+        });
 
-      label.appendChild(checkbox);
-      label.appendChild(text);
-      box.appendChild(label);
-    });
+        box.appendChild(select);
+      }
+    }
   }
 
   const detail = document.getElementById("drinkDetail");
   if (detail) {
     detail.textContent = formatOwnedDrinkSummary();
   }
+}
+
+// 酒の選択枠（slotIndex 番目）の選択を、drinkId（"" は「出さない」）に変える
+// 枠の並びは選択リストの並びに対応させる。空いた枠は詰める
+function setDrinkSlotSelection(slotIndex, drinkId) {
+  const next = selectedDrinkIds.slice();
+
+  while (next.length <= slotIndex) {
+    next.push("");
+  }
+  next[slotIndex] = drinkId;
+
+  selectedDrinkIds = next.filter(function (id) {
+    return id !== "";
+  });
+
+  renderDrinkSelect();
+  updateMenuPreview();
 }
 
 function drinkToText(drink) {
@@ -343,7 +352,7 @@ function drinkToText(drink) {
     "\n" +
     "利益：" +
     getDrinkProfit(drink) +
-    " G（1杯あたり）"
+    "G"
   );
 }
 
@@ -695,23 +704,15 @@ function showAdventurer(index) {
     hints.push(hint);
   }
 
+  // 反応文は短くまとめる（売上は冒険者の画面には出さず、1日のまとめでだけ見る）
   let reactionText =
     "【料理と酒の反応】\n" +
     adventurer.name +
-    buildReactionLine(evaluation, adventurer) +
-    (dishServed && chosenDish
-      ? "\n料理は「" + chosenDish.name + "」を頼んだ。"
-      : "") +
-    (drinkServed && chosenDrink
-      ? "\n酒は「" + chosenDrink.name + "」を頼んだ。"
-      : fallbackDrinkName
-        ? "\n" + fallbackDrinkName + "を渋々飲んでいる。"
-        : "") +
-    "\n\n【売上】" +
-    formatSales(sales) +
-    "（本日の合計 +" +
-    todaysSales.total +
-    " G）";
+    buildReactionLine(evaluation, adventurer, {
+      dishName: dishServed && chosenDish ? chosenDish.name : null,
+      drinkName: drinkServed && chosenDrink ? chosenDrink.name : null,
+      fallbackDrinkName: fallbackDrinkName,
+    });
 
   if (hints.length > 0) {
     reactionText +=
@@ -788,7 +789,7 @@ function showAdventurer(index) {
           ? " " + fallbackDrinkName + "を渋々飲んだ。"
           : "") +
       (evaluation.dishRarityBlocked
-        ? " 料理はレア度が足りず、注文されなかった。"
+        ? " 料理は庶民的すぎて、注文されなかった。"
         : "") +
       (evaluation.dishTagLove
         ? " 料理の特殊タグ「" + evaluation.dishTagLove + "」が大好きだった。"
@@ -805,8 +806,9 @@ function showAdventurer(index) {
     addLog(day + "日目：" + adventurer.name + "の好みの調査：" + hint.summary);
   });
 
-  // 冒険者同士の出来事（今日のペアの2人とも姿を見せたら、1日1回だけ発生する）
-  tryFirePairEvent(index);
+  // 冒険者同士の出来事は、全員と話し終わった時点で発生する
+  // （注文しなかった冒険者は、ここで対応が終わるので、その場合も判定する）
+  tryFirePairEvent();
 }
 
 function openTavern() {
@@ -888,7 +890,7 @@ function openTavern() {
       );
     }
 
-    // 冒険者同士の出来事の準備（来店者から2人を抽選し、一般客の売上倍率を戻す）
+    // 冒険者同士の出来事の準備（来店者から2人を抽選し、一般客への影響を初期状態に戻す）
     setupTodaysPair();
 
     // 全員のカードを初期状態に戻す
@@ -1078,6 +1080,9 @@ function talkTo(index) {
       shopRequest.deadlineTurns +
       "日）」";
   }
+
+  // 冒険者同士の出来事は、全員と話し終わった時点で発生する
+  tryFirePairEvent();
 }
 
 function nextAdventurer(index) {
@@ -1397,44 +1402,54 @@ function rollGeneralCustomerCount() {
   return Math.min(Math.max(rolled, floor), getGeneralCustomerCapacity());
 }
 
-// 一般客の対応：1人につき、出ている料理からランダムな1食、出ている酒からランダムな1杯
+// 一般客の対応：1人につき、出ている料理・酒それぞれを、確率で注文するかどうか決める
 // （料理・酒とも無制限に出せるので、売り切れはない）
-// 売上は冒険者と同じく、その場で所持金とその日の合計に足す。
-// ただし金額には、冒険者同士の出来事で決まった売上倍率（todaysGeneralSalesRate）がかかる：
-// 1件ごとに「利益 × 倍率」を四捨五入した金額を足す。
-// 売上表では、その金額が一般客ぶんの実効単価として冒険者ぶん（定価）と別の行になる
-// （recordItemSale が品目 × 実効単価で分けるため）。
-// 倍率が1でない日は、営業結果のまとめにもその旨が出る（buildDaySummary / renderDaySummary）。
+// 注文確率は通常 GENERAL_CUSTOMER_ORDER_CHANCE（料理・酒それぞれ独立）。
+// 冒険者同士の出来事の影響（todaysGeneralOrderEffect）：
+//   "down"（険悪な雰囲気）の日は確率が GENERAL_CUSTOMER_ORDER_CHANCE_DOWN に下がり、
+//   "double"（良い出来事）の日は料理・酒それぞれ2回判定し、
+//   2回とも当たれば2つ注文する（2食・2杯売れる）。
+// 金額に倍率はかからない（単価は定価のまま）。売上は冒険者と同じく、
+// その場で所持金とその日の合計に足す。
+// 注文確率の影響を受けた日は、営業結果のまとめにもその旨が出る
+// （buildDaySummary / renderDaySummary）。
 function processGeneralCustomers() {
   todaysGeneralCustomers = rollGeneralCustomerCount();
 
-  const rate =
-    typeof todaysGeneralSalesRate === "number" ? todaysGeneralSalesRate : 1;
+  const effect =
+    typeof todaysGeneralOrderEffect !== "undefined"
+      ? todaysGeneralOrderEffect
+      : null;
+  const chance =
+    effect === "down"
+      ? GENERAL_CUSTOMER_ORDER_CHANCE_DOWN
+      : GENERAL_CUSTOMER_ORDER_CHANCE;
+  const rolls = effect === "double" ? 2 : 1;
 
   const servedDrinks = getServedDrinks();
   const servedDishes = getServedDishes();
 
   for (let i = 0; i < todaysGeneralCustomers; i++) {
-    if (servedDishes.length > 0) {
-      const dish = pickRandom(servedDishes);
-      const profit = getDishProfit(dish);
-      const amount = Math.round(profit * rate);
-      money += amount;
-      todaysSales.dish += amount;
-      todaysSales.total += amount;
-      todaysSales.dishOrders++;
-      recordItemSale("dish", dish, profit, amount);
-    }
+    for (let r = 0; r < rolls; r++) {
+      if (servedDishes.length > 0 && Math.random() < chance) {
+        const dish = pickRandom(servedDishes);
+        const profit = getDishProfit(dish);
+        money += profit;
+        todaysSales.dish += profit;
+        todaysSales.total += profit;
+        todaysSales.dishOrders++;
+        recordItemSale("dish", dish, profit);
+      }
 
-    if (servedDrinks.length > 0) {
-      const drink = pickRandom(servedDrinks);
-      const profit = getDrinkProfit(drink);
-      const amount = Math.round(profit * rate);
-      money += amount;
-      todaysSales.drink += amount;
-      todaysSales.total += amount;
-      todaysSales.drinkOrders++;
-      recordItemSale("drink", drink, profit, amount);
+      if (servedDrinks.length > 0 && Math.random() < chance) {
+        const drink = pickRandom(servedDrinks);
+        const profit = getDrinkProfit(drink);
+        money += profit;
+        todaysSales.drink += profit;
+        todaysSales.total += profit;
+        todaysSales.drinkOrders++;
+        recordItemSale("drink", drink, profit);
+      }
     }
   }
 
@@ -1490,18 +1505,26 @@ function buildDaySummary() {
   }
 
   lines.push("合計売上　" + todaysSales.total + "G");
-  if (
-    typeof todaysGeneralSalesRate === "number" &&
-    todaysGeneralSalesRate !== 1
-  ) {
-    lines.push(
-      "一般客の売上倍率　×" +
-        todaysGeneralSalesRate +
-        "（冒険者同士の出来事の影響）",
-    );
+  const orderEffectNote = getGeneralOrderEffectNote();
+  if (orderEffectNote) {
+    lines.push(orderEffectNote);
   }
 
   return lines.join("\n");
+}
+
+// 一般客の注文への、冒険者同士の出来事の影響を表す注記を返す（影響が無い日は null）
+function getGeneralOrderEffectNote() {
+  if (
+    typeof todaysGeneralOrderEffect === "undefined" ||
+    !todaysGeneralOrderEffect
+  ) {
+    return null;
+  }
+
+  return todaysGeneralOrderEffect === "down"
+    ? "一般客の注文確率ダウン（冒険者同士の出来事の影響）"
+    : "一般客がよく注文する日だった（冒険者同士の出来事の影響）";
 }
 
 // 営業結果を、本物の表（HTMLテーブル）として表示する
@@ -1522,16 +1545,11 @@ function renderDaySummary(container) {
     "人";
   container.appendChild(visitors);
 
-  if (
-    typeof todaysGeneralSalesRate === "number" &&
-    todaysGeneralSalesRate !== 1
-  ) {
-    const rateNote = document.createElement("p");
-    rateNote.textContent =
-      "一般客の売上倍率　×" +
-      todaysGeneralSalesRate +
-      "（冒険者同士の出来事の影響）";
-    container.appendChild(rateNote);
+  const orderEffectNote = getGeneralOrderEffectNote();
+  if (orderEffectNote) {
+    const effectNote = document.createElement("p");
+    effectNote.textContent = orderEffectNote;
+    container.appendChild(effectNote);
   }
 
   const table = document.createElement("table");

@@ -5,8 +5,8 @@
 //
 // 流れ：
 //   1. 営業開始（openTavern）で、その日の来店者から2人を抽選する（setupTodaysPair）
-//   2. 2人とも姿を見せた（showAdventurer が両方終わった）時点で、1日1回だけ発生する
-//      （tryFirePairEvent。会話したかどうかは関係ない）
+//   2. その日の来客全員と話し終わった（対応が終わった）時点で、1日1回だけ発生する
+//      （tryFirePairEvent。tavern.js の talkTo／showAdventurer から呼ばれる）
 //   3. 判定：2人の「16項目」（種族・ランク・能力4種・志向2種・料理の好み4種・
 //      酒の好み4種）から5項目を抽選し、一致した項目数＋機嫌の補正で合計点を出す
 //        種族・志向：同じなら +1
@@ -17,12 +17,12 @@
 //        機嫌：2人とも良ければ +1、2人とも悪ければ -1、
 //              片方が良くてもう片方が悪ければ -2、それ以外は 0
 //   4. 結果：
-//        合計3点以上：良イベント（2人の友好度上昇／一般客の売上増加／評判上昇のどれか1つ）。
+//        合計3点以上：良イベント（2人の友好度上昇／一般客がよく注文する／評判上昇のどれか1つ）。
 //                     さらに、点が高いほど追加イベントが起きやすい
 //        合計2点   ：軽い挨拶だけ。効果なし
-//        合計1点以下：険悪な雰囲気。一般客の売上が減り、
+//        合計1点以下：険悪な雰囲気。一般客の注文確率が下がり、
 //                     点が低いほど悪い追加イベントが起きやすい
-// 一般客の売上倍率は todaysGeneralSalesRate に入り、endDay の一般客の精算
+// 一般客への影響は todaysGeneralOrderEffect に入り、その日の終わりの一般客の処理
 // （tavern.js の processGeneralCustomers）で使われる。
 // なお、出来事の文は「初対面」「久しぶり」のような、関係の状態に依存する
 // 言い回しを使わない（店主と冒険者の関係は、文の側では決めつけない）。
@@ -32,14 +32,13 @@
 // 今日のペア（adventurers の添字2つ）。来店者が2人未満の日は null
 var todaysPairIndexes = null;
 
-// ペアのうち、すでに姿を見せた冒険者（添字 → true）
-var todaysPairShown = {};
-
 // 今日の出来事が、すでに発生したか
 var todaysPairEventFired = false;
 
-// その日の一般客の売上倍率（冒険者同士の出来事で変わる。標準は1）
-var todaysGeneralSalesRate = 1;
+// その日の一般客の注文への影響（冒険者同士の出来事で変わる。標準は null）
+//   "down"  ：険悪な雰囲気で、注文確率が GENERAL_CUSTOMER_ORDER_CHANCE_DOWN に下がる
+//   "double"：良い出来事で、料理・酒それぞれ2回判定する（2回とも当たれば2つ注文）
+var todaysGeneralOrderEffect = null;
 
 // ===== 店主と冒険者の友好度 =====
 // state.adventurerFriendship に、冒険者IDごとに保存する（0〜100）。
@@ -254,11 +253,10 @@ function calculatePairScore(indexA, indexB, drawnDefs) {
 
 // ===== 今日のペアの抽選 =====
 
-// 営業開始時に呼ぶ。その日の来店者から2人を抽選し、売上倍率などを初期状態に戻す
+// 営業開始時に呼ぶ。その日の来店者から2人を抽選し、一般客への影響などを初期状態に戻す
 function setupTodaysPair() {
-  todaysGeneralSalesRate = 1;
+  todaysGeneralOrderEffect = null;
   todaysPairEventFired = false;
-  todaysPairShown = {};
   todaysPairIndexes = null;
 
   const visitors = Array.isArray(todaysVisitorIndexes)
@@ -468,9 +466,9 @@ function runPairEvent(indexA, indexB, drawnDefs) {
           "）",
       );
     } else if (main === "sales") {
-      todaysGeneralSalesRate = PAIR_GOOD_SALES_RATE;
+      todaysGeneralOrderEffect = "double";
       lines.push(
-        "楽しげな2人に釣られて、他の客も楽しんでいる。一般客の売上が増えそうだ。",
+        "楽しげな2人に釣られて、他の客も楽しんでいる。一般客がよく注文しそうだ。",
       );
     } else {
       reputation += 1;
@@ -498,9 +496,9 @@ function runPairEvent(indexA, indexB, drawnDefs) {
   } else if (total === 2) {
     lines.push("2人は軽く挨拶を交わしただけで、静かに飲んでいる。");
   } else {
-    todaysGeneralSalesRate = PAIR_BAD_SALES_RATE;
+    todaysGeneralOrderEffect = "down";
     lines.push(
-      "2人の間には険悪な雰囲気が漂っている。一般客の売上も減ってしまいそうだ。",
+      "2人の間には険悪な雰囲気が漂っている。一般客の注文も減ってしまいそうだ。",
     );
 
     // 悪い追加イベント：合計点が低いほど起きやすい
@@ -516,25 +514,23 @@ function runPairEvent(indexA, indexB, drawnDefs) {
   return { text: lines.join("\n"), total: total, score: score };
 }
 
-// 冒険者が姿を見せたときに呼ぶ（tavern.js の showAdventurer から）
-// ペアの2人とも姿を見せたら、出来事を1日1回だけ発生させる
+// その日の来客全員の対応が終わったときに呼ぶ（tavern.js の talkTo／showAdventurer から）
+// 全員と話し終わった時点で、出来事を1日1回だけ発生させる
+// （注文しなかった冒険者は会話がないので、来店時の対応が終わった時点で数える。
+//   一般客への影響は、その日の終わりの一般客処理に間に合う）
 // 結果は、今見せている冒険者の反応欄に追記し、記録にも出す
-function tryFirePairEvent(index) {
+function tryFirePairEvent() {
   if (!Array.isArray(todaysPairIndexes) || todaysPairEventFired) return;
-  if (!todaysPairIndexes.includes(index)) return;
+  if (handledCount < getTodaysVisitorCount()) return;
 
-  todaysPairShown[index] = true;
+  todaysPairEventFired = true;
 
   const indexA = todaysPairIndexes[0];
   const indexB = todaysPairIndexes[1];
 
-  if (!todaysPairShown[indexA] || !todaysPairShown[indexB]) return;
-
-  todaysPairEventFired = true;
-
   const result = runPairEvent(indexA, indexB);
 
-  const reaction = document.getElementById("reaction" + index);
+  const reaction = document.getElementById("reaction" + currentAdventurerIndex);
   if (reaction) {
     reaction.textContent += "\n\n" + result.text;
     reaction.hidden = false;

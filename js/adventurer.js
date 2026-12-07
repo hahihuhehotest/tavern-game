@@ -223,72 +223,98 @@ function getReactionToneText(kind, tone, fallback) {
 }
 
 // 来店時の反応の文（冒険者の名前のあとに続く）
-// 好物だったときの言い回しは、冒険者の性格の口調で変わる
-function buildReactionLine(evaluation, adventurer) {
+// 構成は短く：「料理の一言 → 酒は「○○」を頼んだ。→（好物なら）大のお気に入りのようだ。」
+// 好物だったときの言い回しは、冒険者の性格の口調で変わる。
+// 機嫌を匂わせる文（「話してくれそうだ」系）は入れない（機嫌の計算自体は別にある）。
+// served：{ dishName, drinkName, fallbackDrinkName }（注文した料理・酒の名前と、
+//   出ている酒が出なかったときの代わりの飲み物の名前。無いものは null）
+function buildReactionLine(evaluation, adventurer, served) {
   const tone = adventurer ? getPersonalityTone(adventurer) : null;
+  const dishName = served && served.dishName ? served.dishName : null;
+  const drinkName = served && served.drinkName ? served.drinkName : null;
+  const fallbackDrinkName =
+    served && served.fallbackDrinkName ? served.fallbackDrinkName : null;
+  const fallbackPart = fallbackDrinkName
+    ? fallbackDrinkName + "を渋々飲んでいる。"
+    : "";
+
   if (!evaluation.ordered) {
     if (evaluation.dishRarityBlocked) {
-      return "は料理の格が物足りないようで手をつけず、酒も口に合わなかったようだ。注文はしなかった。";
+      return (
+        "は料理は好みに合いそうだったが、庶民的すぎて注文しなかった。酒も口に合わなかったようだ。" +
+        fallbackPart
+      );
     }
 
     if (evaluation.dishTagHate) {
       return (
         "は料理の「" +
         evaluation.dishTagHate +
-        "」な味が苦手なようで、酒も口に合わなかったようだ。注文はしなかった。"
+        "」な味が苦手なようで、酒も口に合わなかったようだ。" +
+        fallbackPart
       );
     }
 
-    return "は料理も酒も口に合わなかったようだ。注文はせず、そっぽを向いている。";
+    return "は料理も酒も口に合わなかったようだ。" + fallbackPart;
   }
 
-  let dishText = "今日のメニューには惹かれなかったようだ";
+  const parts = [];
+  let favoriteMentioned = false;
+
+  // 料理の一言
   if (evaluation.dishRarityBlocked) {
-    dishText = "料理は好みに合いそうだったが、格が物足りないようで手をつけなかった";
+    parts.push("料理は好みに合いそうだったが、庶民的すぎて注文しなかった");
   } else if (evaluation.dishTagHate) {
-    dishText =
-      "料理の「" + evaluation.dishTagHate + "」な味が苦手で、手をつけなかった";
+    parts.push(
+      "料理の「" + evaluation.dishTagHate + "」な味が苦手で、注文しなかった",
+    );
   } else if (evaluation.dishOrdered) {
-    dishText = evaluation.dishTagLove
-      ? "料理の「" +
-        evaluation.dishTagLove +
-        "」な味が大のお気に入りで、目を輝かせている"
-      : evaluation.dishFavorite
-        ? getReactionToneText(
-            "dishFavorite",
-            tone,
-            "料理が大のお気に入りの様子だ",
-          )
-        : "料理を注文した";
+    if (evaluation.dishTagLove) {
+      parts.push(
+        "料理は「" +
+          dishName +
+          "」を頼んだ。「" +
+          evaluation.dishTagLove +
+          "」な味が大のお気に入りのようだ",
+      );
+      favoriteMentioned = true;
+    } else if (evaluation.dishFavorite) {
+      parts.push(
+        getReactionToneText(
+          "dishFavorite",
+          tone,
+          "料理を大のお気に入りの様子で食べている",
+        ),
+      );
+    } else if (dishName) {
+      parts.push("料理は「" + dishName + "」を頼んだ");
+    } else {
+      parts.push("料理を注文した");
+    }
+  } else {
+    parts.push("料理には惹かれなかったようだ");
   }
 
-  let drinkText = "今日の酒には惹かれなかったようだ";
-  if (evaluation.drinkOrdered) {
-    drinkText = evaluation.drinkFavorite
-      ? getReactionToneText(
-          "drinkFavorite",
-          tone,
-          "酒が大のお気に入りの様子だ",
-        )
-      : "酒を注文した";
+  // 酒の一言
+  if (evaluation.drinkOrdered && drinkName) {
+    parts.push("酒は「" + drinkName + "」を頼んだ");
+  } else if (fallbackDrinkName) {
+    parts.push(fallbackDrinkName + "を渋々飲んでいる");
+  } else {
+    parts.push("今日の酒には惹かれなかったようだ");
   }
 
-  const anyFavorite = evaluation.dishFavorite || evaluation.drinkFavorite;
+  // 好物なら、締めに一言（料理の一言ですでに触れているときは付けない）
+  if (
+    (evaluation.dishFavorite || evaluation.drinkFavorite) &&
+    !favoriteMentioned
+  ) {
+    parts.push(
+      getReactionToneText("favorite", tone, "大のお気に入りのようだ"),
+    );
+  }
 
-  return (
-    "は" +
-    dishText +
-    "。" +
-    drinkText +
-    "。" +
-    (anyFavorite
-      ? getReactionToneText(
-          "closingFavorite",
-          tone,
-          "上機嫌で、いろいろ話してくれそうだ。",
-        )
-      : "話しかけられそうだ。")
-  );
+  return "は" + parts.join("。") + "。";
 }
 
 // 今回の料理（または酒）で、まだ評価が分からない項目を返す
