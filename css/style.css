@@ -69,6 +69,10 @@ label {
   color: #79552b;
   line-height: 1.6;
 }
+#dishSelectBox h4 {
+  margin: 10px 0 2px;
+  color: #79552b;
+}
 .owned-summary {
   font-size: 13px;
   color: #79552b;
