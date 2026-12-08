@@ -388,6 +388,53 @@ label {
   margin: 8px 0 0;
 }
 
+/* ---------- 冒険者一覧の表（情報ビュー） ---------- */
+.roster-toggle-bar {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.roster-toggle-bar button.active {
+  background: linear-gradient(180deg, #f2b04a, #dd9426);
+  color: #2a1806;
+  border-color: #8a5a17;
+  font-weight: bold;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.roster-table th,
+.roster-table td {
+  border: 1px solid #5a3d1e;
+  padding: 4px 3px;
+  text-align: center;
+  line-height: 1.35;
+}
+.roster-table th {
+  background: #3a2410;
+  color: var(--heading);
+  white-space: nowrap;
+}
+.roster-table td.roster-name {
+  text-align: left;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.roster-pref-table td {
+  text-align: left;
+  vertical-align: top;
+  font-size: 12px;
+}
+.roster-pref-table td.roster-name {
+  font-size: 13px;
+}
+
 /* ---------- 記録（ログ）：夜の手帳 ---------- */
 #logSection {
   background: linear-gradient(180deg, #170e06, #120b06);
@@ -498,5 +545,15 @@ label {
   .summary-table th,
   .summary-table td {
     padding: 3px 6px;
+  }
+  .roster-table {
+    font-size: 12px;
+  }
+  .roster-table th,
+  .roster-table td {
+    padding: 3px 2px;
+  }
+  .roster-pref-table td {
+    font-size: 11px;
   }
 }
