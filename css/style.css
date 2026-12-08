@@ -162,6 +162,12 @@ label {
   color: #79552b;
   line-height: 1.6;
 }
+.action-note {
+  font-size: 12px;
+  color: #79552b;
+  line-height: 1.6;
+  margin: 8px 0 0;
+}
 
 #log {
   white-space: pre-line;
