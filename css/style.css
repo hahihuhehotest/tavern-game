@@ -141,6 +141,87 @@ h4 {
   margin: 12px 0 6px;
 }
 
+/* ---------- 保存とリセット（アコーディオン） ---------- */
+/* 普段は閉じておき、メイン画面の高さを節約する。<details> なので
+   section のパネルスタイルはこちらで付け直す */
+#systemSection {
+  background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
+  border: 1px solid var(--panel-border);
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+#systemSection summary {
+  font-family: var(--serif);
+  font-size: 20px;
+  letter-spacing: 0.05em;
+  color: var(--heading);
+  cursor: pointer;
+}
+#systemSection[open ] summary {
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(232, 163, 61, 0.35);
+}
+
+/* ---------- タブ（依頼状況・店の情報） ---------- */
+.tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.tab-bar button {
+  background: #2a1a0e;
+  color: #e8c98f;
+  border: 1px solid var(--panel-border);
+  font-weight: normal;
+  box-shadow: none;
+}
+.tab-bar button:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--accent);
+}
+.tab-bar button.active {
+  background: linear-gradient(180deg, #f2b04a, #dd9426);
+  color: #2a1806;
+  border-color: #8a5a17;
+  font-weight: bold;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* ---------- アコーディオン（details）の見出し ---------- */
+#ownedDishDetails {
+  margin: 12px 0;
+}
+#ownedDishDetails summary,
+.adventurer-info-details summary {
+  font-weight: bold;
+  color: var(--heading);
+  cursor: pointer;
+  margin: 8px 0;
+}
+#ownedDishDetails .info-box,
+.adventurer-info-details .info-box {
+  margin-top: 6px;
+}
+
+/* ---------- 冒険者一覧のページ送り ---------- */
+.roster-page-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.roster-page-label {
+  font-size: 14px;
+  color: var(--muted);
+}
+
 /* ---------- ボタン・入力 ---------- */
 button {
   padding: 12px 14px;
