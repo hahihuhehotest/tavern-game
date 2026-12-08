@@ -18,12 +18,12 @@
 //        料理・酒の好み：その項目で一番好きな値が同じで、2人とも評価点が
 //                        PAIR_FAVORITE_MIN_RATING 以上なら +1
 //                        （一番好きな値が同点で並ぶ場合は「一番好き」が定まらないので、一致にしない）
-//        機嫌：2人とも良ければ +1、2人とも悪ければ -1、
-//              片方が良くてもう片方が悪ければ -2、それ以外は 0
+//        機嫌：どちらか一方でも機嫌が良ければ +1、それ以外は 0
+//              （マイナス補正はなし。2026-12-08 分布調整のユーザー決定「候補A」）
 //   4. 結果：
-//        合計3点以上：良イベント（2人の友好度上昇／一般客がよく注文する／評判上昇のどれか1つ）。
+//        合計4点以上：良イベント（2人の友好度上昇／一般客がよく注文する／評判上昇のどれか1つ）。
 //                     さらに、点が高いほど追加イベントが起きやすい
-//        合計2点   ：軽い挨拶だけ。効果なし
+//        合計2〜3点：軽い挨拶だけ。効果なし
 //        合計1点以下：険悪な雰囲気。一般客の注文確率が下がり、
 //                     点が低いほど悪い追加イベントが起きやすい
 // 一般客への影響は todaysGeneralOrderEffect に入り、その日の終わりの一般客の処理
@@ -206,17 +206,12 @@ function scorePairCategory(def, adventurerA, adventurerB) {
 }
 
 // 2人の機嫌からの補正を返す
-// 2人とも良い → +1／2人とも悪い → -1／片方が良くてもう片方が悪い → -2／それ以外 → 0
+// どちらか一方でも機嫌が良い → +1／それ以外（両方とも普通以下、両方悪い場合を含む）→ 0
+// マイナス補正は一切なし（両方良い場合も +1 のまま）。
+// （2026-12-08：険悪が多すぎたため、分布調整のユーザー決定「候補A」でこの形に変更。
+//   従来は 両方良い +1／両方悪い -1／良×悪の混在 -2 だった）
 function getPairMoodModifier(moodA, moodB) {
-  if (moodA === "good" && moodB === "good") return 1;
-  if (moodA === "bad" && moodB === "bad") return -1;
-
-  if (
-    (moodA === "good" && moodB === "bad") ||
-    (moodA === "bad" && moodB === "good")
-  ) {
-    return -2;
-  }
+  if (moodA === "good" || moodB === "good") return 1;
 
   return 0;
 }
@@ -457,7 +452,7 @@ function runPairEvent(indexA, indexB, drawnDefs) {
       "点",
   );
 
-  if (total >= 3) {
+  if (total >= 4) {
     // 良イベント：主な効果を1つ抽選する
     const main = pickRandom(["friendship", "sales", "reputation"]);
 
@@ -480,10 +475,11 @@ function runPairEvent(indexA, indexB, drawnDefs) {
     }
 
     // 追加イベント：合計点が高いほど起きやすい
-    // （6項目化で合計の最大が7点になり、式のままだと125%を超えるため100%でキャップ）
+    // （2026-12-08 候補Aで良の閾値が4点になったため、起点を（合計−2）から
+    //   （合計−3）に変更：4点→25%、5点→50%、6点→75%、7点→100%。100%でキャップ）
     const chance = Math.min(
       1,
-      (total - 2) * PAIR_ADDITIONAL_CHANCE_PER_POINT,
+      (total - 3) * PAIR_ADDITIONAL_CHANCE_PER_POINT,
     );
     const matchedDefs = score.drawn
       .filter(function (entry) {
@@ -501,7 +497,7 @@ function runPairEvent(indexA, indexB, drawnDefs) {
         lines,
       );
     }
-  } else if (total === 2) {
+  } else if (total >= 2) {
     lines.push("2人は軽く挨拶を交わしただけで、静かに飲んでいる。");
   } else {
     todaysGeneralOrderEffect = "down";
@@ -555,9 +551,9 @@ function tryFirePairEvent() {
 
   // 出来事の要点をテロップでも知らせる
   const pairTone =
-    result.total >= 3
+    result.total >= 4
       ? "が意気投合した"
-      : result.total === 2
+      : result.total >= 2
         ? "が挨拶を交わした"
         : "の間が険悪になった";
   pushTelop(
