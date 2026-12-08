@@ -475,7 +475,7 @@ function renderAdventurers() {
   updateHandledCount();
 
   document.getElementById("allTalkedMessage").textContent =
-    "今日の冒険者" + adventurers.length +
+    "今日の冒険者" + getTodaysVisitorCount() +
     "人への対応が終わりました。営業を終了できます。";
 }
 
