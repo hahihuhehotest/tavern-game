@@ -44,35 +44,24 @@
       });
     </script>
 
-    <!-- 営業結果の表用（css/style.css に移してもよい） -->
-    <style>
-      .summary-table {
-        border-collapse: collapse;
-        margin: 8px 0;
-      }
-      .summary-table th,
-      .summary-table td {
-        border: 1px solid #999;
-        padding: 2px 10px;
-      }
-      .summary-table td.num,
-      .summary-table th.num {
-        text-align: right;
-      }
-    </style>
+    <!-- 営業結果の表（.summary-table）のスタイルは css/style.css に移設した -->
   </head>
   <body>
     <p id="fatalError" class="error" hidden></p>
 
-    <h1>酒場経営ゲーム</h1>
-    <p id="versionLabel"></p>
+    <header id="gameHeader">
+      <h1>酒場経営ゲーム</h1>
+      <p id="versionLabel"></p>
+      <div class="status-strip">
+        <p>日数：<span id="day">1</span>日目</p>
+        <p>所持金：<span id="money">1000</span> G</p>
+        <p>評判：<span id="reputation">0</span></p>
+        <p>現在の場面：<span id="phase" class="status">読み込み中</span></p>
+      </div>
+    </header>
 
-    <section>
-      <h2>酒場の状態</h2>
-      <p>日数：<span id="day">1</span>日目</p>
-      <p>所持金：<span id="money">1000</span> G</p>
-      <p>評判：<span id="reputation">0</span></p>
-      <p>現在の場面：<span id="phase" class="status">読み込み中</span></p>
+    <section id="systemSection">
+      <h2>保存とリセット</h2>
       <p id="saveStatus" class="save-status">
         ゲームの状態は、自動で保存されます。
       </p>
@@ -254,7 +243,7 @@
       </button>
     </section>
 
-    <section>
+    <section id="logSection">
       <h2>記録</h2>
       <div id="log">ゲームを開始しました。</div>
     </section>
