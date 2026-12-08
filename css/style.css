@@ -27,6 +27,7 @@ select {
   margin: 8px 0 16px;
 }
 button:disabled { opacity: 0.45; }
+select:disabled { opacity: 0.45; }
 label {
   display: block;
   font-weight: bold;
