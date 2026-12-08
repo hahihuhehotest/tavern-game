@@ -36,9 +36,6 @@ function renderMorningActions() {
 function morning(action) {
   if (phase !== "morning") return;
 
-  document.getElementById("morningResult").textContent =
-    "「" + action.label + "」を選びました。";
-
   // 朝の行動ではお金も評判も増えない（テスト仕様だったボーナスは廃止。2026-12-05）
   addLog(day + "日目：朝の行動「" + action.label + "」。");
 
@@ -350,8 +347,25 @@ function chooseMarketOption(option) {
 
     // 買い物のついでに聞いた噂話で、地方の情報が少し集まる（regions.js）
     message += "\n" + applyMarketRumor();
+
+    // 手に入れたものはテロップでも知らせる（詳細は市場画面の結果と記録に残る）
+    if (bought) {
+      pushTelop(
+        bought.kind === "drinks"
+          ? "市場で新しい酒「" + bought.item.name + "」を手に入れた"
+          : "市場で" +
+              bought.kindLabel +
+              "「" +
+              bought.item.name +
+              "」を手に入れた",
+      );
+    }
   } else if (option.id === "gossip") {
     message = listenToGossip();
+
+    if (!message.includes("聞けなかった")) {
+      pushTelop("世間話で、冒険者の情報が1つ分かった");
+    }
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";
   }
@@ -435,6 +449,11 @@ function chooseCommerceOption(option) {
   if (option.id === "buyInfo") {
     // 地方の情報を買う（お金が足りなければ何も消費しない。regions.js）
     message = buyRegionInfo();
+
+    // 買えたときだけ、要点をテロップでも知らせる
+    if (message.startsWith("商会で情報を買った")) {
+      pushTelop(message.split("。")[0] + "。");
+    }
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";
   }

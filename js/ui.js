@@ -56,24 +56,26 @@ function updateStatus() {
     renderMorningActions();
   }
 
-  // 依頼一覧（朝の行動と営業準備の画面に出す）
+  // 依頼一覧（「依頼状況」のビューに出す）
   renderQuestStock(document.getElementById("questStockMorning"));
-  renderQuestStock(document.getElementById("questStockPrep"));
 
-  // 進行中の依頼（朝の行動と営業準備の画面に出す）
+  // 進行中の依頼（「依頼状況」のビューに出す）
   renderActiveQuests(document.getElementById("activeQuestsMorning"));
-  renderActiveQuests(document.getElementById("activeQuestsPrep"));
 
-  // 店主への依頼（朝の行動と営業準備の画面に出す）と、今日の達成イベント
+  // 店主への依頼（「依頼状況」のビューに出す）と、今日の達成イベント
   renderShopRequests(document.getElementById("shopRequestsMorning"));
-  renderShopRequests(document.getElementById("shopRequestsPrep"));
   renderShopRequestEvents();
 
   // 冒険中の中間イベントの「その頃」シーン（営業準備の画面に出す）
   renderRoadEventScenes();
 
-  // 地域情報（開いたままのものがあれば、最新の内容で描き直す）
+  // 地域情報（「世界の情報」のビューの内容を最新の状態に保つ）
   refreshOpenRegionInfos();
+
+  // テロップ：フェイズが変わったら、そのフェイズ分のアナウンスに切り替える。
+  // 増築が可能になったら、その旨もアナウンスする
+  syncTelopPhase();
+  checkExpansionTelop();
 
   saveGame();
 }
@@ -475,4 +477,418 @@ function renderAdventurers() {
   document.getElementById("allTalkedMessage").textContent =
     "今日の冒険者" + adventurers.length +
     "人への対応が終わりました。営業を終了できます。";
+}
+
+// ===== テロップ（メイン画面先頭の簡易アナウンス） =====
+// 出来事は pushTelop(text) で登録する。アナウンスはフェイズごとに貯まり、
+// フェイズが変わるとそのフェイズ分に切り替わる（updateStatus が連動）。
+// 複数件あるときは TELOP_ROTATE_MS ごとに順に切り替えて表示し、
+// 1件だけなら静止する。何も無いときは、その場面の案内文を出す。
+// 詳しい内容は記録（ログ）に残る前提で、テロップは要点だけにする。
+
+const TELOP_ROTATE_MS = 4000;
+
+var telopBuckets = {};
+var telopPhase = null;
+var telopIndex = 0;
+var telopTimer = null;
+// 増築可能のアナウンスを出した増築段階（状態が変わるたびに出し直さないため）
+var telopExpansionStage = -1;
+
+const TELOP_GUIDES = {
+  morning: "朝の行動を選んでください",
+  cooking: "仕込みをしましょう",
+  market: "市場に来ています",
+  commerce: "商会に来ています",
+  preparation: "営業の準備をしましょう",
+  tavern: "営業中です"
+};
+
+function getTelopBucket(phaseName) {
+  if (!telopBuckets[phaseName]) {
+    telopBuckets[phaseName] = [];
+  }
+  return telopBuckets[phaseName];
+}
+
+// アナウンスを1件登録する（今のフェイズ分に貯まる。同文は重ねない）
+function pushTelop(text) {
+  if (!text) return;
+
+  const bucket = getTelopBucket(phase);
+  if (bucket.includes(text)) return;
+  bucket.push(text);
+
+  if (telopPhase === phase) {
+    renderTelop();
+  }
+}
+
+// 表示中のフェイズのアナウンス一覧を返す
+function getCurrentTelopItems() {
+  return getTelopBucket(telopPhase || phase);
+}
+
+function renderTelop() {
+  const textEl = document.getElementById("telopText");
+  if (!textEl) return;
+
+  const items = getCurrentTelopItems();
+
+  if (items.length === 0) {
+    textEl.textContent = TELOP_GUIDES[telopPhase || phase] || "";
+  } else {
+    if (telopIndex >= items.length) {
+      telopIndex = 0;
+    }
+    textEl.textContent = items[telopIndex];
+  }
+
+  restartTelopTimer(items.length);
+}
+
+function restartTelopTimer(itemCount) {
+  if (telopTimer !== null) {
+    clearInterval(telopTimer);
+    telopTimer = null;
+  }
+
+  if (itemCount > 1) {
+    telopTimer = setInterval(advanceTelop, TELOP_ROTATE_MS);
+  }
+}
+
+// テロップを次のアナウンスに進める（タイマーから呼ばれる）
+function advanceTelop() {
+  const items = getCurrentTelopItems();
+  if (items.length <= 1) return;
+
+  telopIndex = (telopIndex + 1) % items.length;
+
+  const textEl = document.getElementById("telopText");
+  if (textEl) {
+    textEl.textContent = items[telopIndex];
+  }
+}
+
+// フェイズが変わっていたら、表示をそのフェイズ分に切り替える
+function syncTelopPhase() {
+  if (telopPhase !== phase) {
+    telopPhase = phase;
+    telopIndex = 0;
+  }
+  renderTelop();
+}
+
+// 日が変わったら、アナウンスは貯め直す（endDay / skipDay から呼ばれる）
+function resetTelopForNewDay() {
+  telopBuckets = {};
+  telopIndex = 0;
+  telopExpansionStage = -1;
+}
+
+// 増築が可能になったら、1回だけアナウンスする（updateStatus から呼ばれる）
+function checkExpansionTelop() {
+  if (
+    typeof canExpand !== "function" ||
+    typeof getExpansionStage !== "function"
+  ) {
+    return;
+  }
+
+  const stage = getExpansionStage();
+
+  if (canExpand()) {
+    if (telopExpansionStage !== stage) {
+      telopExpansionStage = stage;
+      pushTelop("増築が可能になりました（営業準備の画面で増築できます）");
+    }
+  } else if (telopExpansionStage === stage) {
+    // いったん不可能に戻ったら、次に可能になったときにまた知らせる
+    telopExpansionStage = -1;
+  }
+}
+
+// ===== ビュー切り替え（下部固定ナビ） =====
+// 画面は「メイン（フェイズごとの進行画面）」と4つの情報ビューを
+// 排他表示にする。情報ビューを開いても、ゲームの状態やフェイズ進行には
+// 影響しない（メインに戻れば、進行画面がそのまま出る）。
+
+var currentView = "main";
+
+const VIEW_CONTAINER_IDS = {
+  main: "viewMain",
+  quests: "viewQuests",
+  shop: "viewShop",
+  adventurers: "viewAdventurers",
+  world: "viewWorld"
+};
+
+function showView(viewName) {
+  if (!VIEW_CONTAINER_IDS[viewName]) {
+    viewName = "main";
+  }
+  currentView = viewName;
+
+  Object.keys(VIEW_CONTAINER_IDS).forEach(function(name) {
+    const el = document.getElementById(VIEW_CONTAINER_IDS[name]);
+    if (el) {
+      el.hidden = name !== viewName;
+    }
+  });
+
+  // ナビのアクティブ表示を連動させる
+  document
+    .querySelectorAll("#bottomNav [data-view]")
+    .forEach(function(button) {
+      button.classList.toggle(
+        "active",
+        button.getAttribute("data-view") === viewName
+      );
+    });
+
+  // 情報ビューは、開くたびに最新の内容で描き直す
+  if (viewName === "shop") {
+    renderShopInfo();
+  } else if (viewName === "adventurers") {
+    renderAdventurerRoster();
+  } else if (viewName === "world") {
+    renderRegionInfo(document.getElementById("regionInfoView"));
+  }
+
+  window.scrollTo(0, 0);
+}
+
+// ===== 店の情報のビュー =====
+// 店の規模（増築段階）と、所持している食材・調味料・酒・料理の一覧。
+
+function createShopInfoBox(lines) {
+  const box = document.createElement("div");
+  box.className = "info-box";
+  box.textContent = lines.join("\n");
+  return box;
+}
+
+function renderShopInfo() {
+  const container = document.getElementById("shopInfoContent");
+  if (!container) return;
+  container.replaceChildren();
+
+  // 店の規模（増築の段階）
+  const scaleHeading = document.createElement("h3");
+  scaleHeading.textContent = "店の規模";
+  container.appendChild(scaleHeading);
+
+  const stage = getExpansionStage();
+  const current = getExpansionStageDef();
+  const next = getNextExpansionStageDef();
+
+  const scaleLines = [
+    "現在の広さ：段階" +
+      stage +
+      "（料理 " +
+      current.dishSlots +
+      "種類・酒 " +
+      current.drinkSlots +
+      "種類まで出せる／一般客のキャパ " +
+      current.capacity +
+      "人）"
+  ];
+
+  if (next) {
+    scaleLines.push(
+      "次の増築（段階" +
+        (stage + 1) +
+        "）：料理 " +
+        next.dishSlots +
+        "種類・酒 " +
+        next.drinkSlots +
+        "種類／一般客のキャパ " +
+        next.capacity +
+        "人　必要：評判 " +
+        next.requiredReputation +
+        " 以上・費用 " +
+        next.cost +
+        " G（増築は営業準備の画面で行えます）"
+    );
+  } else {
+    scaleLines.push("最大まで増築済みです。");
+  }
+
+  container.appendChild(createShopInfoBox(scaleLines));
+
+  // 所持している食材（種類ごとに、レア度付き）
+  const ingredientHeading = document.createElement("h3");
+  ingredientHeading.textContent =
+    "食材（" + ownedIngredientIds.length + " / " + ingredients.length + "種）";
+  container.appendChild(ingredientHeading);
+
+  const ingredientLines = [];
+
+  INGREDIENT_FILES.forEach(function(def) {
+    const items = ingredients.filter(function(item) {
+      return item.main === def.main && ownedIngredientIds.includes(item.id);
+    });
+
+    if (items.length > 0) {
+      ingredientLines.push(
+        "【" +
+          def.main +
+          "】" +
+          items
+            .map(function(item) {
+              return item.name + "（レア度" + item.rarity + "）";
+            })
+            .join("、")
+      );
+    }
+  });
+
+  container.appendChild(
+    createShopInfoBox(
+      ingredientLines.length > 0
+        ? ingredientLines
+        : ["（まだ食材がありません）"]
+    )
+  );
+
+  // 所持している調味料（確定させる項目ごとに、レア度付き）
+  const seasoningHeading = document.createElement("h3");
+  seasoningHeading.textContent =
+    "調味料（" + ownedSeasoningIds.length + " / " + seasonings.length + "種）";
+  container.appendChild(seasoningHeading);
+
+  const seasoningLines = [];
+
+  SEASONING_FILES.forEach(function(def) {
+    const items = seasonings.filter(function(item) {
+      return item.field === def.field && ownedSeasoningIds.includes(item.id);
+    });
+
+    if (items.length > 0) {
+      seasoningLines.push(
+        "【" +
+          def.label +
+          "】" +
+          items
+            .map(function(item) {
+              return item.name + "（レア度" + item.rarity + "）";
+            })
+            .join("、")
+      );
+    }
+  });
+
+  container.appendChild(
+    createShopInfoBox(
+      seasoningLines.length > 0
+        ? seasoningLines
+        : ["（まだ調味料がありません）"]
+    )
+  );
+
+  // 所持している酒（種類ごとに、レア度と利益）
+  const ownedDrinks = getOwnedDrinks();
+
+  const drinkHeading = document.createElement("h3");
+  drinkHeading.textContent = "酒（" + ownedDrinks.length + "種）";
+  container.appendChild(drinkHeading);
+
+  container.appendChild(
+    createShopInfoBox(
+      ownedDrinks.length > 0
+        ? ownedDrinks.map(function(drink) {
+            return (
+              "・" +
+              drink.name +
+              "（レア度" +
+              drink.rarity +
+              "・利益" +
+              drink.profit +
+              " G）"
+            );
+          })
+        : ["（まだ酒がありません）"]
+    )
+  );
+
+  // 所持している料理（食材の種類ごとに、レア度・利益・タグ）
+  const ownedDishes = getOwnedDishes();
+
+  const dishHeading = document.createElement("h3");
+  dishHeading.textContent = "料理（" + ownedDishes.length + "品）";
+  container.appendChild(dishHeading);
+
+  if (ownedDishes.length === 0) {
+    container.appendChild(createShopInfoBox(["（まだ料理がありません）"]));
+  } else {
+    const dishLines = [];
+
+    groupDishesByMain(ownedDishes).forEach(function(group) {
+      dishLines.push("【" + group.label + "】");
+      group.items.forEach(function(dish) {
+        let line =
+          "・" +
+          dish.name +
+          "（レア度" +
+          getDishRarity(dish) +
+          "・利益" +
+          getDishProfit(dish) +
+          " G）";
+        if (Array.isArray(dish.tags) && dish.tags.length > 0) {
+          line += "　タグ：" + dish.tags.join("、");
+        }
+        dishLines.push(line);
+      });
+    });
+
+    container.appendChild(createShopInfoBox(dishLines));
+  }
+}
+
+// ===== 冒険者の情報のビュー =====
+// ロスター全員の詳細を一覧で出す（営業中の来客カードとは別の一覧）。
+// 詳細の中身は、既存の情報パネル（renderAdventurerInfo）をそのまま使う。
+
+function renderAdventurerRoster() {
+  const container = document.getElementById("adventurerRosterList");
+  if (!container) return;
+  container.replaceChildren();
+
+  adventurers.forEach(function(adventurer) {
+    const card = document.createElement("div");
+    card.className = "adventurer";
+
+    const heading = document.createElement("h3");
+    heading.textContent = adventurer.name;
+    card.appendChild(heading);
+
+    const race = document.createElement("p");
+    race.textContent = "種族：" + adventurer.race;
+    card.appendChild(race);
+
+    // 依頼に出ている冒険者は、その旨と依頼名・残りを出す
+    if (isAdventurerOnQuest(adventurer.id)) {
+      const active = getActiveQuests().find(function(entry) {
+        return entry.adventurerId === adventurer.id;
+      });
+
+      const questLine = document.createElement("p");
+      questLine.className = "progress";
+      questLine.textContent =
+        "依頼中：" +
+        (active && active.quest ? active.quest.name : "依頼") +
+        (active && typeof active.remainingTurns === "number"
+          ? "（残り" + active.remainingTurns + "ターン）"
+          : "");
+      card.appendChild(questLine);
+    }
+
+    const info = document.createElement("div");
+    info.className = "info-box";
+    renderAdventurerInfo(adventurer, info);
+    card.appendChild(info);
+
+    container.appendChild(card);
+  });
 }

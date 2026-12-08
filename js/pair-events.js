@@ -538,6 +538,21 @@ function tryFirePairEvent() {
 
   addLog(day + "日目：" + result.text.split("\n").join(" "));
 
+  // 出来事の要点をテロップでも知らせる
+  const pairTone =
+    result.total >= 3
+      ? "が意気投合した"
+      : result.total === 2
+        ? "が挨拶を交わした"
+        : "の間が険悪になった";
+  pushTelop(
+    "冒険者同士の出来事：" +
+      adventurers[indexA].name +
+      "と" +
+      adventurers[indexB].name +
+      pairTone,
+  );
+
   // 情報交換で好みが判明した場合に備えて、2人の情報を描き直す
   [indexA, indexB].forEach(function (i) {
     const info = document.getElementById("info" + i);

@@ -547,10 +547,16 @@ function processDailyQuests() {
   state.questProcessedDay = day;
 
   tickQuestDeadlines();
-  addDailyQuests();
+  const addedDaily = addDailyQuests();
 
   // 低ランクの依頼の保証（ストック上限の枠の外で補充する）
-  ensureGuaranteedLowRankQuests();
+  const addedGuaranteed = ensureGuaranteedLowRankQuests();
+
+  // 新しい依頼が届いたら、テロップで知らせる
+  const addedCount = addedDaily.length + addedGuaranteed.length;
+  if (addedCount > 0) {
+    pushTelop("新しい依頼が" + addedCount + "件追加された");
+  }
 
   saveGame();
 }
@@ -1553,7 +1559,26 @@ outcome.label +
 stillActive.push(active);
 } else {
 // 最終ターン：結果を判定する（stillActive に入れないことで一覧から外れる）
-resolveQuest(active);
+const outcome = resolveQuest(active);
+
+// 結果をテロップで知らせる
+const resolvedAdventurer = adventurers.find(function (a) {
+return a.id === active.adventurerId;
+});
+const resultLabel =
+outcome.result === "great"
+? "大成功"
+: outcome.result === "success"
+? "成功"
+: "未達成";
+pushTelop(
+(resolvedAdventurer? resolvedAdventurer.name: active.adventurerId) +
+"の依頼「" +
+active.quest.name +
+"」は" +
+resultLabel +
+"に終わった",
+);
 }
 });
 

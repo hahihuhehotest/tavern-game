@@ -663,8 +663,8 @@ function skipDay() {
   handledCount = 0;
   currentAdventurerIndex = 0;
 
-  document.getElementById("morningResult").textContent =
-    "今日の行動を選んでください。";
+  // 新しい朝はテロップのアナウンスを貯め直す
+  resetTelopForNewDay();
 
   clearPrepMessage();
 
@@ -1756,15 +1756,20 @@ function endDay() {
   renderDaySummary(document.getElementById("daySummary"));
 
   const finishedDay = day;
+  const finishedTotal = todaysSales.total;
 
   day++;
   phase = "morning";
   handledCount = 0;
   currentAdventurerIndex = 0;
 
+  // 新しい朝はテロップのアナウンスを貯め直し、昨日の売上を伝える
+  resetTelopForNewDay();
+  pushTelop(
+    finishedDay + "日目の売上は、合計 +" + finishedTotal + " Gでした",
+  );
+
   // 次の朝の画面にも、表で結果を残す
-  document.getElementById("morningResult").textContent =
-    "【" + finishedDay + "日目の営業結果】\n今日の行動を選んでください。";
   renderDaySummary(document.getElementById("morningSummary"));
 
   addLog(day + "日目：新しい朝を迎えました。");

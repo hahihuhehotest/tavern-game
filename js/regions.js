@@ -542,10 +542,8 @@ function toggleRegionInfo(targetId) {
   }
 }
 
-// 開いたままの地域情報があれば、最新の内容で描き直す
+// 「世界の情報」のビューの地域情報を、最新の内容で描き直す
 function refreshOpenRegionInfos() {
-  ["regionInfoMorning", "regionInfoPrep"].forEach(function (id) {
-    const el = document.getElementById(id);
-    if (el && !el.hidden) renderRegionInfo(el);
-  });
+  const el = document.getElementById("regionInfoView");
+  if (el) renderRegionInfo(el);
 }

@@ -279,6 +279,8 @@ function maybeCreateAdventurerRequest(adventurer) {
       "が届いた。",
   );
 
+  pushTelop(adventurer.name + "から店主への依頼が届いた");
+
   return request;
 }
 
@@ -344,6 +346,8 @@ function processDailyShopRequests() {
           shopRequestToText(request) +
           "が届いた。",
       );
+
+      pushTelop(request.requesterName + "から店主への依頼が届いた");
     }
   }
 
@@ -433,6 +437,13 @@ function processShopRequestsForServedDish(dish) {
     messages.push(message);
     shopRequestEvents.push({ day: day, text: message });
     addLog(day + "日目：" + message);
+
+    pushTelop(
+      request.requesterName +
+        "の店主への依頼を達成した（報酬 " +
+        reward +
+        "G）",
+    );
   });
 
   if (messages.length > 0) {

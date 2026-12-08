@@ -10,21 +10,14 @@ function setupEventListeners() {
     .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
 
-  // 地域情報を見るボタン（朝の行動・営業準備）
-  const regionMorningButton = document.getElementById(
-    "showRegionInfoMorningButton",
-  );
-  if (regionMorningButton) {
-    regionMorningButton.addEventListener("click", function () {
-      toggleRegionInfo("regionInfoMorning");
+  // 下部固定ナビ（ビュー切り替え。どのフェイズでも押せる）
+  document
+    .querySelectorAll("#bottomNav [data-view]")
+    .forEach(function (button) {
+      button.addEventListener("click", function () {
+        showView(button.getAttribute("data-view"));
+      });
     });
-  }
-  const regionPrepButton = document.getElementById("showRegionInfoPrepButton");
-  if (regionPrepButton) {
-    regionPrepButton.addEventListener("click", function () {
-      toggleRegionInfo("regionInfoPrep");
-    });
-  }
 
   // 仕込み
   document.getElementById("cookButton").addEventListener("click", cookDish);
