@@ -60,6 +60,14 @@
       </div>
     </header>
 
+    <!-- ===== メインのビュー（フェイズごとの進行画面） ===== -->
+    <div id="viewMain">
+    <!-- テロップ（簡易アナウンスの帯。メイン画面の先頭に常に出す） -->
+    <div id="telopBar">
+      <span id="telopLabel">お知らせ</span>
+      <p id="telopText"></p>
+    </div>
+
     <section id="systemSection">
       <h2>保存とリセット</h2>
       <p id="saveStatus" class="save-status">
@@ -84,22 +92,7 @@
       <h2>朝の行動</h2>
       <p>今日の行動を1つ選んでください。</p>
       <div id="morningActions"></div>
-      <p id="morningResult">今日の行動を選んでください。</p>
       <div id="morningSummary" class="info-box" hidden></div>
-
-      <button id="showRegionInfoMorningButton" type="button">
-        地域情報を見る
-      </button>
-      <div id="regionInfoMorning" class="info-box" hidden></div>
-
-      <h3>依頼一覧</h3>
-      <div id="questStockMorning" class="info-box"></div>
-
-      <h3>進行中の依頼</h3>
-      <div id="activeQuestsMorning" class="info-box"></div>
-
-      <h3>店主への依頼</h3>
-      <div id="shopRequestsMorning" class="info-box"></div>
     </section>
 
     <section id="cookingSection" hidden>
@@ -197,20 +190,6 @@
       <h4>持っている酒</h4>
       <div id="drinkDetail" class="info-box"></div>
 
-      <h3>依頼一覧</h3>
-      <div id="questStockPrep" class="info-box"></div>
-
-      <h3>進行中の依頼</h3>
-      <div id="activeQuestsPrep" class="info-box"></div>
-
-      <h3>店主への依頼</h3>
-      <div id="shopRequestsPrep" class="info-box"></div>
-
-      <button id="showRegionInfoPrepButton" type="button">
-        地域情報を見る
-      </button>
-      <div id="regionInfoPrep" class="info-box" hidden></div>
-
       <h3>本日のメニュー</h3>
       <div id="menuPreview" class="menu-box"></div>
       <button id="openTavernButton" type="button">
@@ -247,6 +226,48 @@
       <h2>記録</h2>
       <div id="log">ゲームを開始しました。</div>
     </section>
+    </div><!-- /viewMain -->
+
+    <!-- ===== 依頼状況のビュー ===== -->
+    <section id="viewQuests" hidden>
+      <h2>依頼状況</h2>
+
+      <h3>依頼一覧</h3>
+      <div id="questStockMorning" class="info-box"></div>
+
+      <h3>進行中の依頼</h3>
+      <div id="activeQuestsMorning" class="info-box"></div>
+
+      <h3>店主への依頼</h3>
+      <div id="shopRequestsMorning" class="info-box"></div>
+    </section>
+
+    <!-- ===== 店の情報のビュー ===== -->
+    <section id="viewShop" hidden>
+      <h2>店の情報</h2>
+      <div id="shopInfoContent"></div>
+    </section>
+
+    <!-- ===== 冒険者の情報のビュー ===== -->
+    <section id="viewAdventurers" hidden>
+      <h2>冒険者の情報</h2>
+      <div id="adventurerRosterList"></div>
+    </section>
+
+    <!-- ===== 世界の情報のビュー ===== -->
+    <section id="viewWorld" hidden>
+      <h2>世界の情報</h2>
+      <div id="regionInfoView" class="info-box"></div>
+    </section>
+
+    <!-- ===== 下部固定ナビ（どの画面からでも押せる） ===== -->
+    <nav id="bottomNav">
+      <button type="button" data-view="quests">依頼状況</button>
+      <button type="button" data-view="shop">店の情報</button>
+      <button type="button" data-view="main" class="active">メイン</button>
+      <button type="button" data-view="adventurers">冒険者の情報</button>
+      <button type="button" data-view="world">世界の情報</button>
+    </nav>
 
     <!-- 読み込むファイルの一覧（ファイルを足したときは、ここに足す。順番に読み込まれる） -->
     <script>
