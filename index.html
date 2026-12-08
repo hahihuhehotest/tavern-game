@@ -68,15 +68,16 @@
       <p id="telopText"></p>
     </div>
 
-    <section id="systemSection">
-      <h2>保存とリセット</h2>
+    <!-- 保存とリセットは普段は閉じたアコーディオンにして、メイン画面の高さを節約する -->
+    <details id="systemSection">
+      <summary>保存とリセット</summary>
       <p id="saveStatus" class="save-status">
         ゲームの状態は、自動で保存されます。
       </p>
       <button onclick="resetKnowledge()">調査情報をリセット</button>
       <button onclick="resetOwnedItems()">所持品をリセット</button>
       <button onclick="resetAllGame()">最初からやり直す</button>
-    </section>
+    </details>
 
     <section id="loadError" hidden>
       <h2>データの読み込みに失敗しました</h2>
@@ -129,8 +130,11 @@
         </div>
       </div>
 
-      <h3>手持ちの料理</h3>
-      <div id="ownedDishList" class="info-box"></div>
+      <!-- 手持ちの料理の一覧はアコーディオンにして、仕込み画面の高さを節約する -->
+      <details id="ownedDishDetails">
+        <summary>手持ちの料理</summary>
+        <div id="ownedDishList" class="info-box"></div>
+      </details>
 
       <button id="finishCookingButton" type="button">仕込みを終える</button>
       <button id="backToMorningFromCookingButton" type="button" hidden>
@@ -180,34 +184,49 @@
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
       <div id="roadEventScenesPrep" class="info-box" hidden></div>
-
-      <h3>増築</h3>
-      <div id="expansionBox" class="info-box"></div>
-
-      <h3>料理の選択</h3>
-      <p id="dishSelectNote">
-        出す料理は、持っている料理から最大で1種類まで選べます。
-      </p>
-      <div id="dishSelectBox"></div>
-      <div id="dishDetail" class="info-box"></div>
-
-      <h3>酒の選択</h3>
-      <p id="drinkSelectNote">
-        出す酒は、持っている種類から最大で1種類まで選べます。
-      </p>
-      <div id="drinkSelectBox"></div>
-      <h4>持っている酒</h4>
-      <div id="drinkDetail" class="info-box"></div>
-
-      <h3>本日のメニュー</h3>
-      <div id="menuPreview" class="menu-box"></div>
-      <button id="openTavernButton" type="button">
-        このメニューで酒場を営業する
-      </button>
-      <button id="skipDayButton" type="button" hidden>
-        営業せずに1日を終える
-      </button>
       <p id="prepMessage" class="error" hidden></p>
+
+      <!-- ステップ1：料理の選択（決定するまで酒の選択は出さない。
+           ステップの切り替えは tavern.js の setPrepStep が行う） -->
+      <div id="prepStepDish">
+        <h3>料理の選択（1 / 2）</h3>
+        <p id="dishSelectNote">
+          出す料理は、持っている料理から最大で1種類まで選べます。
+        </p>
+        <div id="dishSelectBox"></div>
+        <div id="dishDetail" class="info-box"></div>
+        <button id="confirmDishButton" type="button">料理を決定</button>
+      </div>
+
+      <!-- ステップ2：酒の選択 -->
+      <div id="prepStepDrink" hidden>
+        <h3>酒の選択（2 / 2）</h3>
+        <p id="drinkSelectNote">
+          出す酒は、持っている種類から最大で1種類まで選べます。
+        </p>
+        <div id="drinkSelectBox"></div>
+        <h4>持っている酒</h4>
+        <div id="drinkDetail" class="info-box"></div>
+        <button id="backToDishStepButton" type="button">
+          料理選択に戻る
+        </button>
+        <button id="confirmDrinkButton" type="button">酒を決定</button>
+      </div>
+
+      <!-- 両方決めたあと：本日のメニューの確認と営業開始 -->
+      <div id="prepStepConfirm" hidden>
+        <h3>本日のメニュー</h3>
+        <div id="menuPreview" class="menu-box"></div>
+        <button id="backToDrinkStepButton" type="button">
+          酒の選択に戻る
+        </button>
+        <button id="openTavernButton" type="button">
+          このメニューで酒場を営業する
+        </button>
+        <button id="skipDayButton" type="button" hidden>
+          営業せずに1日を終える
+        </button>
+      </div>
     </section>
 
     <section id="tavernSection" hidden>
@@ -237,18 +256,29 @@
     </section>
     </div><!-- /viewMain -->
 
-    <!-- ===== 依頼状況のビュー ===== -->
+    <!-- ===== 依頼状況のビュー（3種類はタブ切り替えで1つだけ出す） ===== -->
     <section id="viewQuests" hidden>
       <h2>依頼状況</h2>
 
-      <h3>依頼一覧</h3>
-      <div id="questStockMorning" class="info-box"></div>
+      <div class="tab-bar" id="questTabBar">
+        <button type="button" data-quest-tab="stock" class="active">
+          所持依頼
+        </button>
+        <button type="button" data-quest-tab="active">進行中の依頼</button>
+        <button type="button" data-quest-tab="shop">店主への依頼</button>
+      </div>
 
-      <h3>進行中の依頼</h3>
-      <div id="activeQuestsMorning" class="info-box"></div>
+      <div id="questPanelStock">
+        <div id="questStockMorning" class="info-box"></div>
+      </div>
 
-      <h3>店主への依頼</h3>
-      <div id="shopRequestsMorning" class="info-box"></div>
+      <div id="questPanelActive" hidden>
+        <div id="activeQuestsMorning" class="info-box"></div>
+      </div>
+
+      <div id="questPanelShop" hidden>
+        <div id="shopRequestsMorning" class="info-box"></div>
+      </div>
     </section>
 
     <!-- ===== 店の情報のビュー ===== -->
