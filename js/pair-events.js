@@ -356,7 +356,7 @@ function applyPairAdditionalEvent(def, adventurerA, adventurerB, lines) {
       );
     });
     lines.push(
-      "理解力の合う2人の情報交換に花が咲いた。" + notes.join("／"),
+      "洞察の合う2人の情報交換に花が咲いた。" + notes.join("／"),
     );
     return;
   }

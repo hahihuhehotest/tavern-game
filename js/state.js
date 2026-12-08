@@ -241,6 +241,27 @@ function normalizeState(saved) {
     ? s.activeQuests.filter(isPlainObject)
     : [];
 
+  // 依頼タグの改名（2026-12-08）：旧セーブに残っている旧タグ名を新タグ名に置き換える
+  // （値の置換のみで、セーブの形式は変えない）
+  const RENAMED_QUEST_TAGS = { 指名手配: "賞金首", 社会貢献: "慈善" };
+  const renameQuestTags = function (quest) {
+    if (!isPlainObject(quest) || !isPlainObject(quest.tags)) return;
+    ["area", "target"].forEach(function (key) {
+      if (RENAMED_QUEST_TAGS[quest.tags[key]]) {
+        quest.tags[key] = RENAMED_QUEST_TAGS[quest.tags[key]];
+      }
+    });
+    if (Array.isArray(quest.tags.others)) {
+      quest.tags.others = quest.tags.others.map(function (tag) {
+        return RENAMED_QUEST_TAGS[tag] || tag;
+      });
+    }
+  };
+  result.questStock.forEach(renameQuestTags);
+  result.activeQuests.forEach(function (active) {
+    renameQuestTags(active.quest);
+  });
+
   // 店主への依頼（無い古いセーブでは空にする）
   // 条件（spec）の4項目が正しい依頼だけを残す（一覧表示で壊れないように）
   result.shopRequests = Array.isArray(s.shopRequests)

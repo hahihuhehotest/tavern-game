@@ -42,8 +42,8 @@ const QUEST_TARGET_POOLS = {
 // その他のタグ（性質タグ。最大2つまで付ける）
 const QUEST_NATURE_TAGS = [
   "大群",
-  "指名手配",
-  "社会貢献",
+  "賞金首",
+  "慈善",
   "特産品",
   "探検",
   "絶景",
@@ -594,7 +594,7 @@ function formatRecommendedAbilities(quest) {
     .join("、");
 }
 
-// タグの表示（例：東・竜・探検）
+// タグの表示（1タグ1行。例：東\n竜\n探検）
 function formatQuestTags(quest) {
   if (!quest.tags) return "―";
 
@@ -606,7 +606,7 @@ function formatQuestTags(quest) {
     .filter(function (tag) {
       return !!tag;
     })
-    .join("・");
+    .join("\n");
 
   return text || "―";
 }
@@ -633,7 +633,13 @@ function renderQuestStock(container) {
     const tr = document.createElement("tr");
     cells.forEach(function (cell) {
       const el = document.createElement(isHeader ? "th" : "td");
-      el.textContent = cell.text;
+      // 改行を含むセル（タグなど）は、1行ずつ <br> 区切りで表示する
+      String(cell.text)
+        .split("\n")
+        .forEach(function (line, lineIndex) {
+          if (lineIndex > 0) el.appendChild(document.createElement("br"));
+          el.appendChild(document.createTextNode(line));
+        });
       if (cell.num) el.className = "num";
       tr.appendChild(el);
     });
@@ -646,8 +652,8 @@ function renderQuestStock(container) {
       { text: "分類" },
       { text: "ランク" },
       { text: "報酬", num: true },
-      { text: "期間" },
-      { text: "期限" },
+      { text: "期間", num: true },
+      { text: "期限", num: true },
       { text: "推奨能力" },
       { text: "タグ" },
     ],
@@ -660,13 +666,14 @@ function renderQuestStock(container) {
         { text: quest.name },
         { text: quest.category },
         { text: quest.rank },
-        { text: quest.reward + "G", num: true },
-        { text: quest.durationTurns + "ターン" },
+        { text: String(quest.reward), num: true },
+        { text: String(quest.durationTurns), num: true },
         {
           text:
             typeof quest.deadlineTurns === "number"
-              ? "あと" + quest.deadlineTurns + "ターン"
+              ? String(quest.deadlineTurns)
               : "期限なし",
+          num: true,
         },
         { text: formatRecommendedAbilities(quest) },
         { text: formatQuestTags(quest) },
@@ -1673,9 +1680,9 @@ addRow(
 { text: active.quest? active.quest.name: active.questId},
 {
 text:
-(typeof active.remainingTurns === "number"
-? active.remainingTurns
-: "?") + "ターン",
+typeof active.remainingTurns === "number"
+? String(active.remainingTurns)
+: "?",
 num: true,
 },
 {

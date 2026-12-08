@@ -490,7 +490,7 @@ function renderShopRequests(container) {
       { text: "依頼人" },
       { text: "作ってほしい料理" },
       { text: "報酬", num: true },
-      { text: "期限" },
+      { text: "期限", num: true },
     ],
     true,
   );
@@ -500,12 +500,13 @@ function renderShopRequests(container) {
       [
         { text: request.requesterName },
         { text: buildRequestSpecText(request.spec) },
-        { text: request.reward + "G〜", num: true },
+        { text: String(request.reward) + "〜", num: true },
         {
           text:
             typeof request.deadlineTurns === "number"
-              ? "あと" + request.deadlineTurns + "日"
+              ? String(request.deadlineTurns)
               : "期限なし",
+          num: true,
         },
       ],
       false,

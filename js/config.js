@@ -287,7 +287,7 @@ const GOSSIP_ABILITY_TEXTS = {
   },
   magic: {
     high: "{n}は、物覚えが早いと評判だぞ。",
-    mid: "{n}の理解力は、人並みだな。",
+    mid: "{n}の洞察は、人並みだな。",
     low: "{n}は、難しい話は苦手らしいぜ。"
   },
   speed: {
@@ -549,10 +549,10 @@ const DRINK_ORDER = {
 // ===== 冒険者の項目 =====
 // 能力の項目
 // key は冒険者データ（adventurers.json）の名前、label は画面に出す名前
-// （「理解力」の key は、データを変えなくて済むよう、以前のまま magic にしてある）
+// （「洞察」の key は、データを変えなくて済むよう、以前のまま magic にしてある）
 const abilityFields = [
   { key: "stamina", label: "体力" },
-  { key: "magic", label: "理解力" },
+  { key: "magic", label: "洞察" },
   { key: "speed", label: "速さ" },
   { key: "experience", label: "経験" }
 ];

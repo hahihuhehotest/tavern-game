@@ -1279,7 +1279,7 @@ function renderQuestIntro(index) {
         quest.rank +
         "／報酬" +
         quest.reward +
-        "G）";
+        "）";
       select.appendChild(option);
     });
     if (
