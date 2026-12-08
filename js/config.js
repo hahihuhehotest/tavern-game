@@ -1060,11 +1060,15 @@ const GENERATED_COUNT = 50;
 // A・S は生成しない（ランクアップで到達する枠）
 const GENERATED_RANK_COUNTS = { B: 2, C: 5, D: 10, E: 12, F: 12, G: 9 };
 
-// 生成する冒険者の種族の重み（weight の比率で抽選する）
+// 生成する冒険者の種族の重み（weight の比率で抽選する）【仮置き】
+// もとは 人間44／エルフ28／ドワーフ28。獣人・竜人を加え、
+// 竜人は珍しい種族として少なめにしてある
 const GENERATED_RACE_WEIGHTS = [
-  { race: "人間", weight: 44 },
-  { race: "エルフ", weight: 28 },
-  { race: "ドワーフ", weight: 28 }
+  { race: "人間", weight: 40 },
+  { race: "エルフ", weight: 22 },
+  { race: "ドワーフ", weight: 22 },
+  { race: "獣人", weight: 10 },
+  { race: "竜人", weight: 6 }
 ];
 
 // 能力の生成：まず4能力をそれぞれ ABILITY_BASE_MIN〜ABILITY_BASE_MAX で振り、
@@ -1119,7 +1123,19 @@ const GENERATED_FIRST_PERSON_TABLE = {
   "ドワーフ|male|穏やか": "わし",
   "ドワーフ|female|豪快": "あたし",
   "ドワーフ|female|冷静": "わし",
-  "ドワーフ|female|穏やか": "あたし"
+  "ドワーフ|female|穏やか": "あたし",
+  "獣人|male|豪快": "俺",
+  "獣人|male|冷静": "僕",
+  "獣人|male|穏やか": ["俺", "僕"],
+  "獣人|female|豪快": "あたし",
+  "獣人|female|冷静": "私",
+  "獣人|female|穏やか": ["私", "あたし"],
+  "竜人|male|豪快": "俺",
+  "竜人|male|冷静": "私",
+  "竜人|male|穏やか": "僕",
+  "竜人|female|豪快": "私",
+  "竜人|female|冷静": "わたくし",
+  "竜人|female|穏やか": "私"
 };
 
 // 生成冒険者の第一印象（purpose ごと。ここに無い purpose は default を使う）

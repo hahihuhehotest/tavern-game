@@ -847,48 +847,265 @@ function renderShopInfo() {
 }
 
 // ===== 冒険者の情報のビュー =====
-// ロスター全員の詳細を一覧で出す（営業中の来客カードとは別の一覧）。
-// 詳細の中身は、既存の情報パネル（renderAdventurerInfo）をそのまま使う。
+// ロスター全員を表で一覧する（営業中の来客カードとは別の一覧）。
+// 表の上に「能力」「好み」の切替ボタンを置き、どちらか一方の表だけを出す。
+// 判明率・性格の種類・一人称は、この表には出さない
+// （来客カード側の情報パネル renderAdventurerInfo には従来どおり出す）。
+
+// 冒険者表の表示モード（"ability"：能力の表／"pref"：好みの表）
+var rosterTableMode = "ability";
 
 function renderAdventurerRoster() {
   const container = document.getElementById("adventurerRosterList");
   if (!container) return;
   container.replaceChildren();
 
+  // 切替ボタン（能力／好み）
+  const toggleBar = document.createElement("div");
+  toggleBar.className = "roster-toggle-bar";
+
+  [
+    { mode: "ability", label: "能力" },
+    { mode: "pref", label: "好み" }
+  ].forEach(function(def) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = def.label;
+    if (rosterTableMode === def.mode) {
+      button.classList.add("active");
+    }
+    button.addEventListener("click", function() {
+      rosterTableMode = def.mode;
+      renderAdventurerRoster();
+    });
+    toggleBar.appendChild(button);
+  });
+
+  container.appendChild(toggleBar);
+
+  container.appendChild(
+    rosterTableMode === "pref"
+      ? createRosterPrefTable()
+      : createRosterAbilityTable()
+  );
+}
+
+// 表の名前セル（依頼中の冒険者は、名前の横に印を付ける）
+function createRosterNameCell(adventurer) {
+  const cell = document.createElement("td");
+  cell.className = "roster-name";
+  cell.textContent =
+    adventurer.name +
+    (isAdventurerOnQuest(adventurer.id) ? "（依頼中）" : "");
+  return cell;
+}
+
+// 能力の表：名前／ランク／能力4種／行動志向／判断志向／友好度
+// 能力と志向の表示は、判明段階に応じた既存の表示（getFieldDisplay）を使う
+function createRosterAbilityTable() {
+  const table = document.createElement("table");
+  table.className = "roster-table roster-ability-table";
+
+  const header = document.createElement("tr");
+  ["名前", "ランク"]
+    .concat(
+      abilityFields.map(function(field) {
+        return field.label;
+      })
+    )
+    .concat(["行動志向", "判断志向", "友好度"])
+    .forEach(function(label) {
+      const th = document.createElement("th");
+      th.textContent = label;
+      header.appendChild(th);
+    });
+  table.appendChild(header);
+
   adventurers.forEach(function(adventurer) {
-    const card = document.createElement("div");
-    card.className = "adventurer";
+    const row = document.createElement("tr");
+    row.appendChild(createRosterNameCell(adventurer));
 
-    const heading = document.createElement("h3");
-    heading.textContent = adventurer.name;
-    card.appendChild(heading);
+    const rankCell = document.createElement("td");
+    rankCell.textContent = adventurer.rank;
+    row.appendChild(rankCell);
 
-    const race = document.createElement("p");
-    race.textContent = "種族：" + adventurer.race;
-    card.appendChild(race);
+    abilityFields.forEach(function(field) {
+      const cell = document.createElement("td");
+      cell.textContent = getFieldDisplay(adventurer, field);
+      row.appendChild(cell);
+    });
 
-    // 依頼に出ている冒険者は、その旨と依頼名・残りを出す
-    if (isAdventurerOnQuest(adventurer.id)) {
-      const active = getActiveQuests().find(function(entry) {
-        return entry.adventurerId === adventurer.id;
+    personalityFields.forEach(function(field) {
+      const cell = document.createElement("td");
+      cell.textContent = getFieldDisplay(adventurer, field);
+      row.appendChild(cell);
+    });
+
+    const friendshipCell = document.createElement("td");
+    friendshipCell.textContent = getFriendship(adventurer.id);
+    row.appendChild(friendshipCell);
+
+    table.appendChild(row);
+  });
+
+  return table;
+}
+
+// 好みの表：名前／料理の好み／酒の好み／特殊な好み
+function createRosterPrefTable() {
+  const table = document.createElement("table");
+  table.className = "roster-table roster-pref-table";
+
+  const header = document.createElement("tr");
+  ["名前"]
+    .concat(
+      PREF_CATEGORY_NAMES.map(function(category) {
+        return PREF_CATEGORIES[category].heading;
+      })
+    )
+    .concat(["特殊な好み"])
+    .forEach(function(label) {
+      const th = document.createElement("th");
+      th.textContent = label;
+      header.appendChild(th);
+    });
+  table.appendChild(header);
+
+  adventurers.forEach(function(adventurer) {
+    const row = document.createElement("tr");
+    row.appendChild(createRosterNameCell(adventurer));
+
+    PREF_CATEGORY_NAMES.forEach(function(category) {
+      row.appendChild(createRosterPrefCell(adventurer, category));
+    });
+
+    row.appendChild(createRosterSpecialCell(adventurer));
+
+    table.appendChild(row);
+  });
+
+  return table;
+}
+
+// 好みの表の、料理／酒のセルを作る
+// 軸ごとに「判明している最も評価の高い値（評価）」を出し、
+// 判明している嫌いな値（負の評価）も併記する。未判明の軸は「？」。
+function createRosterPrefCell(adventurer, category) {
+  const info = PREF_CATEGORIES[category];
+  const cell = document.createElement("td");
+  const store = knowledge[adventurer.id]
+    ? knowledge[adventurer.id][info.storeKey]
+    : null;
+
+  Object.keys(info.values).forEach(function(key) {
+    const line = document.createElement("div");
+    line.appendChild(
+      document.createTextNode(info.tableLabels[key] + "：")
+    );
+
+    const entry = store ? store[key] : null;
+    let bestRating = null;
+    const bestValues = [];
+    const hated = [];
+
+    if (entry) {
+      info.values[key].forEach(function(value) {
+        const rating = entry[value];
+        if (typeof rating !== "number") return;
+
+        if (bestRating === null || rating > bestRating) {
+          bestRating = rating;
+          bestValues.length = 0;
+          bestValues.push(value);
+        } else if (rating === bestRating) {
+          bestValues.push(value);
+        }
+
+        if (rating < 0) {
+          hated.push({ value: value, rating: rating });
+        }
       });
-
-      const questLine = document.createElement("p");
-      questLine.className = "progress";
-      questLine.textContent =
-        "依頼中：" +
-        (active && active.quest ? active.quest.name : "依頼") +
-        (active && typeof active.remainingTurns === "number"
-          ? "（残り" + active.remainingTurns + "ターン）"
-          : "");
-      card.appendChild(questLine);
     }
 
-    const info = document.createElement("div");
-    info.className = "info-box";
-    renderAdventurerInfo(adventurer, info);
-    card.appendChild(info);
+    if (bestRating === null) {
+      line.appendChild(document.createTextNode("？"));
+    } else {
+      bestValues.forEach(function(value, index) {
+        if (index > 0) line.appendChild(document.createTextNode("・"));
+        const span = document.createElement("span");
+        span.className = getRatingClass(bestRating);
+        span.textContent = value + "（" + bestRating + "）";
+        line.appendChild(span);
+      });
 
-    container.appendChild(card);
+      // 最も評価の高い値として出したものは、嫌いな値の併記からは除く
+      const restHated = hated.filter(function(item) {
+        return !bestValues.includes(item.value);
+      });
+
+      if (restHated.length > 0) {
+        line.appendChild(document.createTextNode("　嫌い："));
+        restHated.forEach(function(item, index) {
+          if (index > 0) line.appendChild(document.createTextNode("・"));
+          const span = document.createElement("span");
+          span.className = getRatingClass(item.rating);
+          span.textContent = item.value + "（" + item.rating + "）";
+          line.appendChild(span);
+        });
+      }
+    }
+
+    cell.appendChild(line);
   });
+
+  return cell;
+}
+
+// 好みの表の、特殊な好み（タグ）のセルを作る
+// 判明していれば好き／嫌いを出し、未判明なら「？」。
+function createRosterSpecialCell(adventurer) {
+  const cell = document.createElement("td");
+  const store = knowledge[adventurer.id]
+    ? knowledge[adventurer.id].specialPref
+    : null;
+
+  const loves = [];
+  const hates = [];
+
+  if (store) {
+    SPECIAL_TAGS.forEach(function(tag) {
+      if (store.love && store.love[tag] === true) loves.push(tag);
+      if (store.hate && store.hate[tag] === true) hates.push(tag);
+    });
+  }
+
+  if (loves.length === 0 && hates.length === 0) {
+    cell.textContent = "？";
+    return cell;
+  }
+
+  const parts = [];
+  if (loves.length > 0) {
+    parts.push(
+      "大好き：" +
+        loves
+          .map(function(tag) {
+            return "「" + tag + "」";
+          })
+          .join("、")
+    );
+  }
+  if (hates.length > 0) {
+    parts.push(
+      "苦手：" +
+        hates
+          .map(function(tag) {
+            return "「" + tag + "」";
+          })
+          .join("、")
+    );
+  }
+
+  cell.textContent = parts.join("　");
+  return cell;
 }
