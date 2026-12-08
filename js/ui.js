@@ -357,6 +357,14 @@ function renderAdventurers() {
     reaction.className = "dialogue";
     reaction.hidden = true;
 
+    // 今日のやりとりの案内（1人につき1日1アクションだけ。
+    // 文言の切り替えは tavern.js の refreshAdventurerActionButtons が行う）
+    const actionNote = document.createElement("p");
+    actionNote.id = "actionNote" + index;
+    actionNote.className = "action-note";
+    actionNote.textContent =
+      "今日のやりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。";
+
     const button = document.createElement("button");
     button.id = "talkButton" + index;
     button.textContent = "話しかける";
@@ -436,6 +444,7 @@ function renderAdventurers() {
     card.appendChild(infoHeading);
     card.appendChild(info);
     card.appendChild(reaction);
+    card.appendChild(actionNote);
     card.appendChild(button);
     card.appendChild(dialogue);
     card.appendChild(questIntro);

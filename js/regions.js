@@ -271,6 +271,8 @@ function applyQuestEventRegionGains(quest, outcome) {
 
 // ===== 出どころ②：酒場での情報交換 =====
 // 冒険者ごとに1日1回まで（その日だけの記録。保存しない）。
+// 2026-12-08 の「やりとり3択化」以降は、1日1アクションの消費に吸収されている
+// （tavern.js の todaysActionsUsed。"exchange" として消費する）。
 
 var todaysInfoExchanges = {};
 
@@ -278,7 +280,8 @@ function resetTodaysInfoExchanges() {
   todaysInfoExchanges = {};
 }
 
-// 情報交換のエリアを表示する（今日すでに交換した相手はボタンを押せなくする）
+// 情報交換のエリアを表示する
+// （今日すでに交換した相手と、今日のやりとりを他で使った相手はボタンを押せなくする）
 function renderInfoExchange(index) {
   const container = document.getElementById("infoExchange" + index);
   if (!container) return;
@@ -290,7 +293,10 @@ function renderInfoExchange(index) {
 
   const button = document.getElementById("infoExchangeButton" + index);
   if (button) {
-    button.disabled = !!todaysInfoExchanges[adventurer.id];
+    button.disabled =
+      !!todaysInfoExchanges[adventurer.id] ||
+      (typeof hasUsedTodaysAction === "function" &&
+        hasUsedTodaysAction(adventurer.id));
   }
 }
 
@@ -298,13 +304,22 @@ function renderInfoExchange(index) {
 // ランダムな地方について、冒険者のランクと店主との関係性（友好度と
 // 好みの判明率の平均）に応じた量の
 // 情報度・場所・大型モンスターの情報が増える（竜と街道は増えない）。
-// 会話（話しかける）とは別の行動で、会話の前後どちらでも使える。
+// 2026-12-08 の「やりとり3択化」で、情報交換はその日のその冒険者との
+// やりとり1回ぶんになる（交換したら、話しかける・依頼の紹介はできない）。
 function exchangeInfoWithAdventurer(index) {
   if (phase !== "tavern") return;
   if (index !== currentAdventurerIndex) return;
 
   const adventurer = adventurers[index];
   if (!adventurer) return;
+
+  // 今日のやりとりは1つだけ（話しかける・依頼の紹介を済ませた相手とは交換できない）
+  if (
+    typeof hasUsedTodaysAction === "function" &&
+    hasUsedTodaysAction(adventurer.id)
+  ) {
+    return;
+  }
 
   const resultBox = document.getElementById("infoExchangeResult" + index);
   if (!resultBox) return;
@@ -367,6 +382,13 @@ function exchangeInfoWithAdventurer(index) {
 
   showResult(message);
   addLog(day + "日目：" + message.replace(/\n/g, " "));
+
+  // 今日のやりとりを消費する（話しかける・依頼の紹介はできなくなり、
+  // まだなら対応済みになって「次へ」ボタンが出る）
+  if (typeof consumeAdventurerAction === "function") {
+    consumeAdventurerAction(index, "exchange");
+  }
+
   renderInfoExchange(index);
 }
 

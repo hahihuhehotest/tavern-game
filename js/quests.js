@@ -673,8 +673,9 @@ function renderQuestStock(container) {
 }
 
 // ===== 依頼の紹介・受諾判定（「⑭ 依頼の紹介・受諾判定」）=====
-// 紹介は1回につき1件。断られたら同じ日にもう1件紹介できるが、
-// 2回断られたら、その冒険者への紹介はその日は終わり。
+// 紹介は1回につき1件。紹介の回数上限は QUEST_INTRO_MAX_ATTEMPTS
+// （2026-12-08 の「やりとり3択化」で1回になった。tavern.js の
+// 1日1アクション消費とも連動する）。
 // 冒険者は依頼を掛け持ちしない（受けたら、その日はもう紹介しない）。
 // 願望・興味関心タグの一致加点は、冒険者データにタグがまだ無いので未実装。
 
@@ -951,6 +952,73 @@ function getIntroductionState(adventurerId) {
   return todaysIntroductions[adventurerId];
 }
 
+// 依頼を断られたときの「お土産」：その依頼の推奨能力の中で
+// 最も不足していた能力が、範囲の分かる段階（判明段階1）まで判明する。
+// 「俺の体力じゃ厳しそうだ」と断られ方から、力量がうかがえる、という扱い。
+// すでに範囲以上が判明している能力は飛ばして次点の能力にし、
+// 対象が無ければ通常の好み開示（出した料理・酒に紐づくもの）にフォールバックする。
+// 戻り値：表示・記録用の1文（何も判明しなければ null）
+function revealFromDeclinedQuest(adventurer, quest) {
+  const recommended = Array.isArray(quest.recommendedAbilities)
+    ? quest.recommendedAbilities
+    : [];
+
+  // 不足の大きい順に並べる（不足＝能力ランクが推奨ランクより何段下か。
+  // QUEST_RANKS は強い順なので、添字は弱いほど大きい。
+  // 同点なら、推奨能力の並び順で先のものを優先する）
+  const candidates = recommended
+    .map(function (rec, order) {
+      const value = adventurer.abilities
+        ? adventurer.abilities[rec.key]
+        : undefined;
+      const gap =
+        QUEST_RANKS.indexOf(abilityValueToRank(value)) -
+        QUEST_RANKS.indexOf(rec.rank);
+      return { key: rec.key, gap: gap, order: order };
+    })
+    .sort(function (a, b) {
+      return b.gap - a.gap || a.order - b.order;
+    });
+
+  for (let i = 0; i < candidates.length; i++) {
+    const field = abilityFields.find(function (f) {
+      return f.key === candidates[i].key;
+    });
+    if (!field) continue;
+
+    const stage =
+      knowledge[adventurer.id] &&
+      typeof knowledge[adventurer.id][field.key] === "number"
+        ? knowledge[adventurer.id][field.key]
+        : 0;
+
+    // 範囲が分かる段階（1）に達していない能力だけが対象
+    if (stage < 1) {
+      return "断られてしまったが、" + advanceField(adventurer, field, 1);
+    }
+  }
+
+  // フォールバック：通常の好み開示（今日出して注文された料理・酒に紐づく項目）
+  if (typeof todaysDrinkOrders !== "undefined") {
+    const index = adventurers.indexOf(adventurer);
+    const stored = index >= 0 ? todaysDrinkOrders[index] : null;
+
+    if (stored && stored.evaluation) {
+      const hint = discoverPreference(
+        adventurer,
+        { dish: stored.dish, drink: stored.drink },
+        stored.evaluation,
+      );
+
+      if (hint) {
+        return "断られてしまったが、" + hint.summary;
+      }
+    }
+  }
+
+  return null;
+}
+
 // 冒険者が、進行中の依頼を持っているか
 function isAdventurerOnQuest(adventurerId) {
   if (!state || !Array.isArray(state.activeQuests)) return false;
@@ -1093,6 +1161,16 @@ function introduceQuest(adventurerIndex, questId) {
 
   introState.attempts++;
 
+  // 断られても、最も不足していた能力の力量がうかがえる（能力の範囲開示。
+  // 対象が無ければ好み開示。revealFromDeclinedQuest を参照）
+  const revealText = revealFromDeclinedQuest(adventurer, quest);
+
+  const remainingAttempts = QUEST_INTRO_MAX_ATTEMPTS - introState.attempts;
+  const attemptsNote =
+    remainingAttempts > 0
+      ? "（今日の紹介はあと" + remainingAttempts + "回）"
+      : "（今日の紹介はこれで終わり）";
+
   addLog(
     day +
       "日目：" +
@@ -1103,9 +1181,10 @@ function introduceQuest(adventurerIndex, questId) {
       result.points +
       "点／ライン" +
       result.line +
-      "点（今日の紹介はあと" +
-      (QUEST_INTRO_MAX_ATTEMPTS - introState.attempts) +
-      "回）。",
+      "点" +
+      attemptsNote +
+      "。" +
+      (revealText ? " " + revealText : ""),
   );
 
   return {
@@ -1117,9 +1196,9 @@ function introduceQuest(adventurerIndex, questId) {
       quest.name +
       "」を断った。\n" +
       breakdownText +
-      "\n（今日の紹介はあと" +
-      (QUEST_INTRO_MAX_ATTEMPTS - introState.attempts) +
-      "回）",
+      "\n" +
+      attemptsNote +
+      (revealText ? "\n" + revealText : ""),
     result: result,
     quest: quest,
   };
