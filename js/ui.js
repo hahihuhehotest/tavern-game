@@ -162,7 +162,12 @@ function getFieldValue(adventurer, field) {
   return adventurer.personality[field.key];
 }
 
-function getAbilityRange(value, stage) {
+// 段階1・2のときの能力値の範囲表示。
+// 範囲の開始位置は「冒険者ID＋能力キー＋段階＋真値」から決定的に決める。
+// 以前は描き直しのたびに乱数で決め直していたため、同じ段階でも
+// 表示範囲が変わってしまうことがあった（例：「5〜7」→「4〜6」）。
+// 幅は段階仕様どおり（段階1＝4、段階2＝3）で、真値を含み、1〜10に収まる。
+function getAbilityRange(adventurer, field, value, stage) {
   if (stage >= 3) {
     return String(value);
   }
@@ -171,9 +176,14 @@ function getAbilityRange(value, stage) {
   const minStart = Math.max(1, value - width + 1);
   const maxStart = Math.min(value, 11 - width);
 
-  const lower = Math.floor(
-    Math.random() * (maxStart - minStart + 1)
-  ) + minStart;
+  const seedText =
+    adventurer.id + "|" + field.key + "|" + stage + "|" + value;
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) {
+    hash = (hash * 31 + seedText.charCodeAt(i)) >>> 0;
+  }
+
+  const lower = minStart + (hash % (maxStart - minStart + 1));
 
   return lower + "〜" + (lower + width - 1);
 }
@@ -214,7 +224,7 @@ function getFieldDisplay(adventurer, field) {
   const value = getFieldValue(adventurer, field);
 
   if (field.key in adventurer.abilities) {
-    return getAbilityRange(value, stage);
+    return getAbilityRange(adventurer, field, value, stage);
   }
 
   return getPersonalityHint(value, field, stage);
@@ -400,6 +410,13 @@ function renderAdventurers() {
     questResult.id = "questIntroResult" + index;
     questResult.className = "dialogue";
     questResult.hidden = true;
+
+    // 依頼を切り替えたら、前の依頼の結果文は消す
+    // （切り替え後の依頼の結果と取り違えないため）
+    questSelect.addEventListener("change", function() {
+      questResult.textContent = "";
+      questResult.hidden = true;
+    });
 
     questIntro.appendChild(questIntroHeading);
     questIntro.appendChild(questSelect);

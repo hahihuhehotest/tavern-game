@@ -398,6 +398,10 @@ function refreshAdventurerActionButtons(index) {
     },
   );
 
+  // 依頼の選択欄も、やりとり済みなら選べなくする（紹介UI全体を「済み」の状態にする）
+  const questSelect = document.getElementById("questIntroSelect" + index);
+  if (questSelect) questSelect.disabled = used;
+
   const note = document.getElementById("actionNote" + index);
   if (note) {
     note.textContent = used
@@ -1264,6 +1268,11 @@ function renderQuestIntro(index) {
     introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS ||
     isAdventurerOnQuest(adventurer.id) ||
     hasUsedTodaysAction(adventurer.id);
+
+  // 今日のやりとりを使い終わった相手は、依頼の選択欄も選べなくする。
+  // 紹介が済んだ依頼はストックから消えて選択肢が作り直されるが、
+  // 結果文（紹介した依頼のもの）はそのまま残る
+  select.disabled = hasUsedTodaysAction(adventurer.id);
 }
 
 // 「この依頼を紹介する」ボタンの処理

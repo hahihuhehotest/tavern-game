@@ -544,9 +544,15 @@ function getAvailableFields(adventurer) {
 
 // 情報項目を amount 段階だけ進める
 // 確定（3段階）より先には進まない。性格（勇敢さ・判断傾向）は段階に関係なく1回で確定する
+// すでに確定（3段階）している項目は進めず、開示文も出さない（空文字を返す）。
+// 通常の呼び出し元は未確定の項目だけを候補にするので、これは安全網。
 function advanceField(adventurer, field, amount) {
   const isAbility = field.key in adventurer.abilities;
   const before = knowledge[adventurer.id][field.key];
+
+  if (before >= 3) {
+    return "";
+  }
 
   let after = 3;
   if (isAbility) {
