@@ -29,7 +29,8 @@ body {
   font-family: var(--sans);
   max-width: 720px;
   margin: 0 auto;
-  padding: 16px 14px 32px;
+  /* 下は固定ナビ（#bottomNav）に隠れないよう、ナビの高さぶん空ける */
+  padding: 16px 14px 108px;
   background:
     radial-gradient(1100px 480px at 50% -120px, rgba(232, 163, 61, 0.17), rgba(232, 163, 61, 0) 62%),
     radial-gradient(700px 300px at 85% 0, rgba(255, 140, 40, 0.07), rgba(255, 140, 40, 0) 60%),
@@ -80,6 +81,34 @@ body {
   font-weight: bold;
   color: var(--accent-bright);
   font-size: 17px;
+}
+
+/* ---------- テロップ（簡易アナウンスの帯） ---------- */
+#telopBar {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  background: linear-gradient(180deg, #33200e, #241708);
+  border: 1px solid var(--panel-border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 9px 14px;
+  margin: 12px 0;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.4),
+    0 0 12px rgba(232, 163, 61, 0.12);
+}
+#telopLabel {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  color: var(--accent-bright);
+}
+#telopText {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
 }
 
 /* ---------- パネル（セクション） ---------- */
@@ -370,6 +399,52 @@ label {
   overflow-wrap: anywhere;
   color: #d9c69c;
   font-size: 14px;
+  /* ログだけが際限なく伸びないよう、高さに上限を付けて中だけスクロールさせる */
+  max-height: 38vh;
+  overflow-y: auto;
+}
+
+/* ---------- 下部固定ナビ ---------- */
+#bottomNav {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  z-index: 30;
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  gap: 4px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, #33200e, #1d1108);
+  border-top: 2px solid var(--accent);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.55);
+}
+#bottomNav button {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding: 11px 0;
+  font-size: 13px;
+  font-weight: normal;
+  white-space: nowrap;
+  background: #2a1a0e;
+  color: #e8c98f;
+  border: 1px solid var(--panel-border);
+  box-shadow: none;
+}
+#bottomNav button:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--accent);
+}
+#bottomNav button.active {
+  background: linear-gradient(180deg, #f2b04a, #dd9426);
+  color: #2a1806;
+  border-color: #8a5a17;
+  font-weight: bold;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .error {
@@ -394,7 +469,7 @@ label {
 /* ---------- 狭い画面（スマホ縦） ---------- */
 @media (max-width: 480px) {
   body {
-    padding: 10px 8px 24px;
+    padding: 10px 8px 100px;
   }
   section {
     padding: 12px;
@@ -414,6 +489,11 @@ label {
   }
   button {
     padding: 11px 10px;
+  }
+  #bottomNav button {
+    padding: 10px 0;
+    font-size: 12px;
+    letter-spacing: 0;
   }
   .summary-table th,
   .summary-table td {
