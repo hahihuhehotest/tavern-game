@@ -383,30 +383,50 @@ function hasUsedTodaysAction(adventurerId) {
   return !!todaysActionsUsed[adventurerId];
 }
 
+// その日の、その冒険者の機嫌が「悪（bad）」かどうか
+// 機嫌は quests.js の getTodaysMood（来店時の評価から決まる）で判定する。
+// 2026-12-08 の仕様：機嫌が悪い冒険者とは、情報交換と依頼の紹介ができない
+// （話しかけるは従来どおり。どちらも注文しなかった冒険者は、もともと
+//   会話自体ができないので、実質的には3つとも使えない状態になる）
+function isTodaysMoodBad(index) {
+  return (
+    typeof getTodaysMood === "function" && getTodaysMood(index) === "bad"
+  );
+}
+
 // やりとりのボタンの有効／無効と案内文を、今の状態に合わせて描き直す
-// （やりとり済みなら、3つのボタンをすべて押せなくする）
+// （やりとり済みなら、3つのボタンをすべて押せなくする。
+//   機嫌が悪い冒険者は、情報交換と依頼の紹介だけ押せなくする）
 function refreshAdventurerActionButtons(index) {
   const adventurer = adventurers[index];
   if (!adventurer) return;
 
   const used = hasUsedTodaysAction(adventurer.id);
 
+  // 機嫌が悪い冒険者は、情報交換と依頼の紹介ができない（話しかけるは従来どおり）
+  const moodBad = !used && isTodaysMoodBad(index);
+
   ["talkButton", "introduceQuestButton", "infoExchangeButton"].forEach(
     function (idPrefix) {
       const button = document.getElementById(idPrefix + index);
-      if (button && used) button.disabled = true;
+      if (!button) return;
+      if (used) button.disabled = true;
+      if (moodBad && idPrefix !== "talkButton") button.disabled = true;
     },
   );
 
-  // 依頼の選択欄も、やりとり済みなら選べなくする（紹介UI全体を「済み」の状態にする）
+  // 依頼の選択欄も、やりとり済み・機嫌が悪い場合は選べなくする
+  // （紹介UI全体を「済み」の状態にする）
   const questSelect = document.getElementById("questIntroSelect" + index);
-  if (questSelect) questSelect.disabled = used;
+  if (questSelect) questSelect.disabled = used || moodBad;
 
   const note = document.getElementById("actionNote" + index);
   if (note) {
     note.textContent = used
       ? "今日のやりとりは済んでいます。"
-      : "今日のやりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。";
+      : moodBad
+        ? "今日のやりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。機嫌が悪く、情報交換や依頼の紹介はできそうにない。"
+        : "今日のやりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。";
   }
 }
 
@@ -823,7 +843,7 @@ function showAdventurer(index) {
     nextButton.hidden = true;
   } else {
     // 注文しなかった：この冒険者の対応はここで終わり
-    // （ただし、依頼の紹介・情報交換は「次へ」を押す前に使える）
+    // （機嫌が悪いので、情報交換・依頼の紹介もできない。話しかける対象にもならない）
     talkButton.hidden = true;
     if (!todaysHandledIndexes.includes(index)) {
       todaysHandledIndexes.push(index);
@@ -894,9 +914,11 @@ function showAdventurer(index) {
     addLog(day + "日目：" + adventurer.name + "の好みの調査：" + hint.summary);
   });
 
-  // 冒険者同士の出来事は、全員と話し終わった時点で発生する
-  // （注文しなかった冒険者は、ここで対応が終わるので、その場合も判定する）
-  tryFirePairEvent();
+  // 冒険者同士の出来事は、ここでは発生させない。
+  // 注文しなかった冒険者は表示時点で対応済みに数えるが、出来事の発生は
+  // 「全員の対応が終わったあと」にそろえるため、最後の冒険者の対応が
+  // 終わった時点（consumeAdventurerAction か、nextAdventurer で
+  // 「全員の対応を終える」を押した時点）で判定する
 }
 
 function openTavern() {
@@ -1194,6 +1216,15 @@ function nextAdventurer(index) {
   if (position === -1) return;
   if (handledCount <= position) return;
 
+  // 全員の対応が終わっていたら、冒険者同士の出来事をここで発生させる
+  // （最後の冒険者のやりとりで対応が終わった場合は、consumeAdventurerAction の
+  //   時点で発生済みなので、ここでは二重に発生しない。
+  //   注文しなかった冒険者は表示時点で対応済みに数えるため、発生の判定は
+  //   「全員の対応を終える」を押したこの時点まで遅らせる）
+  if (handledCount >= visitors.length) {
+    tryFirePairEvent();
+  }
+
   document.getElementById("adventurerCard" + index).hidden = true;
 
   if (handledCount >= visitors.length) {
@@ -1267,12 +1298,15 @@ function renderQuestIntro(index) {
     introState.accepted ||
     introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS ||
     isAdventurerOnQuest(adventurer.id) ||
-    hasUsedTodaysAction(adventurer.id);
+    hasUsedTodaysAction(adventurer.id) ||
+    isTodaysMoodBad(index);
 
-  // 今日のやりとりを使い終わった相手は、依頼の選択欄も選べなくする。
+  // 今日のやりとりを使い終わった相手と、機嫌が悪い相手は、
+  // 依頼の選択欄も選べなくする。
   // 紹介が済んだ依頼はストックから消えて選択肢が作り直されるが、
   // 結果文（紹介した依頼のもの）はそのまま残る
-  select.disabled = hasUsedTodaysAction(adventurer.id);
+  select.disabled =
+    hasUsedTodaysAction(adventurer.id) || isTodaysMoodBad(index);
 }
 
 // 「この依頼を紹介する」ボタンの処理
@@ -1284,6 +1318,9 @@ function introduceQuestToAdventurer(index) {
   // 今日のやりとりは1つだけ（話しかける・情報交換を済ませた相手には紹介できない）
   const adventurer = adventurers[index];
   if (!adventurer || hasUsedTodaysAction(adventurer.id)) return;
+
+  // 機嫌が悪い冒険者には、依頼を紹介できない
+  if (isTodaysMoodBad(index)) return;
 
   const select = document.getElementById("questIntroSelect" + index);
   const resultBox = document.getElementById("questIntroResult" + index);

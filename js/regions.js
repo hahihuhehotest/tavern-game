@@ -281,7 +281,8 @@ function resetTodaysInfoExchanges() {
 }
 
 // 情報交換のエリアを表示する
-// （今日すでに交換した相手と、今日のやりとりを他で使った相手はボタンを押せなくする）
+// （今日すでに交換した相手と、今日のやりとりを他で使った相手と、
+//   機嫌が悪い相手はボタンを押せなくする）
 function renderInfoExchange(index) {
   const container = document.getElementById("infoExchange" + index);
   if (!container) return;
@@ -296,7 +297,8 @@ function renderInfoExchange(index) {
     button.disabled =
       !!todaysInfoExchanges[adventurer.id] ||
       (typeof hasUsedTodaysAction === "function" &&
-        hasUsedTodaysAction(adventurer.id));
+        hasUsedTodaysAction(adventurer.id)) ||
+      (typeof isTodaysMoodBad === "function" && isTodaysMoodBad(index));
   }
 }
 
@@ -318,6 +320,11 @@ function exchangeInfoWithAdventurer(index) {
     typeof hasUsedTodaysAction === "function" &&
     hasUsedTodaysAction(adventurer.id)
   ) {
+    return;
+  }
+
+  // 機嫌が悪い冒険者とは、情報を交換できない
+  if (typeof isTodaysMoodBad === "function" && isTodaysMoodBad(index)) {
     return;
   }
 

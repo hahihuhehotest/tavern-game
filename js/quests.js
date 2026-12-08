@@ -1050,6 +1050,14 @@ function introduceQuest(adventurerIndex, questId) {
     return { ok: false, message: "営業中ではありません。" };
   }
 
+  // 機嫌が悪い冒険者には、依頼を紹介できない
+  if (getTodaysMood(adventurerIndex) === "bad") {
+    return {
+      ok: false,
+      message: adventurer.name + "は機嫌が悪く、依頼を紹介できそうにない。",
+    };
+  }
+
   const introState = getIntroductionState(adventurer.id);
 
   if (introState.accepted) {

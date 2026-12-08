@@ -6,7 +6,8 @@
 // 流れ：
 //   1. 営業開始（openTavern）で、その日の来店者から2人を抽選する（setupTodaysPair）
 //   2. その日の来客全員と話し終わった（対応が終わった）時点で、1日1回だけ発生する
-//      （tryFirePairEvent。tavern.js の talkTo／showAdventurer から呼ばれる）
+//      （tryFirePairEvent。tavern.js の consumeAdventurerAction と
+//        nextAdventurer から呼ばれる。表示しただけでは発生しない）
 //   3. 判定：2人の「16項目」（種族・ランク・能力4種・志向2種・料理の好み4種・
 //      酒の好み4種）から5項目を抽選し、一致した項目数＋機嫌の補正で合計点を出す
 //        種族・志向：同じなら +1
@@ -514,8 +515,11 @@ function runPairEvent(indexA, indexB, drawnDefs) {
   return { text: lines.join("\n"), total: total, score: score };
 }
 
-// その日の来客全員の対応が終わったときに呼ぶ（tavern.js の talkTo／showAdventurer から）
-// 全員と話し終わった時点で、出来事を1日1回だけ発生させる
+// その日の来客全員の対応が終わったときに呼ぶ
+// （tavern.js の consumeAdventurerAction＝最後の冒険者のやりとりを消費した時点と、
+//   nextAdventurer＝表示時点で対応済みに数えた冒険者の「全員の対応を終える」を
+//   押した時点から呼ばれる。showAdventurer の表示時点では呼ばない）
+// 全員の対応が終わった時点で、出来事を1日1回だけ発生させる
 // （注文しなかった冒険者は会話がないので、来店時の対応が終わった時点で数える。
 //   一般客への影響は、その日の終わりの一般客処理に間に合う）
 // 結果は、今見せている冒険者の反応欄に追記し、記録にも出す
