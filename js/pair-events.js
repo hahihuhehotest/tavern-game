@@ -5,11 +5,14 @@
 //
 // 流れ：
 //   1. 営業開始（openTavern）で、その日の来店者から2人を抽選する（setupTodaysPair）
-//   2. その日の来客全員と話し終わった（対応が終わった）時点で、1日1回だけ発生する
-//      （tryFirePairEvent。tavern.js の consumeAdventurerAction と
-//        nextAdventurer から呼ばれる。表示しただけでは発生しない）
+//   2. その日の来客全員の対応が終わり、プレイヤーが「全員の対応を終える」
+//      ボタンを押した時点で、1日1回だけ発生する（tryFirePairEvent。
+//      tavern.js の nextAdventurer から呼ばれる。やりとりを消費した時点や、
+//      表示しただけでは発生しない。保険として、ボタン経由で発生しないまま
+//      1日が終わる場合は endDay の一般客精算の直前にも呼ばれる）
 //   3. 判定：2人の「16項目」（種族・ランク・能力4種・志向2種・料理の好み4種・
-//      酒の好み4種）から5項目を抽選し、一致した項目数＋機嫌の補正で合計点を出す
+//      酒の好み4種）から PAIR_DRAW_COUNT 項目（現在6項目）を抽選し、
+//      一致した項目数＋機嫌の補正で合計点を出す
 //        種族・志向：同じなら +1
 //        ランク・能力：差が1以内なら +1
 //        料理・酒の好み：その項目で一番好きな値が同じで、2人とも評価点が
@@ -219,7 +222,7 @@ function getPairMoodModifier(moodA, moodB) {
 }
 
 // 2人の相性を判定する
-// drawnDefs を渡すと、その項目で判定する（渡さなければ5項目を抽選する）
+// drawnDefs を渡すと、その項目で判定する（渡さなければ PAIR_DRAW_COUNT 項目を抽選する）
 // 戻り値：{ drawn: [{ def, matched }], itemPoints, moodA, moodB, moodModifier, total }
 function calculatePairScore(indexA, indexB, drawnDefs) {
   const adventurerA = adventurers[indexA];
@@ -228,7 +231,7 @@ function calculatePairScore(indexA, indexB, drawnDefs) {
   const defs =
     Array.isArray(drawnDefs) && drawnDefs.length > 0
       ? drawnDefs
-      : drawPairCategories(5);
+      : drawPairCategories(PAIR_DRAW_COUNT);
 
   const drawn = defs.map(function (def) {
     return { def: def, matched: scorePairCategory(def, adventurerA, adventurerB) };
@@ -477,7 +480,11 @@ function runPairEvent(indexA, indexB, drawnDefs) {
     }
 
     // 追加イベント：合計点が高いほど起きやすい
-    const chance = (total - 2) * PAIR_ADDITIONAL_CHANCE_PER_POINT;
+    // （6項目化で合計の最大が7点になり、式のままだと125%を超えるため100%でキャップ）
+    const chance = Math.min(
+      1,
+      (total - 2) * PAIR_ADDITIONAL_CHANCE_PER_POINT,
+    );
     const matchedDefs = score.drawn
       .filter(function (entry) {
         return entry.matched;
@@ -502,8 +509,11 @@ function runPairEvent(indexA, indexB, drawnDefs) {
       "2人の間には険悪な雰囲気が漂っている。一般客の注文も減ってしまいそうだ。",
     );
 
-    // 悪い追加イベント：合計点が低いほど起きやすい
-    const chance = (2 - total) * PAIR_ADDITIONAL_CHANCE_PER_POINT;
+    // 悪い追加イベント：合計点が低いほど起きやすい（100%でキャップ）
+    const chance = Math.min(
+      1,
+      (2 - total) * PAIR_ADDITIONAL_CHANCE_PER_POINT,
+    );
 
     if (Math.random() < chance) {
       applyPairBadEvent(adventurerA, adventurerB, lines);
@@ -515,11 +525,12 @@ function runPairEvent(indexA, indexB, drawnDefs) {
   return { text: lines.join("\n"), total: total, score: score };
 }
 
-// その日の来客全員の対応が終わったときに呼ぶ
-// （tavern.js の consumeAdventurerAction＝最後の冒険者のやりとりを消費した時点と、
-//   nextAdventurer＝表示時点で対応済みに数えた冒険者の「全員の対応を終える」を
-//   押した時点から呼ばれる。showAdventurer の表示時点では呼ばない）
-// 全員の対応が終わった時点で、出来事を1日1回だけ発生させる
+// 「全員の対応を終える」ボタンを押したときに呼ぶ
+// （tavern.js の nextAdventurer が、その文言のボタンのときだけ呼ぶ。
+//   やりとりの消費時点（consumeAdventurerAction）や表示時点（showAdventurer）
+//   では呼ばない。保険として、ボタン経由で発生しないまま1日が終わる場合は、
+//   endDay が一般客の精算の直前にも呼ぶ）
+// 全員の対応が終わっていることを確認して、出来事を1日1回だけ発生させる
 // （注文しなかった冒険者は会話がないので、来店時の対応が終わった時点で数える。
 //   一般客への影響は、その日の終わりの一般客処理に間に合う）
 // 結果は、今見せている冒険者の反応欄に追記し、記録にも出す

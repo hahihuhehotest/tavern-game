@@ -871,6 +871,9 @@ function cookDish() {
   // ここで、今日の仕込みの1回を使ったことにする
   cookedThisVisit = true;
 
+  // 料理を生成したら、その日の朝の行動は確定する（朝の行動に戻れなくなる。morning.js）
+  markMorningActed();
+
   // 名前も中身も全く同じ料理：増やさない
   if (existing && dishValuesEqual(existing, dish)) {
     saveGame();

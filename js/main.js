@@ -46,6 +46,17 @@ function setupEventListeners() {
     .getElementById("finishCommerceButton")
     .addEventListener("click", finishCommerce);
 
+  // 朝の行き先から、朝の行動の選択に戻るボタン（何かを実行するまでは戻れる）
+  document
+    .getElementById("backToMorningFromCookingButton")
+    .addEventListener("click", backToMorning);
+  document
+    .getElementById("backToMorningFromMarketButton")
+    .addEventListener("click", backToMorning);
+  document
+    .getElementById("backToMorningFromCommerceButton")
+    .addEventListener("click", backToMorning);
+
   // 食材・調味料を選び直したときに、説明を更新する
   ["ingredientSelect", "seasoningSelect"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", updateCookDetails);

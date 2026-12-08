@@ -456,8 +456,9 @@ function consumeAdventurerAction(index, kind) {
     }
   }
 
-  // 冒険者同士の出来事は、全員の対応が終わった時点で発生する
-  tryFirePairEvent();
+  // 冒険者同士の出来事は、ここでは発生させない。
+  // 「全員の対応を終える」ボタンを押した時点で発生させる
+  // （nextAdventurer を見ること）
 
   return true;
 }
@@ -682,6 +683,9 @@ function skipDay() {
   phase = "morning";
   handledCount = 0;
   currentAdventurerIndex = 0;
+
+  // 新しい朝は、朝の行動をまだ実行していない状態に戻す（morning.js）
+  morningActed = false;
 
   // 新しい朝はテロップのアナウンスを貯め直す
   resetTelopForNewDay();
@@ -916,9 +920,8 @@ function showAdventurer(index) {
 
   // 冒険者同士の出来事は、ここでは発生させない。
   // 注文しなかった冒険者は表示時点で対応済みに数えるが、出来事の発生は
-  // 「全員の対応が終わったあと」にそろえるため、最後の冒険者の対応が
-  // 終わった時点（consumeAdventurerAction か、nextAdventurer で
-  // 「全員の対応を終える」を押した時点）で判定する
+  // プレイヤーが「全員の対応を終える」ボタンを押した時点にそろえる
+  // （nextAdventurer で判定する）
 }
 
 function openTavern() {
@@ -1198,8 +1201,8 @@ function talkTo(index) {
       "日）」";
   }
 
-  // 冒険者同士の出来事は、全員と話し終わった時点で発生する
-  tryFirePairEvent();
+  // 冒険者同士の出来事は、ここでは発生させない
+  // （「全員の対応を終える」ボタンを押した時点で発生させる）
 }
 
 function nextAdventurer(index) {
@@ -1216,12 +1219,12 @@ function nextAdventurer(index) {
   if (position === -1) return;
   if (handledCount <= position) return;
 
-  // 全員の対応が終わっていたら、冒険者同士の出来事をここで発生させる
-  // （最後の冒険者のやりとりで対応が終わった場合は、consumeAdventurerAction の
-  //   時点で発生済みなので、ここでは二重に発生しない。
-  //   注文しなかった冒険者は表示時点で対応済みに数えるため、発生の判定は
-  //   「全員の対応を終える」を押したこの時点まで遅らせる）
-  if (handledCount >= visitors.length) {
+  // 冒険者同士の出来事は、「全員の対応を終える」ボタンを押したときに発生させる
+  // （最後の冒険者のやりとりを消費した時点では発生させない。
+  //   ボタンの文言が「全員の対応を終える」になっているときだけが、
+  //   そのボタンにあたる。「次の冒険者へ」のときは発生させない）
+  const pressedButton = document.getElementById("nextButton" + index);
+  if (pressedButton && pressedButton.textContent === "全員の対応を終える") {
     tryFirePairEvent();
   }
 
@@ -1766,6 +1769,12 @@ function endDay() {
   if (handledCount < getTodaysVisitorCount()) return;
   if (document.getElementById("endDayButton").disabled) return;
 
+  // 保険：何らかの経路で「全員の対応を終える」ボタンを経ずに1日が終わる場合でも、
+  // 冒険者同士の出来事の一般客への影響が消えないよう、一般客の精算の直前に、
+  // まだ発生していなければ発生させる
+  // （通常はボタン押下で発生済みなので、todaysPairEventFired のガードで二重にはならない）
+  tryFirePairEvent();
+
   // 冒険者の対応が終わったら、一般客のぶんを精算する
   processGeneralCustomers();
 
@@ -1799,6 +1808,9 @@ function endDay() {
   phase = "morning";
   handledCount = 0;
   currentAdventurerIndex = 0;
+
+  // 新しい朝は、朝の行動をまだ実行していない状態に戻す（morning.js）
+  morningActed = false;
 
   // 新しい朝はテロップのアナウンスを貯め直し、昨日の売上を伝える
   resetTelopForNewDay();

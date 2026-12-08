@@ -60,6 +60,56 @@ function morning(action) {
   updateStatus();
 }
 
+// ===== 朝の行動の「戻る」 =====
+// 行き先（仕込み・市場・商会）の画面からは、何かを実行するまでは
+// 朝の行動の選択に戻って選び直せる。何かを実行した時点で、その日の
+// 朝の行動は確定し、戻れなくなる（戻るボタンが消える）。
+// 「実行した」とみなすのは、成果や消費が発生したとき：
+//   仕込み：料理を1品でも生成したとき
+//   市場：買い物（入手や噂の情報がある）、世間話で情報が分かったとき
+//   商会：レアな食材・酒の購入、情報の購入が成功したとき
+// （市場の「店の宣伝をする」のような効果のない選択や、条件未達・
+//   所持金不足で買えなかった場合は、実行したことにならない）
+// この変数は保存しない（その日の朝だけの話。cookedThisVisit と同じ扱い）
+var morningActed = false;
+
+// 朝の行動が確定したことにする（行き先で成果・消費が発生したときに呼ぶ）
+function markMorningActed() {
+  morningActed = true;
+  refreshMorningBackButtons();
+}
+
+// 「朝の行動に戻る」ボタンの表示をそろえる
+// （行き先の画面にいて、まだ何も実行していないときだけ出す）
+function refreshMorningBackButtons() {
+  const canBack =
+    !morningActed &&
+    (phase === "cooking" || phase === "market" || phase === "commerce");
+
+  [
+    "backToMorningFromCookingButton",
+    "backToMorningFromMarketButton",
+    "backToMorningFromCommerceButton",
+  ].forEach(function (id) {
+    const button = document.getElementById(id);
+    if (button) button.hidden = !canBack;
+  });
+}
+
+// 「朝の行動に戻る」ボタンの処理
+// 何かを実行したあとは戻れない。戻った場合、朝の行動は未消費のままなので、
+// 別の行き先を選べる（行き先の画面は、入り直したときに作り直される）
+function backToMorning() {
+  if (morningActed) return;
+  if (phase !== "cooking" && phase !== "market" && phase !== "commerce") {
+    return;
+  }
+
+  phase = "morning";
+  addLog(day + "日目：朝の行動を選び直すことにした。");
+  updateStatus();
+}
+
 // ===== 市場 =====
 
 // 市場の買い物：解禁されていて、まだ持っていない、レア度が SHOPPING_MAX_RARITY 以下の
@@ -360,11 +410,18 @@ function chooseMarketOption(option) {
               "」を手に入れた",
       );
     }
+
+    // 買い物は、入手がなくても噂で情報が集まるので、実行したことにする
+    // （朝の行動は確定し、戻れなくなる）
+    markMorningActed();
   } else if (option.id === "gossip") {
     message = listenToGossip();
 
     if (!message.includes("聞けなかった")) {
       pushTelop("世間話で、冒険者の情報が1つ分かった");
+
+      // 情報が分かったら実行したことにする（何も分からなければ、まだ戻れる）
+      markMorningActed();
     }
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";
@@ -453,6 +510,10 @@ function chooseCommerceOption(option) {
     // 買えたときだけ、要点をテロップでも知らせる
     if (message.startsWith("商会で情報を買った")) {
       pushTelop(message.split("。")[0] + "。");
+
+      // 情報を買えたら実行したことにする
+      // （所持金不足で買えなかった場合は、まだ戻れる）
+      markMorningActed();
     }
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";

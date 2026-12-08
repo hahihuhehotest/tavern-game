@@ -131,6 +131,10 @@ money +
 
 money -= entry.price;
 giveItem(commerceStateKind(entry), entry.id);
+
+// 買えたら、その日の朝の行動は確定する（朝の行動に戻れなくなる。morning.js）
+markMorningActed();
+
 updateStatus();
 
 const message =

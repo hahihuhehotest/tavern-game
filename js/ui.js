@@ -77,6 +77,9 @@ function updateStatus() {
   syncTelopPhase();
   checkExpansionTelop();
 
+  // 朝の行き先の「朝の行動に戻る」ボタンの表示をそろえる（morning.js）
+  refreshMorningBackButtons();
+
   saveGame();
 }
 
