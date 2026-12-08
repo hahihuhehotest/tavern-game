@@ -358,13 +358,21 @@ function renderAdventurers() {
     const race = document.createElement("p");
     race.textContent = "種族：" + adventurer.race;
 
-    const infoHeading = document.createElement("h4");
-    infoHeading.textContent = "冒険者の情報";
+    // 冒険者の情報パネルは大きいので、アコーディオン（details）にして
+    // 普段は閉じておく。営業中のカードが1画面に収まるようにするため。
+    // 中身の div（id="info{index}"）は従来どおり renderAdventurerInfo で描く
+    const infoDetails = document.createElement("details");
+    infoDetails.className = "adventurer-info-details";
+
+    const infoSummary = document.createElement("summary");
+    infoSummary.textContent = "冒険者の情報";
+    infoDetails.appendChild(infoSummary);
 
     const info = document.createElement("div");
     info.className = "info-box";
     info.id = "info" + index;
     renderAdventurerInfo(adventurer, info);
+    infoDetails.appendChild(info);
 
     // 料理と酒への反応（来店時に表示）
     const reaction = document.createElement("div");
@@ -463,8 +471,7 @@ function renderAdventurers() {
     card.appendChild(progress);
     card.appendChild(heading);
     card.appendChild(race);
-    card.appendChild(infoHeading);
-    card.appendChild(info);
+    card.appendChild(infoDetails);
     card.appendChild(reaction);
     card.appendChild(actionNote);
     card.appendChild(button);
@@ -604,7 +611,7 @@ function checkExpansionTelop() {
   if (canExpand()) {
     if (telopExpansionStage !== stage) {
       telopExpansionStage = stage;
-      pushTelop("増築が可能になりました（営業準備の画面で増築できます）");
+      pushTelop("増築が可能になりました（店の情報の画面で増築できます）");
     }
   } else if (telopExpansionStage === stage) {
     // いったん不可能に戻ったら、次に可能になったときにまた知らせる
@@ -662,8 +669,57 @@ function showView(viewName) {
   window.scrollTo(0, 0);
 }
 
+// ===== 依頼状況ビューのタブ切り替え =====
+// 所持依頼／進行中の依頼／店主への依頼を同時に出すと縦に長くなるので、
+// タブで1つだけ出す（表示の切り替えだけ。内容の描画は updateStatus が
+// 各コンテナに対して常時行っている）。
+
+var questTab = "stock";
+
+const QUEST_TAB_PANELS = {
+  stock: "questPanelStock",
+  active: "questPanelActive",
+  shop: "questPanelShop"
+};
+
+function showQuestTab(tabName) {
+  if (!QUEST_TAB_PANELS[tabName]) {
+    tabName = "stock";
+  }
+  questTab = tabName;
+
+  Object.keys(QUEST_TAB_PANELS).forEach(function(name) {
+    const el = document.getElementById(QUEST_TAB_PANELS[name]);
+    if (el) {
+      el.hidden = name !== tabName;
+    }
+  });
+
+  document
+    .querySelectorAll("#questTabBar [data-quest-tab]")
+    .forEach(function(button) {
+      button.classList.toggle(
+        "active",
+        button.getAttribute("data-quest-tab") === tabName
+      );
+    });
+}
+
 // ===== 店の情報のビュー =====
 // 店の規模（増築段階）と、所持している食材・調味料・酒・料理の一覧。
+// 全部を同時に出すと縦に長くなるので、タブで1項目だけ出す。
+
+// 店の情報のタブ（"scale"：規模・増築／"ingredients"：食材／
+// "seasonings"：調味料／"drinks"：酒／"dishes"：料理）
+var shopInfoTab = "scale";
+
+const SHOP_INFO_TABS = [
+  { key: "scale", label: "規模・増築" },
+  { key: "ingredients", label: "食材" },
+  { key: "seasonings", label: "調味料" },
+  { key: "drinks", label: "酒" },
+  { key: "dishes", label: "料理" }
+];
 
 function createShopInfoBox(lines) {
   const box = document.createElement("div");
@@ -677,50 +733,58 @@ function renderShopInfo() {
   if (!container) return;
   container.replaceChildren();
 
-  // 店の規模（増築の段階）
+  // タブのボタン（選んでいるタブだけ中身を出す）
+  const tabBar = document.createElement("div");
+  tabBar.className = "tab-bar";
+
+  SHOP_INFO_TABS.forEach(function(def) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = def.label;
+    if (shopInfoTab === def.key) {
+      button.classList.add("active");
+    }
+    button.addEventListener("click", function() {
+      shopInfoTab = def.key;
+      renderShopInfo();
+    });
+    tabBar.appendChild(button);
+  });
+
+  container.appendChild(tabBar);
+
+  if (shopInfoTab === "ingredients") {
+    buildShopIngredientsPanel(container);
+  } else if (shopInfoTab === "seasonings") {
+    buildShopSeasoningsPanel(container);
+  } else if (shopInfoTab === "drinks") {
+    buildShopDrinksPanel(container);
+  } else if (shopInfoTab === "dishes") {
+    buildShopDishesPanel(container);
+  } else {
+    buildShopScalePanel(container);
+  }
+}
+
+// 「規模・増築」タブ：今の増築段階と次の条件を出し、
+// 条件を満たしていればその場で増築できる（操作は tavern.js の
+// renderExpansion / doExpansion をそのまま使う。2026-12-08 に
+// 営業準備の画面からこのタブへ移設した）
+function buildShopScalePanel(container) {
   const scaleHeading = document.createElement("h3");
-  scaleHeading.textContent = "店の規模";
+  scaleHeading.textContent = "店の規模・増築";
   container.appendChild(scaleHeading);
 
-  const stage = getExpansionStage();
-  const current = getExpansionStageDef();
-  const next = getNextExpansionStageDef();
+  const box = document.createElement("div");
+  box.id = "expansionBox";
+  box.className = "info-box";
+  container.appendChild(box);
 
-  const scaleLines = [
-    "現在の広さ：段階" +
-      stage +
-      "（料理 " +
-      current.dishSlots +
-      "種類・酒 " +
-      current.drinkSlots +
-      "種類まで出せる／一般客のキャパ " +
-      current.capacity +
-      "人）"
-  ];
+  renderExpansion();
+}
 
-  if (next) {
-    scaleLines.push(
-      "次の増築（段階" +
-        (stage + 1) +
-        "）：料理 " +
-        next.dishSlots +
-        "種類・酒 " +
-        next.drinkSlots +
-        "種類／一般客のキャパ " +
-        next.capacity +
-        "人　必要：評判 " +
-        next.requiredReputation +
-        " 以上・費用 " +
-        next.cost +
-        " G（増築は営業準備の画面で行えます）"
-    );
-  } else {
-    scaleLines.push("最大まで増築済みです。");
-  }
-
-  container.appendChild(createShopInfoBox(scaleLines));
-
-  // 所持している食材（種類ごとに、レア度付き）
+// 「食材」タブ：所持している食材（種類ごとに、レア度付き）
+function buildShopIngredientsPanel(container) {
   const ingredientHeading = document.createElement("h3");
   ingredientHeading.textContent =
     "食材（" + ownedIngredientIds.length + " / " + ingredients.length + "種）";
@@ -754,8 +818,10 @@ function renderShopInfo() {
         : ["（まだ食材がありません）"]
     )
   );
+}
 
-  // 所持している調味料（確定させる項目ごとに、レア度付き）
+// 「調味料」タブ：所持している調味料（確定させる項目ごとに、レア度付き）
+function buildShopSeasoningsPanel(container) {
   const seasoningHeading = document.createElement("h3");
   seasoningHeading.textContent =
     "調味料（" + ownedSeasoningIds.length + " / " + seasonings.length + "種）";
@@ -789,8 +855,10 @@ function renderShopInfo() {
         : ["（まだ調味料がありません）"]
     )
   );
+}
 
-  // 所持している酒（種類ごとに、レア度と利益）
+// 「酒」タブ：所持している酒（種類ごとに、レア度と利益）
+function buildShopDrinksPanel(container) {
   const ownedDrinks = getOwnedDrinks();
 
   const drinkHeading = document.createElement("h3");
@@ -814,8 +882,10 @@ function renderShopInfo() {
         : ["（まだ酒がありません）"]
     )
   );
+}
 
-  // 所持している料理（食材の種類ごとに、レア度・利益・タグ）
+// 「料理」タブ：所持している料理（食材の種類ごとに、レア度・利益・タグ）
+function buildShopDishesPanel(container) {
   const ownedDishes = getOwnedDishes();
 
   const dishHeading = document.createElement("h3");
@@ -850,7 +920,8 @@ function renderShopInfo() {
 }
 
 // ===== 冒険者の情報のビュー =====
-// ロスター全員を表で一覧する（営業中の来客カードとは別の一覧）。
+// ロスターを表で一覧する（営業中の来客カードとは別の一覧）。
+// 全員分は縦に長いので、ROSTER_PAGE_SIZE 人ずつのページネーションにする。
 // 表の上に「能力」「好み」の切替ボタンを置き、どちらか一方の表だけを出す。
 // 判明率・性格の種類・一人称は、この表には出さない
 // （来客カード側の情報パネル renderAdventurerInfo には従来どおり出す）。
@@ -858,12 +929,17 @@ function renderShopInfo() {
 // 冒険者表の表示モード（"ability"：能力の表／"pref"：好みの表）
 var rosterTableMode = "ability";
 
+// 冒険者表のページ（0始まり）。全員分を同時に出すと縦に長くなるので、
+// ROSTER_PAGE_SIZE 人ずつに分けて出す
+var rosterPage = 0;
+const ROSTER_PAGE_SIZE = 10;
+
 function renderAdventurerRoster() {
   const container = document.getElementById("adventurerRosterList");
   if (!container) return;
   container.replaceChildren();
 
-  // 切替ボタン（能力／好み）
+  // 切替ボタン（能力／好み）。切り替えたら先頭ページに戻す
   const toggleBar = document.createElement("div");
   toggleBar.className = "roster-toggle-bar";
 
@@ -879,6 +955,7 @@ function renderAdventurerRoster() {
     }
     button.addEventListener("click", function() {
       rosterTableMode = def.mode;
+      rosterPage = 0;
       renderAdventurerRoster();
     });
     toggleBar.appendChild(button);
@@ -886,11 +963,56 @@ function renderAdventurerRoster() {
 
   container.appendChild(toggleBar);
 
+  // 今のページのぶんだけ表にする
+  const pageCount = Math.max(
+    1,
+    Math.ceil(adventurers.length / ROSTER_PAGE_SIZE)
+  );
+  if (rosterPage >= pageCount) rosterPage = pageCount - 1;
+  if (rosterPage < 0) rosterPage = 0;
+
+  const pageItems = adventurers.slice(
+    rosterPage * ROSTER_PAGE_SIZE,
+    rosterPage * ROSTER_PAGE_SIZE + ROSTER_PAGE_SIZE
+  );
+
   container.appendChild(
     rosterTableMode === "pref"
-      ? createRosterPrefTable()
-      : createRosterAbilityTable()
+      ? createRosterPrefTable(pageItems)
+      : createRosterAbilityTable(pageItems)
   );
+
+  // ページ送り（前へ／次へとページ番号）
+  const pageBar = document.createElement("div");
+  pageBar.className = "roster-page-bar";
+
+  const prevButton = document.createElement("button");
+  prevButton.type = "button";
+  prevButton.textContent = "前へ";
+  prevButton.disabled = rosterPage <= 0;
+  prevButton.addEventListener("click", function() {
+    rosterPage--;
+    renderAdventurerRoster();
+  });
+  pageBar.appendChild(prevButton);
+
+  const pageLabel = document.createElement("span");
+  pageLabel.className = "roster-page-label";
+  pageLabel.textContent =
+    rosterPage + 1 + " / " + pageCount + " ページ（全" + adventurers.length + "人）";
+  pageBar.appendChild(pageLabel);
+
+  const nextButton = document.createElement("button");
+  nextButton.type = "button";
+  nextButton.textContent = "次へ";
+  nextButton.disabled = rosterPage >= pageCount - 1;
+  nextButton.addEventListener("click", function() {
+    rosterPage++;
+    renderAdventurerRoster();
+  });
+  pageBar.appendChild(nextButton);
+
+  container.appendChild(pageBar);
 }
 
 // 表の名前セル（依頼中の冒険者は、名前の横に印を付ける）
@@ -905,7 +1027,8 @@ function createRosterNameCell(adventurer) {
 
 // 能力の表：名前／ランク／能力4種／行動志向／判断志向／友好度
 // 能力と志向の表示は、判明段階に応じた既存の表示（getFieldDisplay）を使う
-function createRosterAbilityTable() {
+// list は表示する冒険者の配列（ページネーションで絞った分）
+function createRosterAbilityTable(list) {
   const table = document.createElement("table");
   table.className = "roster-table roster-ability-table";
 
@@ -924,7 +1047,7 @@ function createRosterAbilityTable() {
     });
   table.appendChild(header);
 
-  adventurers.forEach(function(adventurer) {
+  list.forEach(function(adventurer) {
     const row = document.createElement("tr");
     row.appendChild(createRosterNameCell(adventurer));
 
@@ -955,7 +1078,8 @@ function createRosterAbilityTable() {
 }
 
 // 好みの表：名前／料理の好み／酒の好み／特殊な好み
-function createRosterPrefTable() {
+// list は表示する冒険者の配列（ページネーションで絞った分）
+function createRosterPrefTable(list) {
   const table = document.createElement("table");
   table.className = "roster-table roster-pref-table";
 
@@ -974,7 +1098,7 @@ function createRosterPrefTable() {
     });
   table.appendChild(header);
 
-  adventurers.forEach(function(adventurer) {
+  list.forEach(function(adventurer) {
     const row = document.createElement("tr");
     row.appendChild(createRosterNameCell(adventurer));
 

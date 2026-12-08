@@ -651,6 +651,51 @@ function updateMenuPreview() {
   document.getElementById("menuPreview").textContent = menuToText(getMenu());
 }
 
+// ===== 営業準備のステップ（料理→酒→営業開始） =====
+// 営業準備の画面はスクロールなしで収まるよう、選択を2ステップに分け、
+// 一度に1ステップだけ出す。ステップは保存しない（その日の準備だけの話）。
+// 選択そのものは selectedDishIds / selectedDrinkIds にその場で反映されるので、
+// 「決定」はステップを進める操作であり、営業開始（openTavern）の時点で
+// 両方の選択は state 側の選択リストに反映済みになっている。
+var prepStep = "dish";
+
+// 営業準備のステップを切り替える（"dish" / "drink" / "confirm"）
+function setPrepStep(step) {
+  prepStep = step;
+
+  const dishEl = document.getElementById("prepStepDish");
+  const drinkEl = document.getElementById("prepStepDrink");
+  const confirmEl = document.getElementById("prepStepConfirm");
+  if (dishEl) dishEl.hidden = step !== "dish";
+  if (drinkEl) drinkEl.hidden = step !== "drink";
+  if (confirmEl) confirmEl.hidden = step !== "confirm";
+}
+
+// 「料理を決定」：酒の選択へ進む
+function confirmDishSelection() {
+  if (phase !== "preparation") return;
+  setPrepStep("drink");
+}
+
+// 「料理選択に戻る」：酒の選択から料理の選択へ戻る（選び直せる）
+function backToDishStep() {
+  if (phase !== "preparation") return;
+  setPrepStep("dish");
+}
+
+// 「酒を決定」：本日のメニューの確認と営業開始の表示へ進む
+function confirmDrinkSelection() {
+  if (phase !== "preparation") return;
+  updateMenuPreview();
+  setPrepStep("confirm");
+}
+
+// 「酒の選択に戻る」：確認の表示から酒の選択へ戻る（選び直せる）
+function backToDrinkStep() {
+  if (phase !== "preparation") return;
+  setPrepStep("drink");
+}
+
 // 営業準備の画面を開いたときの準備
 // 手持ちの料理が1つもないときは、営業できないので、その旨を出して、営業せずに終えるボタンを出す
 function updatePreparationState() {
@@ -659,8 +704,12 @@ function updatePreparationState() {
   document.getElementById("openTavernButton").disabled = !hasDish;
   document.getElementById("skipDayButton").hidden = hasDish;
 
-  // 増築欄（今の段階と、次の増築の条件）を最新の状態で描き直す
-  renderExpansion();
+  // 準備に入ったら、ステップは料理の選択から始める。
+  // 料理が1つもない日は、選択のしようがないので確認ステップへ直接進み、
+  // 「営業せずに1日を終える」をすぐ押せるようにする
+  setPrepStep(hasDish ? "dish" : "confirm");
+  const backToDrink = document.getElementById("backToDrinkStepButton");
+  if (backToDrink) backToDrink.hidden = !hasDish;
 
   if (hasDish) {
     clearPrepMessage();
@@ -1461,17 +1510,24 @@ function doExpansion() {
       "人になった。",
   );
 
-  // 選べる種類数が増えたので、選択UIと増築欄を作り直す
+  // 選べる種類数が増えたので、選択UIを作り直す
   renderDishSelect();
   renderDrinkSelect();
   renderExpansion();
   updateMenuPreview();
   updateStatus();
 
+  // 「店の情報」の画面を開いたまま増築したときは、その表示も作り直す
+  if (typeof currentView !== "undefined" && currentView === "shop") {
+    renderShopInfo();
+  }
+
   return true;
 }
 
-// 営業準備の「増築」欄を作り直す
+// 「店の情報」ビューの「規模・増築」タブにある増築欄を作り直す
+// （増築UIは 2026-12-08 に営業準備から店の情報へ移設した。
+// 欄が無い画面では何もしない）
 // 今の段階の内容と、次の段階の内容（必要な評判・費用）を出す。
 // 条件を満たせばボタンで増築でき、満たさなければ不足している条件を出す
 function renderExpansion() {

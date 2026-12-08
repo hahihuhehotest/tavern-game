@@ -10,6 +10,29 @@ function setupEventListeners() {
     .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
 
+  // 営業準備のステップ送り（料理の決定→酒の選択→酒の決定→営業開始）
+  document
+    .getElementById("confirmDishButton")
+    .addEventListener("click", confirmDishSelection);
+  document
+    .getElementById("backToDishStepButton")
+    .addEventListener("click", backToDishStep);
+  document
+    .getElementById("confirmDrinkButton")
+    .addEventListener("click", confirmDrinkSelection);
+  document
+    .getElementById("backToDrinkStepButton")
+    .addEventListener("click", backToDrinkStep);
+
+  // 依頼状況ビューのタブ切り替え
+  document
+    .querySelectorAll("#questTabBar [data-quest-tab]")
+    .forEach(function (button) {
+      button.addEventListener("click", function () {
+        showQuestTab(button.getAttribute("data-quest-tab"));
+      });
+    });
+
   // 下部固定ナビ（ビュー切り替え。どのフェイズでも押せる）
   document
     .querySelectorAll("#bottomNav [data-view]")
