@@ -796,6 +796,11 @@ function getPersonalityCategory(adventurer) {
 //   両方とも注文しなかった（平均が ORDER_AVERAGE 未満）→ "bad"（不機嫌）
 //   それ以外（片方だけ好物、注文はしたが好物ではない、など）→ "normal"
 // todaysDrinkOrders は tavern.js の変数。営業が始まっていないときは "normal"。
+// 装飾品の moodSave：両方とも注文しなかった場合でも、確率で不機嫌にならず
+// "normal" 扱いになる【仮置き】。抽選は、その冒険者のその日1回だけ行い、
+// 結果は来店時の記録（stored.moodSaved）に保存して使い回す
+// （ペアイベントや、情報交換・斡旋の制限判定と矛盾しないようにするため）。
+// todaysDrinkOrders は営業開始のたびに作り直されるので、記録も日ごとに消える。
 function getTodaysMood(adventurerIndex) {
   if (typeof todaysDrinkOrders === "undefined") return "normal";
 
@@ -805,7 +810,21 @@ function getTodaysMood(adventurerIndex) {
   const evaluation = stored.evaluation;
 
   if (evaluation.dishFavorite && evaluation.drinkFavorite) return "good";
-  if (!evaluation.dishOrdered && !evaluation.drinkOrdered) return "bad";
+  if (!evaluation.dishOrdered && !evaluation.drinkOrdered) {
+    const saveChance =
+      typeof getDecorationEffectValue === "function"
+        ? getDecorationEffectValue("moodSave")
+        : 0;
+
+    if (saveChance > 0) {
+      if (typeof stored.moodSaved !== "boolean") {
+        stored.moodSaved = Math.random() < saveChance;
+      }
+      if (stored.moodSaved) return "normal";
+    }
+
+    return "bad";
+  }
   return "normal";
 }
 
@@ -1356,6 +1375,8 @@ return pickRandom(texts);
 // 基本値 ＋（冒険者ランクが依頼ランクより上の段数 × 10）
 // ＋（推奨能力と1段差以内だった項目数 × 5）
 // を 5〜95％ に収める。推奨能力の判定には受諾判定と同じ換算（abilityValueToRank）を使う
+// 装飾品の abilityBoost は、この解決判定でのみ能力値に加算する【仮置き】
+// （受諾判定の calculateAcceptancePoints や、画面の表示には効かせない）
 function calculateQuestSuccessChance(adventurer, quest) {
 let chance = QUEST_SUCCESS_BASE_CHANCE;
 
@@ -1363,9 +1384,14 @@ const diff = rankDifference(getAdventurerRank(adventurer), quest.rank);
 chance += diff * QUEST_SUCCESS_PER_RANK_STEP;
 
 (quest.recommendedAbilities || []).forEach(function (recommended) {
-const value = adventurer.abilities
+const rawValue = adventurer.abilities
 ? adventurer.abilities[recommended.key]
 : undefined;
+const value =
+typeof rawValue === "number" &&
+typeof getDecorationAbilityBoost === "function"
+? rawValue + getDecorationAbilityBoost(recommended.key)
+: rawValue;
 const adventurerAbilityRank = abilityValueToRank(value);
 const abilityDiff = Math.abs(
 QUEST_RANKS.indexOf(adventurerAbilityRank) -
@@ -1418,7 +1444,16 @@ result = "great";
 }
 
 // 支払い：成功・大成功なら依頼報酬＋道中追加報酬、未達成なら道中追加報酬のみ
-const payment = result === "failed"? roadBonus: quest.reward + roadBonus;
+// 装飾品の questRewardBonus は、依頼報酬の部分にだけ乗算する【仮置き】
+const rewardBonusRate =
+typeof getDecorationEffectValue === "function"
+? getDecorationEffectValue("questRewardBonus")
+: 0;
+const effectiveReward =
+result === "failed"
+? 0
+: Math.round(quest.reward * (1 + rewardBonusRate));
+const payment = result === "failed"? roadBonus: effectiveReward + roadBonus;
 money += payment;
 
 // 実績とランク
@@ -1463,6 +1498,16 @@ result === "great"
 );
 }
 
+// 冒険者の手土産：達成時（成功・大成功）、友好度に応じた確率で
+// 装飾品をもらうことがある（decorations.js。記録とテロップで知らせる）
+if (
+adventurer &&
+result!== "failed" &&
+typeof maybeGiveDecorationGift === "function"
+) {
+maybeGiveDecorationGift(adventurer);
+}
+
 // 帰還した日は来店しない（翌日から来店する）
 if (progress) {
 progress.awayUntilDay = day;
@@ -1488,8 +1533,10 @@ payment +
 (result === "failed"
 ? "道中評価 " + roadPoints + "点ぶんのみ"
 : "依頼報酬 " +
-quest.reward +
-"G＋道中評価 " +
+effectiveReward +
+"G" +
+(rewardBonusRate > 0? "（装飾品の効果で増額）": "") +
+"＋道中評価 " +
 roadPoints +
 "点ぶん " +
 roadBonus +

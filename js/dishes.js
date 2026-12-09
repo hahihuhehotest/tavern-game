@@ -220,10 +220,22 @@ function buildDishName(ingredient, seasoning, cooking) {
 // 例：1×1＝1％、4×5＝20％、5×5＝25％。
 // 当たればタグは1つだけ。食材に fixedTag（必ず付くタグ）があればそれ、
 // なければ SPECIAL_TAGS からランダムに1つ。
+// 装飾品の tagChanceBonus（調理場の品）が付いていれば、発生率に加算し、
+// 上限も DECORATION_TAG_CHANCE_CAP（30％）まで引き上がる【仮置き】
 function rollDishTags(ingredient, seasoning) {
-  const chancePercent =
+  const baseChancePercent =
     clampRarity(ingredient ? ingredient.rarity : 1) *
     clampRarity(seasoning ? seasoning.rarity : 1);
+
+  const tagBonus =
+    typeof getDecorationEffectValue === "function"
+      ? getDecorationEffectValue("tagChanceBonus")
+      : 0;
+
+  let chancePercent = baseChancePercent + tagBonus;
+  if (tagBonus > 0) {
+    chancePercent = Math.min(chancePercent, DECORATION_TAG_CHANCE_CAP);
+  }
 
   if (Math.random() * 100 >= chancePercent) {
     return [];
@@ -265,6 +277,17 @@ function generateDish(ingredient, seasoning) {
   dish.seasoningId = seasoning.id;
   dish.rarity = calculateDishRarity(ingredient, seasoning);
   dish.profit = calculateDishProfit(dish.rarity);
+
+  // 装飾品の dishProfitBonus（調理場の品）：利益への上乗せは、
+  // 生成した時点で料理そのものに焼き込む【仮置き】
+  const profitBonus =
+    typeof getDecorationEffectValue === "function"
+      ? getDecorationEffectValue("dishProfitBonus")
+      : 0;
+  if (profitBonus > 0) {
+    dish.profit = Math.round(dish.profit * (1 + profitBonus));
+  }
+
   dish.tags = rollDishTags(ingredient, seasoning);
 
   return {

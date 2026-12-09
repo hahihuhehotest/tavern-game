@@ -25,6 +25,14 @@ let regionsData = [];
 // development（地方の開拓度）の3種。数値・条件はどれも【仮置き】
 let commerceData = [];
 
+// 装飾品データ（data/decorations.json）：店に設置できる装飾品のマスター
+// 各アイテムは { id, name, placeType（entrance／interior／kitchen）, rarity（1〜5）,
+//   effect（{ kind, value }。種類で concept／ability／area を追加）, price,
+//   sources（{ commerce, gift, keepsake, event }）, description }
+// sources.commerce は null（商会で売らない）か { condition, conditionText }。
+// condition が null なら初めから買える。条件の種類は商会のレア品と同じ3種。
+let decorationsData = [];
+
 // 性格データ（data/personalities.json）：性格の種類と口調、性格マトリクス
 // types：[{ name, tone }]、matrix：{ "勇敢さ|判断傾向": [性格名×3] }
 let personalitiesData = null;
@@ -516,6 +524,159 @@ async function loadCommerce() {
   });
 
   commerceData = data;
+}
+
+// ===== 装飾品 =====
+
+// 装飾品データの解放条件のチェック（商会のレア品と同じ形）
+// condition が null の品は「初めから買える」ので、ここでは対象にしない
+function validateDecorationCondition(itemName, condition) {
+  const areas = getRegionAreas();
+
+  if (!areas.includes(condition.area)) {
+    throw new Error(
+      "装飾品データの「" + itemName + "」の解放条件の地方が不正です：" + condition.area,
+    );
+  }
+
+  if (
+    !Number.isInteger(condition.min) ||
+    condition.min < 1 ||
+    condition.min > 100
+  ) {
+    throw new Error(
+      "装飾品データの「" + itemName + "」の解放条件の min は1〜100の整数にしてください。",
+    );
+  }
+
+  if (condition.type === "placeSurvey") {
+    if (
+      !Number.isInteger(condition.placeIndex) ||
+      condition.placeIndex < 0 ||
+      condition.placeIndex >= getRegionPlaceCount(condition.area)
+    ) {
+      throw new Error(
+        "装飾品データの「" + itemName + "」の解放条件の placeIndex が不正です。",
+      );
+    }
+  } else if (
+    condition.type !== "areaInfo" &&
+    condition.type !== "development"
+  ) {
+    throw new Error(
+      "装飾品データの「" +
+        itemName +
+        "」の解放条件の type が不正です：" +
+        condition.type +
+        "（areaInfo／placeSurvey／development のいずれか）",
+    );
+  }
+}
+
+// 装飾品データを読み込む（data/decorations.json）
+async function loadDecorations() {
+  const data = await fetchJson("./data/decorations.json", "装飾品");
+
+  if (!Array.isArray(data)) {
+    throw new Error("装飾品データが配列形式ではありません。");
+  }
+
+  const ids = new Set();
+  const placeTypes = ["entrance", "interior", "kitchen"];
+  const abilityKeys = abilityFields.map(function (field) {
+    return field.key;
+  });
+
+  data.forEach(function (item) {
+    if (
+      !item ||
+      typeof item.id !== "string" ||
+      item.id === "" ||
+      typeof item.name !== "string" ||
+      item.name === "" ||
+      !placeTypes.includes(item.placeType) ||
+      !Number.isInteger(item.rarity) ||
+      item.rarity < 1 ||
+      item.rarity > 5 ||
+      !Number.isInteger(item.price) ||
+      item.price <= 0 ||
+      !isPlainObject(item.effect) ||
+      !DECORATION_EFFECT_KINDS.includes(item.effect.kind) ||
+      typeof item.effect.value !== "number" ||
+      !Number.isFinite(item.effect.value) ||
+      !isPlainObject(item.sources)
+    ) {
+      throw new Error(
+        "装飾品データには id、name、placeType（entrance／interior／kitchen）、" +
+          "rarity（1〜5）、正の整数の price、effect（kind と数値の value）、sources が必要です。",
+      );
+    }
+
+    if (ids.has(item.id)) {
+      throw new Error("装飾品データのIDが重複しています：" + item.id);
+    }
+    ids.add(item.id);
+
+    const effect = item.effect;
+
+    // 効果の種類ごとの追加項目のチェック
+    if (effect.kind === "visitorConcept" && !validDishValues.main.includes(effect.concept)) {
+      throw new Error(
+        "装飾品データの「" + item.name + "」の visitorConcept の concept が不正です：" + effect.concept,
+      );
+    }
+
+    if (effect.kind === "abilityBoost" && !abilityKeys.includes(effect.ability)) {
+      throw new Error(
+        "装飾品データの「" + item.name + "」の abilityBoost の ability が不正です：" + effect.ability,
+      );
+    }
+
+    if (effect.kind === "infoRegionBonus" && !getRegionAreas().includes(effect.area)) {
+      throw new Error(
+        "装飾品データの「" + item.name + "」の infoRegionBonus の area が不正です：" + effect.area,
+      );
+    }
+
+    // 入手区分のチェック（gift／keepsake／event は真偽値。未指定は false 扱い）
+    const sources = item.sources;
+    ["gift", "keepsake", "event"].forEach(function (key) {
+      if (sources[key] !== undefined && typeof sources[key] !== "boolean") {
+        throw new Error(
+          "装飾品データの「" + item.name + "」の sources." + key + " は真偽値にしてください。",
+        );
+      }
+    });
+
+    // 商会で売る品は、解放条件（null＝初めから買える）を持つこと
+    if (sources.commerce !== undefined && sources.commerce !== null) {
+      if (!isPlainObject(sources.commerce)) {
+        throw new Error(
+          "装飾品データの「" + item.name + "」の sources.commerce は null かオブジェクトにしてください。",
+        );
+      }
+
+      if (sources.commerce.condition !== undefined && sources.commerce.condition !== null) {
+        if (!isPlainObject(sources.commerce.condition)) {
+          throw new Error(
+            "装飾品データの「" + item.name + "」の sources.commerce.condition が不正です。",
+          );
+        }
+        validateDecorationCondition(item.name, sources.commerce.condition);
+
+        if (
+          typeof sources.commerce.conditionText !== "string" ||
+          sources.commerce.conditionText === ""
+        ) {
+          throw new Error(
+            "装飾品データの「" + item.name + "」には、解放条件の説明（conditionText）が必要です。",
+          );
+        }
+      }
+    }
+  });
+
+  decorationsData = data;
 }
 
 // ===== 性格 =====

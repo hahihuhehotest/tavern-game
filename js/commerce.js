@@ -216,6 +216,11 @@ getCommerceEntries(def.kind).forEach(function (entry) {
 container.appendChild(buildCommerceRow(entry));
 });
 });
+
+// 装飾品の購入欄（decorations.js が描く）
+if (typeof renderDecorationCommerceList === "function") {
+renderDecorationCommerceList();
+}
 }
 
 // リストの購入ボタンから買う（結果を商会の結果欄に出し、リストと所持金を更新する）

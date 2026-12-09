@@ -209,6 +209,58 @@ const PLAZA_ADVERTISE_MIN_RATING = 4; // 【仮置き】「その主材が好き
 // 広場で宣伝できるコンセプト（料理の主材の値から1つ選ぶ）
 const ADVERTISE_CONCEPTS = ["肉", "魚", "野菜", "穀物"];
 
+// ===== 店の装飾品の設定（数値はすべて仮置き。2026-12-09 ユーザー決定） =====
+// 装飾品は店の情報の「装飾品」タブで設置する。マスタは data/decorations.json。
+// スロットは5つ。店内②は増築段階2以上、店内③は段階4で解放される。
+// アイテムには置ける場所（placeType）があるが、効果は場所に紐づかない
+// （調理場の品だけは調理系の効果を持つ）。
+// 同じ効果は重ねがけなし：装備中の全装飾品の中で最大のものだけが効く
+// （能力+は能力ごとに最大）。
+const DECORATION_SLOTS = [
+  { key: "entrance", label: "玄関", placeType: "entrance", requiredStage: 0 },
+  { key: "interior1", label: "店内①", placeType: "interior", requiredStage: 0 },
+  { key: "interior2", label: "店内②", placeType: "interior", requiredStage: 2 },
+  { key: "interior3", label: "店内③", placeType: "interior", requiredStage: 4 },
+  { key: "kitchen", label: "調理場", placeType: "kitchen", requiredStage: 0 },
+];
+
+// 置ける場所の表示名
+const DECORATION_PLACE_LABELS = { entrance: "玄関", interior: "店内", kitchen: "調理場" };
+
+// 装飾品の効果の種類（data/decorations.json の effect.kind の候補）
+//   visitorConcept   : その主材が好きな冒険者の来客抽選の重み ×value（広場の宣伝とは別枠で乗算）
+//   softenBad        : ペアイベントが険悪になったとき value の確率で「普通」に緩和する
+//   pairExtraBonus   : ペアイベント良イベントの追加イベント発生率 +value（確率に加算）
+//   generalBonus     : 一般客 +value 人（宣伝倍率の前に加算し、最後にキャパで切る）
+//   abilityBoost     : 依頼の「解決判定」でのみ、指定能力 +value（受諾判定・表示には効かない）
+//   evalBonus        : 料理と酒の好み評価の平均に +value
+//   talkExtra        : 話しかけた時の判明 +value 項目（上機嫌の追加分とは別枠で重なる）
+//   infoRegionBonus  : 指定した地方の情報交換の情報量 +value
+//   infoBonus        : 情報交換の情報量 +value
+//   questRewardBonus : 依頼報酬 +value（割合。解決時の支払いに乗算）
+//   moodSave         : 料理・酒どちらも注文しなかった冒険者が value の確率で不機嫌にならない
+//                      （その日の機嫌判定で1回だけ抽選し、結果はその日中一貫させる）
+//   tagChanceBonus   : （調理場）料理生成時の特殊タグ付与率 +value ポイント
+//   dishProfitBonus  : （調理場）料理生成時に、その料理の利益 +value（割合。生成時に焼き込む）
+const DECORATION_EFFECT_KINDS = [
+  "visitorConcept", "softenBad", "pairExtraBonus", "generalBonus",
+  "abilityBoost", "evalBonus", "talkExtra", "infoRegionBonus",
+  "infoBonus", "questRewardBonus", "moodSave",
+  "tagChanceBonus", "dishProfitBonus",
+];
+
+// visitorConcept が効く「その主材が好き」の下限（主材への好み評価）【仮置き】
+const DECORATION_CONCEPT_MIN_RATING = 4;
+
+// 特殊タグ付与率の上限（装飾品の tagChanceBonus が付いているとき）【仮置き】
+// （通常の上限は付けた材料のレア度の積で最大25％。装備時は30％まで引き上げる）
+const DECORATION_TAG_CHANCE_CAP = 30;
+
+// 冒険者の手土産：依頼の達成時（成功・大成功）、友好度×この割合の確率で
+// gift 区分の未所持品を1つもらえる【仮置き】
+const DECORATION_GIFT_CHANCE_PER_FRIENDSHIP = 0.0015; // 友好度100で15％
+const DECORATION_GIFT_CHANCE_MAX = 0.15; // 確率の上限【仮置き】
+
 // 商会で選べる行動（金額を説明に出すので、設定を読み込んだあとに作る）
 // 商会の役割（2026-12-07 のユーザー決定）：
 //   ① 少しレアな食材が手に入る（候補リスト＋解放条件。data/commerce.json、commerce.js）

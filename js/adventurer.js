@@ -126,8 +126,17 @@ function getDishMinRarity(adventurer) {
 //             注文できそうでも注文しない（dishRarityBlocked が立つ）。
 //             特殊タグで注文できそうな場合も、この下限は先に効く。
 function evaluateMenu(adventurer, menu) {
-  const dishAverage = averageRating(adventurer, "dish", menu.dish);
-  const drinkAverage = averageRating(adventurer, "drink", menu.drink);
+  // 装飾品の evalBonus：料理と酒の好み評価の平均に加算する【仮置き】
+  // （品が出ているときだけ加算する。出ていない品の平均は0のまま）
+  const evalBonus =
+    typeof getDecorationEffectValue === "function"
+      ? getDecorationEffectValue("evalBonus")
+      : 0;
+
+  const dishAverage =
+    averageRating(adventurer, "dish", menu.dish) + (menu.dish ? evalBonus : 0);
+  const drinkAverage =
+    averageRating(adventurer, "drink", menu.drink) + (menu.drink ? evalBonus : 0);
 
   let dishOrdered = dishAverage >= ORDER_AVERAGE;
   const drinkOrdered = drinkAverage >= ORDER_AVERAGE;

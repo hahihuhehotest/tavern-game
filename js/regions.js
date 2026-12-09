@@ -326,10 +326,21 @@ function performInfoExchange(adventurer) {
   const total = base + bonus;
   const area = pickRandom(getRegionAreas());
 
+  // 装飾品の効果：情報量そのものへの加算【仮置き】
+  // infoBonus（全体）と、選ばれた地方が対象の infoRegionBonus（地方土産系）を足す
+  const decorationBonus =
+    (typeof getDecorationEffectValue === "function"
+      ? getDecorationEffectValue("infoBonus")
+      : 0) +
+    (typeof getDecorationRegionInfoBonus === "function"
+      ? getDecorationRegionInfoBonus(area)
+      : 0);
+  const effectiveTotal = total + decorationBonus;
+
   const gains = {
-    info: total,
-    place: total,
-    large: Math.ceil(total / 2),
+    info: effectiveTotal,
+    place: effectiveTotal,
+    large: Math.ceil(effectiveTotal / 2),
   };
 
   const applied = addRegionInfo(area, gains);
@@ -347,6 +358,7 @@ function performInfoExchange(adventurer) {
     rank +
     "）" +
     (bonus > 0 ? "＋関係性ボーナス " + bonus : "") +
+    (decorationBonus > 0 ? "＋装飾品の効果 " + decorationBonus : "") +
     "）"
   );
 }

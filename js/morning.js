@@ -994,6 +994,16 @@ function plazaTalkToAdventurer() {
   addFriendship(adventurer.id, FRIENDSHIP_GAIN_TALK);
 
   const advances = [STAGE_ADVANCE_NORMAL, STAGE_ADVANCE_NORMAL];
+
+  // 装飾品の talkExtra：営業中の会話と同じく、判明が増える【仮置き】
+  const talkExtra =
+    typeof getDecorationEffectValue === "function"
+      ? getDecorationEffectValue("talkExtra")
+      : 0;
+  for (let i = 0; i < talkExtra; i++) {
+    advances.push(STAGE_ADVANCE_NORMAL);
+  }
+
   const messages = discoverByAdvances(adventurer, advances);
 
   let text =

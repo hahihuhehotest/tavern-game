@@ -791,22 +791,34 @@ function drawVisitorIndexes(availableIndexes) {
 // 広場の宣伝の効果中（state.advertising.plazaDaysLeft が残っている間）は、
 // コンセプトの主材への好み評価が PLAZA_ADVERTISE_MIN_RATING 以上の
 // 冒険者だけ、重みが PLAZA_ADVERTISE_WEIGHT になる【どちらも仮置き】
+// 装飾品の visitorConcept は別枠で、最後に乗算される（両方あれば両方効く）
 function getVisitorDrawWeight(adventurer) {
-  if (!state || !state.advertising) return 1;
+  let plazaWeight = 1;
 
-  const advertising = state.advertising;
+  if (state && state.advertising) {
+    const advertising = state.advertising;
 
-  if (advertising.plazaDaysLeft <= 0 || !advertising.plazaConcept) return 1;
-  if (!adventurer.preferences || !adventurer.preferences.dish) return 1;
+    if (
+      advertising.plazaDaysLeft > 0 &&
+      advertising.plazaConcept &&
+      adventurer.preferences &&
+      adventurer.preferences.dish &&
+      adventurer.preferences.dish.main
+    ) {
+      const rating = adventurer.preferences.dish.main[advertising.plazaConcept];
 
-  const mainPrefs = adventurer.preferences.dish.main;
-  if (!mainPrefs) return 1;
+      if (typeof rating === "number" && rating >= PLAZA_ADVERTISE_MIN_RATING) {
+        plazaWeight = PLAZA_ADVERTISE_WEIGHT;
+      }
+    }
+  }
 
-  const rating = mainPrefs[advertising.plazaConcept];
+  const decorationMultiplier =
+    typeof getDecorationVisitorConceptMultiplier === "function"
+      ? getDecorationVisitorConceptMultiplier(adventurer)
+      : 1;
 
-  return typeof rating === "number" && rating >= PLAZA_ADVERTISE_MIN_RATING
-    ? PLAZA_ADVERTISE_WEIGHT
-    : 1;
+  return plazaWeight * decorationMultiplier;
 }
 
 // 冒険者が来店したときの処理
@@ -1254,6 +1266,15 @@ function talkTo(index) {
     }
   }
 
+  // 装飾品の talkExtra：上機嫌の追加分とは別枠で、判明が増える【仮置き】
+  const talkExtra =
+    typeof getDecorationEffectValue === "function"
+      ? getDecorationEffectValue("talkExtra")
+      : 0;
+  for (let i = 0; i < talkExtra; i++) {
+    advances.push(STAGE_ADVANCE_NORMAL);
+  }
+
   const messages = discoverByAdvances(adventurer, advances);
 
   const dialogue = document.getElementById("dialogue" + index);
@@ -1648,6 +1669,9 @@ function getGeneralCustomerCapacity() {
 // キャパは増築で上がる（getGeneralCustomerCapacity）
 // 係数の目安：評判が平均+4/ターンで伸びると、60ターン目（評判約240）に平均30人＝キャパに届く
 // 最低人数：評判が低くても、0〜GENERAL_CUSTOMER_MIN_FLOOR 人の範囲でランダムな下限が毎日ある
+// 装飾品の generalBonus は、素の人数に加算してから宣伝倍率をかける【仮置き】
+// （＝装飾品は「店の基礎的な集客力」として扱う。適用順：
+//   素の人数（評判＋下限）→ 装飾品の加算 → 市場の宣伝倍率 → キャパで切る）
 // 市場の宣伝の効果中（state.advertising.marketDaysLeft が残っている間）は、
 // 人数が MARKET_ADVERTISE_MULTIPLIER 倍になる【仮置き】。キャパ上限は効果中も効く
 function rollGeneralCustomerCount() {
@@ -1656,6 +1680,12 @@ function rollGeneralCustomerCount() {
   const floor = Math.floor(Math.random() * (GENERAL_CUSTOMER_MIN_FLOOR + 1));
 
   let count = Math.max(rolled, floor);
+
+  const decorationBonus =
+    typeof getDecorationEffectValue === "function"
+      ? getDecorationEffectValue("generalBonus")
+      : 0;
+  count += decorationBonus;
 
   if (state && state.advertising && state.advertising.marketDaysLeft > 0) {
     count = Math.floor(count * MARKET_ADVERTISE_MULTIPLIER);

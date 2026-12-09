@@ -132,6 +132,13 @@ function createNewState() {
     // 宣伝の効果（市場の宣伝は残り日数、広場の宣伝はコンセプトと残りターン。
     // 0 / null は効果なし。morning.js が管理する）
     advertising: { marketDaysLeft: 0, plazaConcept: null, plazaDaysLeft: 0 },
+    // 店の装飾品（decorations.js が管理する）
+    // owned：所持している装飾品のIDの一覧
+    // equipped：スロットごとの装備中の装飾品ID（DECORATION_SLOTS の key。未装備は null）
+    decorations: {
+      owned: [],
+      equipped: { entrance: null, interior1: null, interior2: null, interior3: null, kitchen: null },
+    },
     regionProgress: createAllRegionProgress(),
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
@@ -396,6 +403,53 @@ function normalizeState(saved) {
   if (result.advertising.plazaDaysLeft <= 0) {
     result.advertising.plazaConcept = null;
   }
+
+  // 店の装飾品（無い古いセーブでは、所持なし・装備なしにする。
+  // マスターに無いID、所持していないID、置ける場所が違うIDは引き継がない。
+  // 同じ品が2つのスロットに入っていたら、先のスロットを優先する）
+  const savedDecorations = isPlainObject(s.decorations) ? s.decorations : {};
+  const decorationIds = new Set(
+    decorationsData.map(function (item) {
+      return item.id;
+    }),
+  );
+  result.decorations = { owned: [], equipped: {} };
+
+  if (Array.isArray(savedDecorations.owned)) {
+    savedDecorations.owned.forEach(function (id) {
+      if (
+        typeof id === "string" &&
+        decorationIds.has(id) &&
+        !result.decorations.owned.includes(id)
+      ) {
+        result.decorations.owned.push(id);
+      }
+    });
+  }
+
+  const savedEquipped = isPlainObject(savedDecorations.equipped)
+    ? savedDecorations.equipped
+    : {};
+  const usedDecorationIds = new Set();
+  DECORATION_SLOTS.forEach(function (slot) {
+    const id = savedEquipped[slot.key];
+    const item =
+      typeof id === "string"
+        ? decorationsData.find(function (decoration) {
+            return decoration.id === id;
+          })
+        : null;
+    result.decorations.equipped[slot.key] =
+      item &&
+      item.placeType === slot.placeType &&
+      result.decorations.owned.includes(id) &&
+      !usedDecorationIds.has(id)
+        ? id
+        : null;
+    if (result.decorations.equipped[slot.key]) {
+      usedDecorationIds.add(id);
+    }
+  });
 
   result.flags = isPlainObject(s.flags) ? s.flags : {};
 

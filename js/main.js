@@ -123,6 +123,7 @@ async function initGame() {
     await loadDrinks();
     await loadRegions();
     await loadCommerce();
+    await loadDecorations();
     await loadPersonalities();
     await loadNames();
 

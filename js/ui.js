@@ -716,7 +716,7 @@ function showQuestTab(tabName) {
 // 全部を同時に出すと縦に長くなるので、タブで1項目だけ出す。
 
 // 店の情報のタブ（"scale"：規模・増築／"ingredients"：食材／
-// "seasonings"：調味料／"drinks"：酒／"dishes"：料理）
+// "seasonings"：調味料／"drinks"：酒／"dishes"：料理／"decorations"：装飾品）
 var shopInfoTab = "scale";
 
 const SHOP_INFO_TABS = [
@@ -724,7 +724,8 @@ const SHOP_INFO_TABS = [
   { key: "ingredients", label: "食材" },
   { key: "seasonings", label: "調味料" },
   { key: "drinks", label: "酒" },
-  { key: "dishes", label: "料理" }
+  { key: "dishes", label: "料理" },
+  { key: "decorations", label: "装飾品" }
 ];
 
 function createShopInfoBox(lines) {
@@ -767,6 +768,8 @@ function renderShopInfo() {
     buildShopDrinksPanel(container);
   } else if (shopInfoTab === "dishes") {
     buildShopDishesPanel(container);
+  } else if (shopInfoTab === "decorations") {
+    buildShopDecorationsPanel(container);
   } else {
     buildShopScalePanel(container);
   }

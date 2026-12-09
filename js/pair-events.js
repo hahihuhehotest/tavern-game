@@ -417,7 +417,7 @@ function applyPairBadEvent(adventurerA, adventurerB, lines) {
 
 // 出来事を判定して、効果を適用し、表示用の文を返す
 // drawnDefs を渡すと、その項目で判定する（テスト用）
-// 戻り値：{ text, total, score }
+// 戻り値：{ text, total, score, softened }（softened は装飾品で険悪が緩和されたとき true）
 function runPairEvent(indexA, indexB, drawnDefs) {
   const adventurerA = adventurers[indexA];
   const adventurerB = adventurers[indexB];
@@ -425,6 +425,7 @@ function runPairEvent(indexA, indexB, drawnDefs) {
   const score = calculatePairScore(indexA, indexB, drawnDefs);
   const total = score.total;
 
+  let softened = false;
   const lines = [];
 
   lines.push(
@@ -477,9 +478,14 @@ function runPairEvent(indexA, indexB, drawnDefs) {
     // 追加イベント：合計点が高いほど起きやすい
     // （2026-12-08 候補Aで良の閾値が4点になったため、起点を（合計−2）から
     //   （合計−3）に変更：4点→25%、5点→50%、6点→75%、7点→100%。100%でキャップ）
+    // 装飾品の pairExtraBonus は、この発生率に加算する【仮置き】
+    const pairExtraBonus =
+      typeof getDecorationEffectValue === "function"
+        ? getDecorationEffectValue("pairExtraBonus")
+        : 0;
     const chance = Math.min(
       1,
-      (total - 3) * PAIR_ADDITIONAL_CHANCE_PER_POINT,
+      (total - 3) * PAIR_ADDITIONAL_CHANCE_PER_POINT + pairExtraBonus,
     );
     const matchedDefs = score.drawn
       .filter(function (entry) {
@@ -500,25 +506,40 @@ function runPairEvent(indexA, indexB, drawnDefs) {
   } else if (total >= 2) {
     lines.push("2人は軽く挨拶を交わしただけで、静かに飲んでいる。");
   } else {
-    todaysGeneralOrderEffect = "down";
-    lines.push(
-      "2人の間には険悪な雰囲気が漂っている。一般客の注文も減ってしまいそうだ。",
-    );
+    // 装飾品の softenBad：険悪になるはずが、確率で「普通（挨拶のみ）」に
+    // 緩和される【仮置き】。緩和したら、その日の客足への悪影響も無くなる
+    const softenChance =
+      typeof getDecorationEffectValue === "function"
+        ? getDecorationEffectValue("softenBad")
+        : 0;
 
-    // 悪い追加イベント：合計点が低いほど起きやすい（100%でキャップ）
-    const chance = Math.min(
-      1,
-      (2 - total) * PAIR_ADDITIONAL_CHANCE_PER_POINT,
-    );
+    if (softenChance > 0 && Math.random() < softenChance) {
+      softened = true;
+      lines.push(
+        "2人の間に険悪な空気が流れかけたが、店の雰囲気が場を和ませた。" +
+          "2人は軽く挨拶を交わしただけで、静かに飲んでいる。",
+      );
+    } else {
+      todaysGeneralOrderEffect = "down";
+      lines.push(
+        "2人の間には険悪な雰囲気が漂っている。一般客の注文も減ってしまいそうだ。",
+      );
 
-    if (Math.random() < chance) {
-      applyPairBadEvent(adventurerA, adventurerB, lines);
+      // 悪い追加イベント：合計点が低いほど起きやすい（100%でキャップ）
+      const chance = Math.min(
+        1,
+        (2 - total) * PAIR_ADDITIONAL_CHANCE_PER_POINT,
+      );
+
+      if (Math.random() < chance) {
+        applyPairBadEvent(adventurerA, adventurerB, lines);
+      }
     }
   }
 
   if (typeof saveGame === "function") saveGame();
 
-  return { text: lines.join("\n"), total: total, score: score };
+  return { text: lines.join("\n"), total: total, score: score, softened: softened };
 }
 
 // 「全員の対応を終える」ボタンを押したときに呼ぶ
@@ -550,8 +571,9 @@ function tryFirePairEvent() {
   addLog(day + "日目：" + result.text.split("\n").join(" "));
 
   // 出来事の要点をテロップでも知らせる
-  const pairTone =
-    result.total >= 4
+  const pairTone = result.softened
+    ? "の険悪な空気が、店の雰囲気で和らいだ"
+    : result.total >= 4
       ? "が意気投合した"
       : result.total >= 2
         ? "が挨拶を交わした"
