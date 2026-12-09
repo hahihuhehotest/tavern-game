@@ -177,6 +177,41 @@
       </button>
     </section>
 
+    <section id="plazaSection" hidden>
+      <h2>広場</h2>
+      <p id="plazaPrompt">広場で何をしますか？</p>
+      <div id="plazaOptions"></div>
+      <div id="plazaRumorResult" class="menu-box" hidden></div>
+
+      <div id="plazaTalkBox" hidden>
+        <h3>冒険者に話しかける</h3>
+        <p>広場にいる冒険者の中から、話しかける相手を選んでください。</p>
+        <div id="plazaCandidates"></div>
+
+        <div id="plazaTalkPanel" hidden>
+          <h4 id="plazaTalkTargetName"></h4>
+          <p class="action-note">
+            やりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。（朝の広場での会話は、夜の営業中のやりとりとは別枠です）
+          </p>
+          <button id="plazaTalkButton" type="button">話しかける</button>
+          <button id="plazaExchangeButton" type="button">情報を交換する</button>
+
+          <h4>依頼を紹介する</h4>
+          <select id="plazaQuestSelect"></select>
+          <button id="plazaIntroduceButton" type="button">
+            この依頼を紹介する
+          </button>
+
+          <div id="plazaTalkResult" class="dialogue" hidden></div>
+        </div>
+      </div>
+
+      <button id="finishPlazaButton" type="button">営業準備へ進む</button>
+      <button id="backToMorningFromPlazaButton" type="button" hidden>
+        朝の行動に戻る
+      </button>
+    </section>
+
     <section id="preparationSection" hidden>
       <h2>営業準備</h2>
       <p>
