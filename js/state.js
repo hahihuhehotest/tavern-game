@@ -17,6 +17,9 @@
 //                  （冒険者IDごとに、0〜100 の数で保存する）
 //   regionProgress：地方ごとの情報度・調査度（情報度、街道、場所ごと、
 //                  大型モンスター、竜。どれも 0〜100。regions.js が管理する）
+//   knownUnlockedAreas：解放済みとして把握している地方の一覧
+//                  （新規解放の通知に使う。解放自体は regionProgress から
+//                  導出する。regions.js の checkRegionUnlocks が更新する）
 //   shopRequests：店主への依頼の一覧（斡旋する依頼とは別枠。shopRequestCounter は
 //                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
 //                  依頼の追加・期限処理をしたかの記録）
@@ -140,6 +143,9 @@ function createNewState() {
       equipped: { entrance: null, interior1: null, interior2: null, interior3: null, kitchen: null },
     },
     regionProgress: createAllRegionProgress(),
+    // 解放済みとして把握している地方（新規解放の通知に使う。
+    // regions.js の checkRegionUnlocks が更新する）
+    knownUnlockedAreas: [REGION_START_AREA],
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
     // （この関数は data-loader.js より先に読み込まれるので、ここでは生成しない）
@@ -354,6 +360,18 @@ function normalizeState(saved) {
   // 地方ごとの情報度・調査度（無い古いセーブでは全地方が初期値になる。
   // 整え方は regions.js の normalizeRegionProgress が担当する）
   result.regionProgress = normalizeRegionProgress(s.regionProgress);
+
+  // 解放済みとして把握している地方（新規解放の通知に使う。
+  // regions.js の checkRegionUnlocks が更新する）
+  // 旧セーブに無い場合は、今の進み具合から導出した解放状態で初期化する
+  // （読み込んだだけで新規解放の通知が出ないようにするため）
+  if (Array.isArray(s.knownUnlockedAreas)) {
+    result.knownUnlockedAreas = s.knownUnlockedAreas.filter(function (area) {
+      return typeof area === "string" && getRegionAreas().includes(area);
+    });
+  } else {
+    result.knownUnlockedAreas = computeUnlockedAreas(result.regionProgress);
+  }
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
 

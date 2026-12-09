@@ -1,7 +1,7 @@
 // ===== このファイルについて =====
 // 地方・情報度・調査度・開拓度（依頼システム第4段階）。
 //
-// 地方（東・西・南・北・中央）ごとに、次の値を 0〜100 で持つ（state.regionProgress）：
+// 地方（3×3 の9地方）ごとに、次の値を 0〜100 で持つ（state.regionProgress）：
 //   info  ：情報度（その地方全体の理解度）
 //   road  ：調査度（街道）
 //   places：調査度（場所ごと。data/regions.json の場所の並びと同じ順）
@@ -14,8 +14,15 @@
 //   ① 依頼の解決と中間イベント（quests.js から呼ばれる）
 //   ② 酒場での会話の選択肢「情報を交換する」（冒険者ごと1日1回）
 //   ③ 朝の行動（市場の買い物の噂話／商会の「情報を買う」）
-// 時間経過による低下はなし。開拓度による解禁もまだ入れていない。
-// 表示は「地域情報を見る」ボタンを押したときだけ（朝の行動と営業準備）。
+// 時間経過による低下はなし。
+//
+// 地方の解放：開始時は南東だけが解放されていて、解放済みの地方に
+// 隣り合う地方は、その地方の開拓度が一定以上になると解放される
+// （isAreaUnlocked。閾値は config の REGION_UNLOCK_DEVELOPMENT_RATE）。
+// 解放は進み具合から導出するので、旧セーブで進捗のある地方は
+// そのまま解放済みになる。未解放の地方には依頼が届かず、
+// 情報交換・情報を買う・市場の噂話の対象にもならない。
+// 表示は「世界の情報」ビュー（地域情報の表）。
 
 // ===== 地方のマスターデータ（data/regions.json）=====
 
@@ -155,6 +162,9 @@ function addRegionInfo(area, gains) {
     result.placeName = getRegionPlaceName(area, placeIndex);
   }
 
+  // 開拓が進んだことで新しい地方が解放されたら、ここで知らせる
+  checkRegionUnlocks();
+
   if (typeof saveGame === "function") saveGame();
 
   return result;
@@ -189,11 +199,9 @@ function formatRegionGainParts(area, gains, placeName) {
   return parts.join("、");
 }
 
-// その地方の開拓度（％）を返す
+// 進み具合そのものから開拓度（％）を計算する
 // （情報度＋調査度の合計）÷（要素数×100）×100 を四捨五入する
-function getDevelopmentRate(area) {
-  const progress = getRegionProgress(area);
-
+function developmentRateFromProgress(progress) {
   const values = [progress.info, progress.road]
     .concat(progress.places)
     .concat([progress.large, progress.dragon]);
@@ -203,6 +211,170 @@ function getDevelopmentRate(area) {
   }, 0);
 
   return Math.round((sum / (values.length * 100)) * 100);
+}
+
+// その地方の開拓度（％）を返す
+function getDevelopmentRate(area) {
+  return developmentRateFromProgress(getRegionProgress(area));
+}
+
+// ===== 地方の解放（開拓の広がり）=====
+// 3×3 の地図で、上下左右に隣り合う地方どうしの対応表。
+// 地図の並び（上が北）：
+//   北西／北／北東
+//   西／中央／東
+//   南西／南／南東
+const REGION_ADJACENCY = {
+  北西: ["北", "西"],
+  北: ["北西", "北東", "中央"],
+  北東: ["北", "東"],
+  西: ["北西", "中央", "南西"],
+  中央: ["北", "西", "東", "南"],
+  東: ["北東", "中央", "南東"],
+  南西: ["西", "南"],
+  南: ["南西", "中央", "南東"],
+  南東: ["東", "南"],
+};
+
+// 進み具合のマップ（state.regionProgress）から、解放済みの地方の一覧を導出する
+// 解放済みになるのは、次のいずれかを満たす地方：
+//   ・開始地方（REGION_START_AREA）
+//   ・すでに何らかの進捗（情報度・調査度のいずれか > 0）がある地方
+//     （旧セーブで進んでいた地方が、解放ルールのせいで締め出されないように）
+//   ・隣り合う解放済み地方のいずれかの開拓度が
+//     REGION_UNLOCK_DEVELOPMENT_RATE ％以上になった地方
+// 開拓度は下がらないので、導出した解放状態が後戻りすることはない
+function computeUnlockedAreas(progressMap) {
+  const areas = getRegionAreas();
+
+  // その地方の進み具合を、欠けている項目は 0 で補って返す
+  const progressOf = function (area) {
+    const saved =
+      isPlainObject(progressMap) && isPlainObject(progressMap[area])
+        ? progressMap[area]
+        : {};
+
+    const places = [];
+    const placeCount = getRegionPlaceCount(area);
+    for (let i = 0; i < placeCount; i++) {
+      places.push(
+        Array.isArray(saved.places) && typeof saved.places[i] === "number"
+          ? saved.places[i]
+          : 0,
+      );
+    }
+
+    return {
+      info: typeof saved.info === "number" ? saved.info : 0,
+      road: typeof saved.road === "number" ? saved.road : 0,
+      places: places,
+      large: typeof saved.large === "number" ? saved.large : 0,
+      dragon: typeof saved.dragon === "number" ? saved.dragon : 0,
+    };
+  };
+
+  const unlocked = new Set();
+
+  areas.forEach(function (area) {
+    if (area === REGION_START_AREA) {
+      unlocked.add(area);
+      return;
+    }
+
+    const progress = progressOf(area);
+    const hasProgress =
+      progress.info > 0 ||
+      progress.road > 0 ||
+      progress.large > 0 ||
+      progress.dragon > 0 ||
+      progress.places.some(function (value) {
+        return value > 0;
+      });
+
+    if (hasProgress) unlocked.add(area);
+  });
+
+  // 隣接ルールで広がるぶんを、広がらなくなるまで繰り返し判定する
+  let changed = true;
+  while (changed) {
+    changed = false;
+
+    areas.forEach(function (area) {
+      if (unlocked.has(area)) return;
+
+      const neighbors = REGION_ADJACENCY[area] || [];
+      const opened = neighbors.some(function (neighbor) {
+        return (
+          unlocked.has(neighbor) &&
+          developmentRateFromProgress(progressOf(neighbor)) >=
+            REGION_UNLOCK_DEVELOPMENT_RATE
+        );
+      });
+
+      if (opened) {
+        unlocked.add(area);
+        changed = true;
+      }
+    });
+  }
+
+  return areas.filter(function (area) {
+    return unlocked.has(area);
+  });
+}
+
+// その地方が解放済みかを返す
+function isAreaUnlocked(area) {
+  return getUnlockedAreas().includes(area);
+}
+
+// 解放済みの地方の一覧を返す（マスターの並び順＝地図の表示順）
+function getUnlockedAreas() {
+  return computeUnlockedAreas(state ? state.regionProgress : null);
+}
+
+// 解放済みの地方からランダムに1つ選ぶ（解放済みが無ければ全地方から選ぶ）
+function pickRandomUnlockedArea() {
+  const unlocked = getUnlockedAreas();
+  return pickRandom(unlocked.length > 0 ? unlocked : getRegionAreas());
+}
+
+// 新しく解放された地方があれば、テロップと記録で知らせる
+// 「把握している解放済み地方」（state.knownUnlockedAreas）と導出結果を比べ、
+// 増えたぶんだけを1回だけ知らせる。進み具合が増えるたび
+// （addRegionInfo の最後）に呼ばれる。
+function checkRegionUnlocks() {
+  if (!state) return [];
+
+  const current = getUnlockedAreas();
+
+  // 把握リストが無い（想定外の経路で作られた state など）ときは、
+  // 通知せずに現在の一覧で初期化するだけにする
+  if (!Array.isArray(state.knownUnlockedAreas)) {
+    state.knownUnlockedAreas = current;
+    return [];
+  }
+
+  const known = state.knownUnlockedAreas;
+  const newly = current.filter(function (area) {
+    return !known.includes(area);
+  });
+
+  if (newly.length === 0) return [];
+
+  newly.forEach(function (area) {
+    addLog(day + "日目：" + area + "の地方への道が開けた。");
+
+    if (typeof pushTelop === "function") {
+      pushTelop(area + "の地方への道が開けた");
+    }
+  });
+
+  state.knownUnlockedAreas = current;
+
+  if (typeof saveGame === "function") saveGame();
+
+  return newly;
 }
 
 // ===== 出どころ①：依頼（quests.js から呼ばれる）=====
@@ -324,7 +496,7 @@ function performInfoExchange(adventurer) {
   }
 
   const total = base + bonus;
-  const area = pickRandom(getRegionAreas());
+  const area = pickRandomUnlockedArea();
 
   // 装飾品の効果：情報量そのものへの加算【仮置き】
   // infoBonus（全体）と、選ばれた地方が対象の infoRegionBonus（地方土産系）を足す
@@ -426,7 +598,7 @@ function exchangeInfoWithAdventurer(index) {
 // 市場の噂話：ランダムな地方の情報が少し集まる
 // 市場の「買い物をする」を終えたときに呼ばれる。戻り値は結果の文章。
 function applyMarketRumor() {
-  const area = pickRandom(getRegionAreas());
+  const area = pickRandomUnlockedArea();
   const applied = addRegionInfo(area, REGION_MARKET_RUMOR_GAINS);
 
   return (
@@ -454,7 +626,7 @@ function buyRegionInfo() {
 
   money -= REGION_INFO_BUY_COST;
 
-  const area = pickRandom(getRegionAreas());
+  const area = pickRandomUnlockedArea();
 
   const gains = {
     info: REGION_INFO_BUY_GAINS.info,
@@ -527,6 +699,24 @@ function renderRegionInfo(container) {
   );
 
   areas.forEach(function (area) {
+    // 未解放の地方は、地方名と「未開拓」だけを出す
+    // （調査要素の名前や数値は伏せる）
+    if (!isAreaUnlocked(area)) {
+      addRow(
+        [
+          { text: area },
+          { text: "未開拓" },
+          { text: "" },
+          { text: "" },
+          { text: "" },
+          { text: "" },
+          { text: "" },
+        ],
+        false,
+      );
+      return;
+    }
+
     const region = getRegionData(area);
     const progress = getRegionProgress(area);
 

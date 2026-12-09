@@ -50,8 +50,21 @@ const QUEST_NATURE_TAGS = [
   "新発見",
 ];
 
-// 依頼の地方
+// 依頼の地方（地方データが読み込めていないときの代用の一覧。
+// 実際の生成では、解放済みの地方だけから選ぶ＝getQuestAreaPool）
 const QUEST_AREAS = ["東", "西", "南", "北", "中央"];
+
+// 依頼の行き先にできる地方の一覧を返す
+// 未解放の地方には依頼は届かないので、解放済みの地方だけにする
+// （regions.js の getUnlockedAreas。取れなければ従来の一覧で代用）
+function getQuestAreaPool() {
+  if (typeof getUnlockedAreas === "function") {
+    const unlocked = getUnlockedAreas();
+    if (unlocked.length > 0) return unlocked;
+  }
+
+  return QUEST_AREAS;
+}
 
 // 推奨能力のランクの候補
 const QUEST_ABILITY_RANKS = ["B", "C", "D", "E"];
@@ -252,7 +265,7 @@ function exceedsQuestRankCap(quest) {
 function buildQuestOnce() {
   const category = pickQuestCategory();
 
-  const area = pickRandom(QUEST_AREAS);
+  const area = pickRandom(getQuestAreaPool());
 
   // 対象タグ：分類ごとの候補から選ぶ。竜は、その地方の情報度が
   // DRAGON_QUEST_MIN_AREA_INFO 以上のときだけ討伐の候補に入る
@@ -383,7 +396,7 @@ function buildLowRankQuest(targetPoints) {
   });
   const target = pickRandom(targetPool);
 
-  const area = pickRandom(QUEST_AREAS);
+  const area = pickRandom(getQuestAreaPool());
 
   let difficulty = "低";
   let durationTurns = questRandomInt(3, 5);
