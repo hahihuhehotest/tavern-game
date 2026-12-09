@@ -72,7 +72,7 @@ function setupEventListeners() {
     .getElementById("finishPlazaButton")
     .addEventListener("click", finishPlaza);
 
-  // 広場の冒険者とのやりとり（話しかける・情報交換・依頼の紹介）
+  // 広場の冒険者とのやりとり（話しかける・情報交換。依頼の斡旋は広場ではしない）
   document
     .getElementById("plazaTalkButton")
     .addEventListener("click", plazaTalkToAdventurer);
@@ -80,8 +80,13 @@ function setupEventListeners() {
     .getElementById("plazaExchangeButton")
     .addEventListener("click", plazaExchangeInfo);
   document
-    .getElementById("plazaIntroduceButton")
-    .addEventListener("click", plazaIntroduceQuest);
+    .getElementById("plazaTalkBackButton")
+    .addEventListener("click", closePlazaTalkPanel);
+
+  // 広場の宣伝：コンセプト選択欄を閉じるボタン
+  document
+    .getElementById("plazaAdvertiseCancelButton")
+    .addEventListener("click", closePlazaAdvertiseBox);
 
   // 朝の行き先から、朝の行動の選択に戻るボタン（何かを実行するまでは戻れる）
   document

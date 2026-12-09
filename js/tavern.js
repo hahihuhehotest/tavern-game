@@ -728,6 +728,10 @@ function skipDay() {
 
   addLog(day + "日目：料理がなかったので、営業せずに1日を終えた。");
 
+  // 営業しなかった日も1日は過ぎるので、宣伝の効果の残り期間は減らす
+  // （morning.js）
+  tickAdvertiseEffects();
+
   day++;
   phase = "morning";
   handledCount = 0;
@@ -750,21 +754,59 @@ function skipDay() {
 // 来店候補（冒険中でない冒険者）から、その日に来店する冒険者を抽選する
 // 上限は VISITORS_PER_DAY 人。候補が上限以下なら全員が来る。
 // 戻り値は adventurers の添字の一覧（マスターの並び順にそろえてある）
+// 抽選は重み付き（重複なし）。通常は全員が重み1で均等だが、広場の
+// 宣伝の効果中は、コンセプトの主材が好きな冒険者の重みが上がる
 function drawVisitorIndexes(availableIndexes) {
-  const shuffled = availableIndexes.slice();
+  const pool = availableIndexes.slice();
+  const picked = [];
+  const count = Math.min(VISITORS_PER_DAY, pool.length);
 
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = shuffled[i];
-    shuffled[i] = shuffled[j];
-    shuffled[j] = tmp;
+  for (let n = 0; n < count; n++) {
+    let totalWeight = 0;
+    pool.forEach(function (index) {
+      totalWeight += getVisitorDrawWeight(adventurers[index]);
+    });
+
+    let roll = Math.random() * totalWeight;
+    let chosenPosition = pool.length - 1;
+
+    for (let i = 0; i < pool.length; i++) {
+      roll -= getVisitorDrawWeight(adventurers[pool[i]]);
+      if (roll < 0) {
+        chosenPosition = i;
+        break;
+      }
+    }
+
+    picked.push(pool[chosenPosition]);
+    pool.splice(chosenPosition, 1);
   }
 
-  return shuffled
-    .slice(0, Math.min(VISITORS_PER_DAY, shuffled.length))
-    .sort(function (a, b) {
-      return a - b;
-    });
+  return picked.sort(function (a, b) {
+    return a - b;
+  });
+}
+
+// 来客抽選での、その冒険者の重みを返す
+// 広場の宣伝の効果中（state.advertising.plazaDaysLeft が残っている間）は、
+// コンセプトの主材への好み評価が PLAZA_ADVERTISE_MIN_RATING 以上の
+// 冒険者だけ、重みが PLAZA_ADVERTISE_WEIGHT になる【どちらも仮置き】
+function getVisitorDrawWeight(adventurer) {
+  if (!state || !state.advertising) return 1;
+
+  const advertising = state.advertising;
+
+  if (advertising.plazaDaysLeft <= 0 || !advertising.plazaConcept) return 1;
+  if (!adventurer.preferences || !adventurer.preferences.dish) return 1;
+
+  const mainPrefs = adventurer.preferences.dish.main;
+  if (!mainPrefs) return 1;
+
+  const rating = mainPrefs[advertising.plazaConcept];
+
+  return typeof rating === "number" && rating >= PLAZA_ADVERTISE_MIN_RATING
+    ? PLAZA_ADVERTISE_WEIGHT
+    : 1;
 }
 
 // 冒険者が来店したときの処理
@@ -1606,11 +1648,20 @@ function getGeneralCustomerCapacity() {
 // キャパは増築で上がる（getGeneralCustomerCapacity）
 // 係数の目安：評判が平均+4/ターンで伸びると、60ターン目（評判約240）に平均30人＝キャパに届く
 // 最低人数：評判が低くても、0〜GENERAL_CUSTOMER_MIN_FLOOR 人の範囲でランダムな下限が毎日ある
+// 市場の宣伝の効果中（state.advertising.marketDaysLeft が残っている間）は、
+// 人数が MARKET_ADVERTISE_MULTIPLIER 倍になる【仮置き】。キャパ上限は効果中も効く
 function rollGeneralCustomerCount() {
   const base = Math.max(0, reputation);
   const rolled = Math.round(base * (0.1 + Math.random() * 0.05));
   const floor = Math.floor(Math.random() * (GENERAL_CUSTOMER_MIN_FLOOR + 1));
-  return Math.min(Math.max(rolled, floor), getGeneralCustomerCapacity());
+
+  let count = Math.max(rolled, floor);
+
+  if (state && state.advertising && state.advertising.marketDaysLeft > 0) {
+    count = Math.floor(count * MARKET_ADVERTISE_MULTIPLIER);
+  }
+
+  return Math.min(count, getGeneralCustomerCapacity());
 }
 
 // 一般客の対応：1人につき、出ている料理・酒それぞれを、確率で注文するかどうか決める
@@ -1833,6 +1884,10 @@ function endDay() {
 
   // 冒険者の対応が終わったら、一般客のぶんを精算する
   processGeneralCustomers();
+
+  // 宣伝の効果の残り期間を1日ぶん減らす（市場の宣伝は今日の一般客に
+  // 効かせたあと、広場の宣伝は今日の来客抽選に効かせたあと。morning.js）
+  tickAdvertiseEffects();
 
   const summary = buildDaySummary();
 

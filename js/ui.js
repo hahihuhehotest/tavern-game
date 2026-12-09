@@ -82,6 +82,9 @@ function updateStatus() {
   // 朝の行き先の「朝の行動に戻る」ボタンの表示をそろえる（morning.js）
   refreshMorningBackButtons();
 
+  // 宣伝の効果中かどうかと残り期間の表示をそろえる（morning.js）
+  renderAdvertiseStatus();
+
   saveGame();
 }
 

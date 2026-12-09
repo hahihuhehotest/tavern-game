@@ -69,12 +69,14 @@ function morning(action) {
 // 朝の行動は確定し、戻れなくなる（戻るボタンが消える）。
 // 「実行した」とみなすのは、成果や消費が発生したとき：
 //   仕込み：料理を1品でも生成したとき
-//   市場：買い物（入手や噂の情報がある）、噂話でヒントが得られたとき
+//   市場：買い物（入手や噂の情報がある）、噂話でヒントが得られたとき、
+//         宣伝が成功したとき
 //   商会：レアな食材・酒の購入、情報の購入が成功したとき
-//   広場：噂話で冒険者の情報が分かったとき、冒険者との会話を実行したとき
-// （市場の「店の宣伝をする」のような効果のない選択や、条件未達・
-//   所持金不足で買えなかった場合、市場の噂話で何も聞けなかった場合、
-//   広場の噂話で何も分からなかった場合は、実行したことにならない）
+//   広場：噂話で冒険者の情報が分かったとき、冒険者との会話を実行したとき、
+//         宣伝が成功したとき（広場の行動は、このうち1つだけ）
+// （条件未達・所持金不足で買えなかった場合、市場の噂話で何も聞けなかった
+//   場合、広場の噂話で何も分からなかった場合、宣伝が効果中で再実行
+//   できなかった場合は、実行したことにならない）
 // この変数は保存しない（その日の朝だけの話。cookedThisVisit と同じ扱い）
 var morningActed = false;
 
@@ -203,6 +205,7 @@ function resetMarketScreen() {
 }
 
 // 市場で選べる行動のボタンを作る（説明つき）
+// 「店の宣伝をする」は、効果中は押せなくし、説明に費用と効果を出す
 function renderMarketOptions() {
   const container = document.getElementById("marketOptions");
   container.replaceChildren();
@@ -220,6 +223,23 @@ function renderMarketOptions() {
 
     const description = document.createElement("p");
     description.textContent = option.description;
+
+    if (option.id === "advertise") {
+      const daysLeft = state ? state.advertising.marketDaysLeft : 0;
+
+      if (daysLeft > 0) {
+        // 効果中は再実行できない（期間の延長・上書きもしない）
+        button.disabled = true;
+        description.textContent =
+          "宣伝の効果中（一般客が来やすくなる。あと" + daysLeft + "日）";
+      } else {
+        description.textContent =
+          MARKET_ADVERTISE_COST +
+          " G で店を宣伝する（" +
+          MARKET_ADVERTISE_DAYS +
+          "日間、一般客が来やすくなる）";
+      }
+    }
 
     wrapper.appendChild(button);
     wrapper.appendChild(description);
@@ -288,10 +308,61 @@ function listenToMarketRumor() {
   return "市場で噂話を聞いた。\n「" + rumor.text + "」";
 }
 
+// ===== 市場：宣伝 =====
+
+// 市場の「店の宣伝をする」の中身（chooseMarketOption から呼ばれる）。
+// お金を払うと、MARKET_ADVERTISE_DAYS 日間（当日を含む）、一般客が
+// 来やすくなる（人数は tavern.js の rollGeneralCustomerCount が
+// MARKET_ADVERTISE_MULTIPLIER 倍にする。キャパ上限は従来どおり）。
+// 効果中は再実行できない（期間の延長・上書きはしない）。
+// 所持金不足・効果中の場合は何も消費せず、朝の行動も確定しない
+function advertiseAtMarket() {
+  const advertising = state.advertising;
+
+  if (advertising.marketDaysLeft > 0) {
+    return (
+      "店の宣伝は、すでに効果が続いている。（一般客が来やすくなる効果：あと" +
+      advertising.marketDaysLeft +
+      "日）"
+    );
+  }
+
+  if (money < MARKET_ADVERTISE_COST) {
+    return (
+      "店の宣伝をするには " +
+      MARKET_ADVERTISE_COST +
+      " G が必要だが、お金が足りない。（所持金 " +
+      money +
+      " G）"
+    );
+  }
+
+  money -= MARKET_ADVERTISE_COST;
+  advertising.marketDaysLeft = MARKET_ADVERTISE_DAYS;
+  saveGame();
+
+  pushTelop(
+    "店の宣伝をした（" +
+      MARKET_ADVERTISE_DAYS +
+      "日間、一般客が来やすくなる）",
+  );
+
+  // お金を払ったら実行したことにする（朝の行動は確定し、戻れなくなる）
+  markMorningActed();
+
+  return (
+    "市場で店の宣伝をした。（" +
+    MARKET_ADVERTISE_COST +
+    " G 支払い）\n" +
+    MARKET_ADVERTISE_DAYS +
+    "日間、一般客が来やすくなる。"
+  );
+}
+
 // 市場で行動を選んだときの処理
 // 「買い物をする」は、食材・調味料・酒（新しい種類）を1つ入手する。
 // 「噂話を聞く」は、少しレアな食材・酒の入手条件のヒントが聞ける。
-// 「店の宣伝をする」は、今は選択肢を出すだけで、効果は未実装
+// 「店の宣伝をする」は、お金を払うと数日間、一般客が来やすくなる。
 // （冒険者の噂話は広場の担当。2026-12-09 のユーザー訂正で配置を入れ替えた）
 function chooseMarketOption(option) {
   if (phase !== "market") return;
@@ -349,6 +420,10 @@ function chooseMarketOption(option) {
     // 噂話：ヒントが得られたときだけ、実行したことにする
     // （listenToMarketRumor の中で markMorningActed する）
     message = listenToMarketRumor();
+  } else if (option.id === "advertise") {
+    // 宣伝：成功したときだけ、実行したことにする
+    // （advertiseAtMarket の中で markMorningActed する）
+    message = advertiseAtMarket();
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";
   }
@@ -475,37 +550,50 @@ function finishCommerce() {
 }
 
 // ===== 広場 =====
-// 2026-12-09 の朝の再編で追加した行き先。できることは2つ：
+// 2026-12-09 の朝の再編で追加した行き先。できることは3つ：
 //   ① 噂話を聞く（冒険者の噂。ランダムな冒険者の、まだ分かって
 //      いない情報が1つ分かる。かつて市場の「世間話」だったものを、
 //      同日のユーザー訂正で広場に復活させた）
 //   ② 冒険者と話す（その場にいる冒険者3人の名前が選択肢に並び、
-//      1人を選ぶと、営業中と同じ3種のやりとり＝話しかける／
-//      情報交換／依頼の斡旋ができる）
+//      1人を選ぶと、営業中と同じやりとりのうち、話しかける／
+//      情報交換ができる。依頼の斡旋は広場ではしない
+//      （2026-12-09 ユーザー指示で削除））
+//   ③ 宣伝をする（店のコンセプト＝料理の主材を1つ選んで広めると、
+//      数ターンの間、その主材が好きな冒険者が来店しやすくなる）
 // ①は誰の話が聞けるかランダムで、②は狙った冒険者と（候補に
 // いれば）話せる、という違いがある。
-// どちらも1回の訪問につき1回まで。実行すると朝の行動は確定する
-// （朝の行動に戻れなくなる）。広場の状態は保存しない（その朝だけの話）。
+// 広場の行動は、①②③のうち1回の訪問につき1つだけ（2026-12-09
+// ユーザー指示）。どれかを実行すると、その訪問での行動は終わり、
+// 朝の行動も確定する（朝の行動に戻れなくなる）。
+// 冒険者を1人選んでパネルを開いただけでは消費しない（パネルから
+// 選択肢の一覧に戻れる）。
+// その場にいる冒険者3人は、その日1回だけ抽選し、日が変わるまで
+// 入れ替わらない（広場を出て入り直しても同じ3人）。
+// 広場の状態は保存しない（その朝だけの話）。
 // （少しレアな食材・酒の入手条件のヒントを聞く噂話は、市場の担当）
 
 // 広場の訪問状態（保存しない）
-var plazaGossipUsed = false; // 噂話を聞いたか
-var plazaTalkUsed = false; // 冒険者との会話を実行したか
+var plazaActed = false; // この訪問で行動（噂話・会話・宣伝）を実行したか
 var plazaCandidateIndexes = []; // その場にいる冒険者（adventurers の添字）
+var plazaCandidatesDay = 0; // 候補を抽選した日（0は未抽選。その日は固定）
 var plazaSelectedIndex = null; // 話しかける相手に選んだ冒険者の添字
-var plazaIntroStates = {}; // 広場専用の紹介状態（夜の紹介状態とは別枠）
 
-// 広場の画面を開いたときの準備（状態をリセットし、候補を引き直す）
+// 広場の画面を開いたときの準備（訪問状態をリセットする。
+// 候補は、その日はじめて広場に入ったときにだけ抽選する）
 function resetPlazaScreen() {
-  plazaGossipUsed = false;
-  plazaTalkUsed = false;
+  plazaActed = false;
   plazaSelectedIndex = null;
-  plazaIntroStates = {};
-  plazaCandidateIndexes = drawPlazaCandidateIndexes();
+
+  if (plazaCandidatesDay !== day) {
+    plazaCandidateIndexes = drawPlazaCandidateIndexes();
+    plazaCandidatesDay = day;
+  }
 
   document.getElementById("plazaPrompt").hidden = false;
-  document.getElementById("plazaGossipResult").hidden = true;
+  document.getElementById("plazaOptions").hidden = false;
+  document.getElementById("plazaResult").hidden = true;
   document.getElementById("plazaTalkPanel").hidden = true;
+  document.getElementById("plazaAdvertiseBox").hidden = true;
 
   renderPlazaOptions();
 }
@@ -537,6 +625,8 @@ function drawPlazaCandidateIndexes() {
 //   ・「噂話を聞く」：冒険者の噂（ランダムな冒険者の情報が1つ分かる）
 //   ・その場にいる冒険者の名前（「○○がいる」）：選ぶと、その冒険者との
 //     やりとりのパネルが出る
+//   ・「宣伝をする」：コンセプト（料理の主材）を選んで広める
+// 行動は1つだけなので、どれかを実行したら全部押せなくなる
 function renderPlazaOptions() {
   const container = document.getElementById("plazaOptions");
   if (!container) return;
@@ -547,7 +637,7 @@ function renderPlazaOptions() {
       label: "噂話を聞く",
       description:
         "冒険者の噂話。ランダムな冒険者の、まだ分かっていない情報が1つ分かる",
-      disabled: plazaGossipUsed,
+      disabled: plazaActed,
       selected: false,
       onClick: listenToPlazaGossip,
     },
@@ -564,7 +654,7 @@ function renderPlazaOptions() {
         "（ランク" +
         getAdventurerRank(adventurer) +
         "）に話しかけられる",
-      disabled: plazaTalkUsed,
+      disabled: plazaActed,
       selected: index === plazaSelectedIndex,
       onClick: function () {
         selectPlazaCandidate(index);
@@ -581,6 +671,34 @@ function renderPlazaOptions() {
       onClick: function () {},
     });
   }
+
+  // 宣伝：効果中は、今のコンセプトと残りターンを説明に出す
+  // （宣伝し直すと、コンセプトの差し替えになる）
+  const advertising = state ? state.advertising : null;
+  let advertiseDescription =
+    PLAZA_ADVERTISE_COST +
+    " G で店のコンセプトを広める（料理の主材を1つ選ぶ。" +
+    PLAZA_ADVERTISE_DAYS +
+    "ターンの間、その主材が好きな冒険者が来店しやすくなる）";
+
+  if (advertising && advertising.plazaDaysLeft > 0 && advertising.plazaConcept) {
+    advertiseDescription =
+      "宣伝中：「" +
+      advertising.plazaConcept +
+      "」を押している（あと" +
+      advertising.plazaDaysLeft +
+      "ターン）。宣伝し直すと " +
+      PLAZA_ADVERTISE_COST +
+      " G でコンセプトを差し替える";
+  }
+
+  options.push({
+    label: "宣伝をする",
+    description: advertiseDescription,
+    disabled: plazaActed,
+    selected: false,
+    onClick: openPlazaAdvertiseBox,
+  });
 
   options.forEach(function (option) {
     const wrapper = document.createElement("div");
@@ -757,24 +875,32 @@ function listenToGossip() {
   return "広場で噂話を聞いた。\n「" + talk + "」\n→ " + result;
 }
 
-// 「噂話を聞く」ボタンの処理（1回の訪問につき1回まで）
-// すべて判明済みで何も分からなかった場合は、朝の行動は確定しない
-// （朝の行動に戻れる。listenToGossip の中で、分かったときだけ確定する）
+// 「噂話を聞く」ボタンの処理（広場の行動は1つだけなので、
+// 他の行動を実行済みなら聞けない）
+// すべて判明済みで何も分からなかった場合は、広場の行動も朝の行動も
+// 確定しない（朝の行動に戻れる。listenToGossip の中で、分かったとき
+// だけ markMorningActed するので、その前後で判定する）
 function listenToPlazaGossip() {
   if (phase !== "plaza") return null;
-  if (plazaGossipUsed) return null;
+  if (plazaActed) return null;
 
-  plazaGossipUsed = true;
+  const actedBefore = morningActed;
 
   const message = listenToGossip();
 
   addLog(day + "日目：" + message.replace(/\n/g, " "));
 
-  const resultBox = document.getElementById("plazaGossipResult");
+  const resultBox = document.getElementById("plazaResult");
   resultBox.textContent = message;
   resultBox.hidden = false;
 
+  // 情報が分かったら、この訪問での行動は終わり
+  if (morningActed && !actedBefore) {
+    plazaActed = true;
+  }
+
   renderPlazaOptions();
+  refreshPlazaTalkPanel();
   refreshMorningBackButtons();
 
   return message;
@@ -785,9 +911,10 @@ function listenToPlazaGossip() {
 // （renderPlazaOptions）。選ぶと、下のやりとりパネルが出る
 
 // 話しかける相手を選んだときの処理：やりとりのパネルを出す
+// パネルを開いただけでは、広場の行動は消費しない
 function selectPlazaCandidate(index) {
   if (phase !== "plaza") return;
-  if (plazaTalkUsed) return;
+  if (plazaActed) return;
   if (!plazaCandidateIndexes.includes(index)) return;
 
   plazaSelectedIndex = index;
@@ -803,75 +930,38 @@ function selectPlazaCandidate(index) {
 
   document.getElementById("plazaTalkPanel").hidden = false;
 
-  renderPlazaQuestSelect();
   refreshPlazaTalkPanel();
   renderPlazaOptions();
 }
 
-// 広場の依頼紹介の選択欄を作る（ストックの依頼を入れる。営業中の紹介と同じ並び）
-function renderPlazaQuestSelect() {
-  const select = document.getElementById("plazaQuestSelect");
-  if (!select) return;
+// やりとりのパネルを閉じて、選択肢の一覧に戻る
+// （パネルを開いただけでは消費していないので、そのまま戻れる）
+function closePlazaTalkPanel() {
+  if (phase !== "plaza") return;
 
-  const currentValue = select.value;
-  select.replaceChildren();
+  plazaSelectedIndex = null;
+  document.getElementById("plazaTalkPanel").hidden = true;
 
-  const stock = getQuestStock();
-
-  if (stock.length === 0) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "紹介できる依頼がありません";
-    select.appendChild(option);
-  } else {
-    stock.forEach(function (quest) {
-      const option = document.createElement("option");
-      option.value = quest.id;
-      option.textContent =
-        quest.name +
-        "（" +
-        quest.category +
-        "／ランク" +
-        quest.rank +
-        "／報酬" +
-        quest.reward +
-        "）";
-      select.appendChild(option);
-    });
-
-    if (
-      currentValue &&
-      stock.some(function (quest) {
-        return quest.id === currentValue;
-      })
-    ) {
-      select.value = currentValue;
-    }
-  }
+  renderPlazaOptions();
 }
 
 // 広場のやりとりパネルのボタンの有効／無効をそろえる
-// （会話を実行済みなら、すべて押せなくする）
+// （広場の行動を実行済みなら、すべて押せなくする）
 function refreshPlazaTalkPanel() {
-  const used = plazaTalkUsed;
+  const used = plazaActed;
   const noSelection = plazaSelectedIndex === null;
 
-  ["plazaTalkButton", "plazaExchangeButton", "plazaIntroduceButton"].forEach(
-    function (id) {
-      const button = document.getElementById(id);
-      if (button) button.disabled = used || noSelection;
-    },
-  );
-
-  const select = document.getElementById("plazaQuestSelect");
-  if (select) select.disabled = used || noSelection;
+  ["plazaTalkButton", "plazaExchangeButton"].forEach(function (id) {
+    const button = document.getElementById(id);
+    if (button) button.disabled = used || noSelection;
+  });
 }
 
-// 広場の会話の結果を表示し、会話を消費する（1回の訪問につき1人・1回まで）
+// 広場の会話の結果を表示し、会話を消費する（広場の行動は1つだけ）
 // 朝の会話は夜の営業中のやりとり（todaysActionsUsed）とは別枠なので、
 // そちらは消費しない。夜に来店したら、通常どおりやりとりできる
 function finishPlazaTalk(resultText) {
-  plazaTalkUsed = true;
+  plazaActed = true;
 
   const resultBox = document.getElementById("plazaTalkResult");
   if (resultBox) {
@@ -895,7 +985,7 @@ function finishPlazaTalk(resultText) {
 // 店主への依頼を頼んでくることもある（営業中の会話と同じ）
 function plazaTalkToAdventurer() {
   if (phase !== "plaza") return;
-  if (plazaTalkUsed || plazaSelectedIndex === null) return;
+  if (plazaActed || plazaSelectedIndex === null) return;
 
   const adventurer = adventurers[plazaSelectedIndex];
   if (!adventurer) return;
@@ -942,7 +1032,7 @@ function plazaTalkToAdventurer() {
 // 朝は機嫌が「普通」なので、不機嫌による制限はかからない
 function plazaExchangeInfo() {
   if (phase !== "plaza") return;
-  if (plazaTalkUsed || plazaSelectedIndex === null) return;
+  if (plazaActed || plazaSelectedIndex === null) return;
 
   const adventurer = adventurers[plazaSelectedIndex];
   if (!adventurer) return;
@@ -954,55 +1044,197 @@ function plazaExchangeInfo() {
   finishPlazaTalk("【情報交換】\n" + message);
 }
 
-// 広場で「この依頼を紹介する」ボタンの処理
-// 中身は営業中と同じ introduceQuest（quests.js）で、広場用に：
-//   フェイズは "plaza" を許可、機嫌は "normal"、
-//   紹介の状態は広場専用（plazaIntroStates。夜とは別枠）、
-//   断られたときの好み開示フォールバックは無し（出した料理・酒が無いため）
-// 実際に紹介した（受けた／断られた）ときだけ会話を消費する。
-// ランク不足で紹介できなかった場合は消費しない（営業中と同じ）
-function plazaIntroduceQuest() {
-  if (phase !== "plaza") return null;
-  if (plazaTalkUsed || plazaSelectedIndex === null) return null;
+// ===== 広場：宣伝 =====
+// 「宣伝をする」を選ぶと、コンセプト（料理の主材）を選ぶ欄が出る。
+// お金を払ってコンセプトを広めると、PLAZA_ADVERTISE_DAYS ターンの間、
+// その主材への好み評価が PLAZA_ADVERTISE_MIN_RATING 以上の冒険者が、
+// 夜の来客抽選で当たりやすくなる（tavern.js の drawVisitorIndexes が
+// getVisitorDrawWeight を見る）。
+// 効果は1コンセプトのみ。宣伝し直すとコンセプトを差し替えて期間を
+// 数え直す。効果は state.advertising に保存する（セーブをまたぐ）。
 
-  const adventurer = adventurers[plazaSelectedIndex];
-  if (!adventurer) return null;
+// 宣伝のコンセプト選択欄を開く（開いただけでは消費しない）
+function openPlazaAdvertiseBox() {
+  if (phase !== "plaza") return;
+  if (plazaActed) return;
 
-  const select = document.getElementById("plazaQuestSelect");
-  const resultBox = document.getElementById("plazaTalkResult");
-  if (!select || !resultBox) return null;
+  document.getElementById("plazaOptions").hidden = true;
+  document.getElementById("plazaTalkPanel").hidden = true;
+  document.getElementById("plazaAdvertiseBox").hidden = false;
 
-  if (!select.value) {
-    resultBox.textContent = "紹介できる依頼がありません。";
-    resultBox.hidden = false;
-    return null;
-  }
+  renderPlazaAdvertiseConcepts();
+}
 
-  if (!plazaIntroStates[adventurer.id]) {
-    plazaIntroStates[adventurer.id] = { attempts: 0, accepted: false };
-  }
+// 宣伝のコンセプト選択欄を閉じて、選択肢の一覧に戻る
+function closePlazaAdvertiseBox() {
+  if (phase !== "plaza") return;
 
-  const outcome = introduceQuest(plazaSelectedIndex, select.value, {
-    allowedPhases: ["plaza"],
-    mood: "normal",
-    introState: plazaIntroStates[adventurer.id],
-    servedMenu: null,
-  });
+  document.getElementById("plazaAdvertiseBox").hidden = true;
+  document.getElementById("plazaOptions").hidden = false;
+}
 
-  if (outcome && outcome.ok) {
-    // 受けた場合は、その冒険者は依頼に出る（夜は来店しない。
-    // 来店の判定は isAdventurerAway が見るので、追加の処理はいらない）
-    finishPlazaTalk("【依頼の紹介】\n" + outcome.message);
+// コンセプトのボタンを並べる（今の効果中のコンセプトも分かるようにする）
+function renderPlazaAdvertiseConcepts() {
+  const note = document.getElementById("plazaAdvertiseNote");
+  const advertising = state ? state.advertising : null;
+
+  if (advertising && advertising.plazaDaysLeft > 0 && advertising.plazaConcept) {
+    note.textContent =
+      "宣伝中：「" +
+      advertising.plazaConcept +
+      "」を押している（あと" +
+      advertising.plazaDaysLeft +
+      "ターン）。新しく宣伝すると差し替わります。";
   } else {
-    resultBox.textContent = "【依頼の紹介】\n" + outcome.message;
-    resultBox.hidden = false;
-
-    // 紹介できなかった場合は消費しない。ストックの表示だけそろえ直す
-    renderPlazaQuestSelect();
-    refreshPlazaTalkPanel();
+    note.textContent =
+      "どの主材を押す店として広めますか？（" +
+      PLAZA_ADVERTISE_COST +
+      " G）";
   }
 
-  return outcome;
+  const container = document.getElementById("plazaAdvertiseConcepts");
+  container.replaceChildren();
+
+  ADVERTISE_CONCEPTS.forEach(function (concept) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "market-option";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "「" + concept + "」を押す";
+    button.addEventListener("click", function () {
+      plazaAdvertise(concept);
+    });
+
+    const description = document.createElement("p");
+    description.textContent =
+      "うちは" +
+      concept +
+      "料理を押している店だと広める（" +
+      concept +
+      "が好きな冒険者が来店しやすくなる）";
+
+    wrapper.appendChild(button);
+    wrapper.appendChild(description);
+    container.appendChild(wrapper);
+  });
+}
+
+// 広場の宣伝を実行する。所持金不足なら何も消費しない
+// （コンセプトの選択欄は開いたままにする）
+function plazaAdvertise(concept) {
+  if (phase !== "plaza") return;
+  if (plazaActed) return;
+  if (!ADVERTISE_CONCEPTS.includes(concept)) return;
+
+  const note = document.getElementById("plazaAdvertiseNote");
+
+  if (money < PLAZA_ADVERTISE_COST) {
+    note.textContent =
+      "宣伝するには " +
+      PLAZA_ADVERTISE_COST +
+      " G が必要だが、お金が足りない。（所持金 " +
+      money +
+      " G）";
+    return;
+  }
+
+  money -= PLAZA_ADVERTISE_COST;
+  state.advertising.plazaConcept = concept;
+  state.advertising.plazaDaysLeft = PLAZA_ADVERTISE_DAYS;
+  saveGame();
+
+  const message =
+    "広場で店の宣伝をした。（" +
+    PLAZA_ADVERTISE_COST +
+    " G 支払い）\n「うちは" +
+    concept +
+    "料理を押している店だ」と広めた。" +
+    PLAZA_ADVERTISE_DAYS +
+    "ターンの間、" +
+    concept +
+    "が好きな冒険者が来店しやすくなる。";
+
+  addLog(day + "日目：" + message.replace(/\n/g, " "));
+  pushTelop(
+    "広場で「" + concept + "」を押す店だと宣伝した（あと" +
+      PLAZA_ADVERTISE_DAYS +
+      "ターン）",
+  );
+
+  // 宣伝したら、この訪問での行動は終わり。朝の行動も確定する
+  plazaActed = true;
+  markMorningActed();
+
+  document.getElementById("plazaAdvertiseBox").hidden = true;
+  document.getElementById("plazaOptions").hidden = false;
+
+  const resultBox = document.getElementById("plazaResult");
+  resultBox.textContent = message;
+  resultBox.hidden = false;
+
+  renderPlazaOptions();
+  refreshPlazaTalkPanel();
+  renderAdvertiseStatus();
+}
+
+// ===== 宣伝の効果の残り期間 =====
+
+// 1日が終わるときに、宣伝の効果の残り期間を1つ減らす
+// （tavern.js の endDay と skipDay から呼ばれる。当日を含む期間なので、
+//   その日の営業が終わったあとに減らす）
+function tickAdvertiseEffects() {
+  if (!state || !state.advertising) return;
+
+  const advertising = state.advertising;
+
+  if (advertising.marketDaysLeft > 0) {
+    advertising.marketDaysLeft--;
+  }
+
+  if (advertising.plazaDaysLeft > 0) {
+    advertising.plazaDaysLeft--;
+
+    if (advertising.plazaDaysLeft <= 0) {
+      advertising.plazaConcept = null;
+    }
+  }
+}
+
+// 宣伝の効果中かどうかと残り期間を、メイン画面に出す
+// （updateStatus から呼ばれる。効果が無ければ隠す）
+function renderAdvertiseStatus() {
+  const box = document.getElementById("advertiseStatus");
+  if (!box) return;
+
+  const lines = [];
+
+  if (state && state.advertising) {
+    const advertising = state.advertising;
+
+    if (advertising.marketDaysLeft > 0) {
+      lines.push(
+        "宣伝の効果中：一般客が来やすくなっている（市場の宣伝。あと" +
+          advertising.marketDaysLeft +
+          "日）",
+      );
+    }
+
+    if (advertising.plazaDaysLeft > 0 && advertising.plazaConcept) {
+      lines.push(
+        "宣伝中：「" +
+          advertising.plazaConcept +
+          "」を押す店として知られている（あと" +
+          advertising.plazaDaysLeft +
+          "ターン。" +
+          advertising.plazaConcept +
+          "が好きな冒険者が来店しやすい）",
+      );
+    }
+  }
+
+  box.textContent = lines.join("\n");
+  box.hidden = lines.length === 0;
 }
 
 // 「営業準備へ進む」ボタンの処理（広場から営業準備へ）

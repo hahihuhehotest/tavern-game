@@ -21,6 +21,8 @@
 //                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
 //                  依頼の追加・期限処理をしたかの記録）
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
+//   advertising ：宣伝の効果の残り期間（市場の宣伝の残り日数、広場の宣伝の
+//                  コンセプトと残りターン。morning.js が管理する）
 //   rosterAdventurers：その周回用の冒険者名簿（固定コア＋生成冒険者）。
 //                  新規ゲームのときに generation.js が生成し、
 //                  ゲーム全体はこの名簿を adventurers として使う
@@ -127,6 +129,9 @@ function createNewState() {
     requestProcessedDay: 0,
     adventurerProgress: {},
     adventurerFriendship: {},
+    // 宣伝の効果（市場の宣伝は残り日数、広場の宣伝はコンセプトと残りターン。
+    // 0 / null は効果なし。morning.js が管理する）
+    advertising: { marketDaysLeft: 0, plazaConcept: null, plazaDaysLeft: 0 },
     regionProgress: createAllRegionProgress(),
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
@@ -364,6 +369,32 @@ function normalizeState(saved) {
     if (roster.length > 0) {
       result.rosterAdventurers = roster;
     }
+  }
+
+  // 宣伝の効果の残り期間（無い古いセーブでは効果なしにする。
+  // 広場のコンセプトは、選べる主材の値のときだけ引き継ぐ）
+  const savedAdvertising = isPlainObject(s.advertising) ? s.advertising : {};
+  result.advertising = {
+    marketDaysLeft:
+      Number.isInteger(savedAdvertising.marketDaysLeft) &&
+      savedAdvertising.marketDaysLeft > 0
+        ? savedAdvertising.marketDaysLeft
+        : 0,
+    plazaConcept:
+      typeof savedAdvertising.plazaConcept === "string" &&
+      ADVERTISE_CONCEPTS.includes(savedAdvertising.plazaConcept)
+        ? savedAdvertising.plazaConcept
+        : null,
+    plazaDaysLeft:
+      Number.isInteger(savedAdvertising.plazaDaysLeft) &&
+      savedAdvertising.plazaDaysLeft > 0
+        ? savedAdvertising.plazaDaysLeft
+        : 0,
+  };
+
+  // 広場の宣伝は、期間が残っていないのにコンセプトだけ残らないようにする
+  if (result.advertising.plazaDaysLeft <= 0) {
+    result.advertising.plazaConcept = null;
   }
 
   result.flags = isPlainObject(s.flags) ? s.flags : {};
