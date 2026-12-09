@@ -39,6 +39,7 @@ function updateStatus() {
     cooking: "酒場で仕込み",
     market: "市場",
     commerce: "商会",
+    plaza: "広場",
     preparation: "営業準備",
     tavern: "酒場の営業"
   };
@@ -48,6 +49,7 @@ function updateStatus() {
   document.getElementById("cookingSection").hidden = phase !== "cooking";
   document.getElementById("marketSection").hidden = phase !== "market";
   document.getElementById("commerceSection").hidden = phase !== "commerce";
+  document.getElementById("plazaSection").hidden = phase !== "plaza";
   document.getElementById("preparationSection").hidden =
     phase !== "preparation";
   document.getElementById("tavernSection").hidden = phase !== "tavern";
@@ -510,6 +512,7 @@ const TELOP_GUIDES = {
   cooking: "仕込みをしましょう",
   market: "市場に来ています",
   commerce: "商会に来ています",
+  plaza: "広場に来ています",
   preparation: "営業の準備をしましょう",
   tavern: "営業中です"
 };

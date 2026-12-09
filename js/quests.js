@@ -970,8 +970,11 @@ function getIntroductionState(adventurerId) {
 // 「俺の体力じゃ厳しそうだ」と断られ方から、力量がうかがえる、という扱い。
 // すでに範囲以上が判明している能力は飛ばして次点の能力にし、
 // 対象が無ければ通常の好み開示（出した料理・酒に紐づくもの）にフォールバックする。
+// servedMenu は、フォールバックの材料にする「今日出した料理・酒」の上書き。
+// 省略したときは来店時の記録（todaysDrinkOrders）から取る（営業中の従来動作）。
+// null を渡すと、フォールバックしない（朝の広場では料理・酒を出していないため）
 // 戻り値：表示・記録用の1文（何も判明しなければ null）
-function revealFromDeclinedQuest(adventurer, quest) {
+function revealFromDeclinedQuest(adventurer, quest, servedMenu) {
   const recommended = Array.isArray(quest.recommendedAbilities)
     ? quest.recommendedAbilities
     : [];
@@ -1012,20 +1015,25 @@ function revealFromDeclinedQuest(adventurer, quest) {
   }
 
   // フォールバック：通常の好み開示（今日出して注文された料理・酒に紐づく項目）
-  if (typeof todaysDrinkOrders !== "undefined") {
+  // servedMenu が null のとき（朝の広場）は、出した料理・酒が無いので行わない
+  let stored = null;
+
+  if (servedMenu !== undefined) {
+    stored = servedMenu;
+  } else if (typeof todaysDrinkOrders !== "undefined") {
     const index = adventurers.indexOf(adventurer);
-    const stored = index >= 0 ? todaysDrinkOrders[index] : null;
+    stored = index >= 0 ? todaysDrinkOrders[index] : null;
+  }
 
-    if (stored && stored.evaluation) {
-      const hint = discoverPreference(
-        adventurer,
-        { dish: stored.dish, drink: stored.drink },
-        stored.evaluation,
-      );
+  if (stored && stored.evaluation) {
+    const hint = discoverPreference(
+      adventurer,
+      { dish: stored.dish, drink: stored.drink },
+      stored.evaluation,
+    );
 
-      if (hint) {
-        return "断られてしまったが、" + hint.summary;
-      }
+    if (hint) {
+      return "断られてしまったが、" + hint.summary;
     }
   }
 
@@ -1047,25 +1055,41 @@ function isAdventurerOnQuest(adventurerId) {
 //   紹介回数（attempts）は数えない（選ぶ前に分かることなので）
 // - 受けた場合：ストックから消え、state.activeQuests に入る
 //   （冒険の進行は processActiveQuests() が担当する）
-function introduceQuest(adventurerIndex, questId) {
+// options（朝の広場から呼ぶときだけ使う。省略時は営業中の従来動作）：
+//   allowedPhases：紹介できるフェイズの一覧（既定は ["tavern"]）
+//   mood：機嫌の上書き（広場は料理・酒を出していないので "normal"）
+//   introState：紹介の状態（attempts／accepted）の上書き。
+//               広場は夜のやりとりと別枠なので、広場専用の状態を渡す
+//   servedMenu：断られたときの好み開示フォールバックの材料。
+//               広場は null（フォールバックしない）
+function introduceQuest(adventurerIndex, questId, options) {
+  options = options || {};
+
   const adventurer = adventurers[adventurerIndex];
   if (!adventurer) {
     return { ok: false, message: "冒険者がいません。" };
   }
 
-  if (phase !== "tavern") {
+  const allowedPhases = options.allowedPhases || ["tavern"];
+  if (!allowedPhases.includes(phase)) {
     return { ok: false, message: "営業中ではありません。" };
   }
 
   // 機嫌が悪い冒険者には、依頼を紹介できない
-  if (getTodaysMood(adventurerIndex) === "bad") {
+  // （広場では機嫌を "normal" として扱うので、この制限はかからない）
+  const mood =
+    typeof options.mood === "string"
+      ? options.mood
+      : getTodaysMood(adventurerIndex);
+
+  if (mood === "bad") {
     return {
       ok: false,
       message: adventurer.name + "は機嫌が悪く、依頼を紹介できそうにない。",
     };
   }
 
-  const introState = getIntroductionState(adventurer.id);
+  const introState = options.introState || getIntroductionState(adventurer.id);
 
   if (introState.accepted) {
     return {
@@ -1102,7 +1126,6 @@ function introduceQuest(adventurerIndex, questId) {
   }
 
   const quest = stock[stockIndex];
-  const mood = getTodaysMood(adventurerIndex);
   const result = calculateAcceptancePoints(adventurer, quest, mood);
 
   if (result.impossible) {
@@ -1184,7 +1207,11 @@ function introduceQuest(adventurerIndex, questId) {
 
   // 断られても、最も不足していた能力の力量がうかがえる（能力の範囲開示。
   // 対象が無ければ好み開示。revealFromDeclinedQuest を参照）
-  const revealText = revealFromDeclinedQuest(adventurer, quest);
+  const revealText = revealFromDeclinedQuest(
+    adventurer,
+    quest,
+    options.servedMenu,
+  );
 
   const remainingAttempts = QUEST_INTRO_MAX_ATTEMPTS - introState.attempts;
   const attemptsNote =

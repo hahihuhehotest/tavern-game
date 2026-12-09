@@ -302,10 +302,57 @@ function renderInfoExchange(index) {
   }
 }
 
-// 「情報を交換する」ボタンの処理
+// 情報交換の中身（酒場の営業中と、朝の広場で共用する）
 // ランダムな地方について、冒険者のランクと店主との関係性（友好度と
 // 好みの判明率の平均）に応じた量の
 // 情報度・場所・大型モンスターの情報が増える（竜と街道は増えない）。
+// 結果の文章を返す。1日1回などの回数制限や、やりとりの消費は、
+// 呼び出し側（営業中は todaysInfoExchanges と todaysActionsUsed、
+// 広場は広場の訪問状態）で管理する。
+function performInfoExchange(adventurer) {
+  const rank = getAdventurerRank(adventurer);
+  const base = REGION_INFO_EXCHANGE_BY_RANK[rank] || 1;
+
+  const relationship = getRelationshipScore(adventurer);
+  let bonus = 0;
+  if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_3) {
+    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_3;
+  } else if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_2) {
+    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_2;
+  } else if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_1) {
+    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_1;
+  }
+
+  const total = base + bonus;
+  const area = pickRandom(getRegionAreas());
+
+  const gains = {
+    info: total,
+    place: total,
+    large: Math.ceil(total / 2),
+  };
+
+  const applied = addRegionInfo(area, gains);
+  const parts = formatRegionGainParts(area, gains, applied.placeName);
+
+  return (
+    adventurer.name +
+    "と情報を交換した。" +
+    area +
+    "の情報が集まった（" +
+    parts +
+    "）。\n（基本 " +
+    base +
+    "（ランク" +
+    rank +
+    "）" +
+    (bonus > 0 ? "＋関係性ボーナス " + bonus : "") +
+    "）"
+  );
+}
+
+// 「情報を交換する」ボタンの処理
+// 中身は performInfoExchange（朝の広場と共用）。
 // 2026-12-08 の「やりとり3択化」で、情報交換はその日のその冒険者との
 // やりとり1回ぶんになる（交換したら、話しかける・依頼の紹介はできない）。
 function exchangeInfoWithAdventurer(index) {
@@ -348,44 +395,7 @@ function exchangeInfoWithAdventurer(index) {
 
   todaysInfoExchanges[adventurer.id] = true;
 
-  const rank = getAdventurerRank(adventurer);
-  const base = REGION_INFO_EXCHANGE_BY_RANK[rank] || 1;
-
-  const relationship = getRelationshipScore(adventurer);
-  let bonus = 0;
-  if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_3) {
-    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_3;
-  } else if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_2) {
-    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_2;
-  } else if (relationship >= REGION_INFO_EXCHANGE_RELATIONSHIP_MIN_1) {
-    bonus = REGION_INFO_EXCHANGE_RELATIONSHIP_BONUS_1;
-  }
-
-  const total = base + bonus;
-  const area = pickRandom(getRegionAreas());
-
-  const gains = {
-    info: total,
-    place: total,
-    large: Math.ceil(total / 2),
-  };
-
-  const applied = addRegionInfo(area, gains);
-  const parts = formatRegionGainParts(area, gains, applied.placeName);
-
-  const message =
-    adventurer.name +
-    "と情報を交換した。" +
-    area +
-    "の情報が集まった（" +
-    parts +
-    "）。\n（基本 " +
-    base +
-    "（ランク" +
-    rank +
-    "）" +
-    (bonus > 0 ? "＋関係性ボーナス " + bonus : "") +
-    "）";
+  const message = performInfoExchange(adventurer);
 
   showResult(message);
   addLog(day + "日目：" + message.replace(/\n/g, " "));

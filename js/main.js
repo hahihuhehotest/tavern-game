@@ -61,13 +61,27 @@ function setupEventListeners() {
       resolveDishChoice(true);
     });
 
-  // 市場・商会から営業準備へ進むボタン
+  // 市場・商会・広場から営業準備へ進むボタン
   document
     .getElementById("finishMarketButton")
     .addEventListener("click", finishMarket);
   document
     .getElementById("finishCommerceButton")
     .addEventListener("click", finishCommerce);
+  document
+    .getElementById("finishPlazaButton")
+    .addEventListener("click", finishPlaza);
+
+  // 広場の冒険者とのやりとり（話しかける・情報交換・依頼の紹介）
+  document
+    .getElementById("plazaTalkButton")
+    .addEventListener("click", plazaTalkToAdventurer);
+  document
+    .getElementById("plazaExchangeButton")
+    .addEventListener("click", plazaExchangeInfo);
+  document
+    .getElementById("plazaIntroduceButton")
+    .addEventListener("click", plazaIntroduceQuest);
 
   // 朝の行き先から、朝の行動の選択に戻るボタン（何かを実行するまでは戻れる）
   document
@@ -78,6 +92,9 @@ function setupEventListeners() {
     .addEventListener("click", backToMorning);
   document
     .getElementById("backToMorningFromCommerceButton")
+    .addEventListener("click", backToMorning);
+  document
+    .getElementById("backToMorningFromPlazaButton")
     .addEventListener("click", backToMorning);
 
   // 食材・調味料を選び直したときに、説明を更新する
@@ -166,6 +183,7 @@ async function initGame() {
       "cookingSection",
       "marketSection",
       "commerceSection",
+      "plazaSection",
       "preparationSection",
       "tavernSection",
     ].forEach(function (id) {
