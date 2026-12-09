@@ -68,6 +68,9 @@
       <p id="telopText"></p>
     </div>
 
+    <!-- 宣伝の効果中は、その旨と残り期間を出す（効果が無ければ隠れる） -->
+    <div id="advertiseStatus" class="info-box" hidden></div>
+
     <!-- 保存とリセットは普段は閉じたアコーディオンにして、メイン画面の高さを節約する -->
     <details id="systemSection">
       <summary>保存とリセット</summary>
@@ -179,25 +182,31 @@
 
     <section id="plazaSection" hidden>
       <h2>広場</h2>
-      <p id="plazaPrompt">広場で何をしますか？</p>
+      <p id="plazaPrompt">
+        広場で何をしますか？（行動は、噂話・冒険者との会話・宣伝のうち1つだけです）
+      </p>
       <div id="plazaOptions"></div>
-      <div id="plazaGossipResult" class="menu-box" hidden></div>
+      <div id="plazaResult" class="menu-box" hidden></div>
 
       <div id="plazaTalkPanel" hidden>
         <h4 id="plazaTalkTargetName"></h4>
         <p class="action-note">
-          やりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。（朝の広場での会話は、夜の営業中のやりとりとは別枠です）
+          やりとりは、話しかける・情報交換のうち1つだけです。（朝の広場での会話は、夜の営業中のやりとりとは別枠です）
         </p>
         <button id="plazaTalkButton" type="button">話しかける</button>
         <button id="plazaExchangeButton" type="button">情報を交換する</button>
-
-        <h4>依頼を紹介する</h4>
-        <select id="plazaQuestSelect"></select>
-        <button id="plazaIntroduceButton" type="button">
-          この依頼を紹介する
+        <button id="plazaTalkBackButton" type="button">
+          選択肢に戻る
         </button>
 
         <div id="plazaTalkResult" class="dialogue" hidden></div>
+      </div>
+
+      <div id="plazaAdvertiseBox" hidden>
+        <h4>宣伝をする</h4>
+        <p id="plazaAdvertiseNote"></p>
+        <div id="plazaAdvertiseConcepts"></div>
+        <button id="plazaAdvertiseCancelButton" type="button">やめる</button>
       </div>
 
       <button id="finishPlazaButton" type="button">営業準備へ進む</button>
