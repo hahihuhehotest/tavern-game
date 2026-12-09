@@ -69,12 +69,12 @@ function morning(action) {
 // 朝の行動は確定し、戻れなくなる（戻るボタンが消える）。
 // 「実行した」とみなすのは、成果や消費が発生したとき：
 //   仕込み：料理を1品でも生成したとき
-//   市場：買い物（入手や噂の情報がある）
+//   市場：買い物（入手や噂の情報がある）、噂話でヒントが得られたとき
 //   商会：レアな食材・酒の購入、情報の購入が成功したとき
-//   広場：噂話でヒントが得られたとき、冒険者との会話を実行したとき
+//   広場：噂話で冒険者の情報が分かったとき、冒険者との会話を実行したとき
 // （市場の「店の宣伝をする」のような効果のない選択や、条件未達・
-//   所持金不足で買えなかった場合、広場の噂話で何も聞けなかった場合は、
-//   実行したことにならない）
+//   所持金不足で買えなかった場合、市場の噂話で何も聞けなかった場合、
+//   広場の噂話で何も分からなかった場合は、実行したことにならない）
 // この変数は保存しない（その日の朝だけの話。cookedThisVisit と同じ扱い）
 var morningActed = false;
 
@@ -227,10 +227,72 @@ function renderMarketOptions() {
   });
 }
 
+// ===== 市場：噂話 =====
+
+// 噂話のヒント文を作る。対象は、商会の少しレアな食材・酒（commerceOnly）の
+// うち、まだ持っていないもの。解放条件の種類ごとに、config の
+// MARKET_RUMOR_TEXTS のテンプレートへ、品物の名前・地方名・場所名を
+// 差し込む（条件の数値そのものは言わない）。
+// 対象が無ければ null
+function buildMarketRumorText() {
+  const unowned = getCommerceEntries().filter(function (entry) {
+    return !isItemOwned(commerceStateKind(entry), entry.id);
+  });
+
+  if (unowned.length === 0) return null;
+
+  const entry = pickRandom(unowned);
+  const master = getCommerceMasterItem(entry);
+  const name = master ? master.name : entry.name;
+  const condition = entry.condition || {};
+
+  let texts = MARKET_RUMOR_TEXTS[condition.type];
+
+  if (condition.type === "placeSurvey" && entry.kind === "ingredient") {
+    texts = MARKET_RUMOR_TEXTS.placeSurveyIngredient;
+  }
+
+  if (!texts) texts = MARKET_RUMOR_TEXTS.areaInfo;
+
+  const place =
+    condition.type === "placeSurvey"
+      ? getRegionPlaceName(condition.area, condition.placeIndex)
+      : "";
+
+  const text = pickRandom(texts)
+    .split("{name}")
+    .join(name)
+    .split("{area}")
+    .join(condition.area || "")
+    .split("{place}")
+    .join(place || "");
+
+  return { entry: entry, name: name, text: text };
+}
+
+// 市場の「噂話を聞く」の中身（chooseMarketOption から呼ばれる）。
+// ヒントが得られたら朝の行動は確定する。未所持のレアが無くて
+// 何も聞けなかった場合は、確定しない（朝の行動に戻れる）
+function listenToMarketRumor() {
+  const rumor = buildMarketRumorText();
+
+  if (rumor === null) {
+    return "市場で噂話を聞いたが、目新しい噂は聞けなかった。（少しレアな食材・酒は、もうすべて持っている）";
+  }
+
+  pushTelop("噂話で「" + rumor.name + "」の手がかりを聞いた");
+
+  // ヒントが得られたら実行したことにする（朝の行動は確定し、戻れなくなる）
+  markMorningActed();
+
+  return "市場で噂話を聞いた。\n「" + rumor.text + "」";
+}
+
 // 市場で行動を選んだときの処理
 // 「買い物をする」は、食材・調味料・酒（新しい種類）を1つ入手する。
+// 「噂話を聞く」は、少しレアな食材・酒の入手条件のヒントが聞ける。
 // 「店の宣伝をする」は、今は選択肢を出すだけで、効果は未実装
-// （世間話は 2026-12-09 の朝の再編で広場へ移設し、内容も変更した）
+// （冒険者の噂話は広場の担当。2026-12-09 のユーザー訂正で配置を入れ替えた）
 function chooseMarketOption(option) {
   if (phase !== "market") return;
 
@@ -283,6 +345,10 @@ function chooseMarketOption(option) {
     // 買い物は、入手がなくても噂で情報が集まるので、実行したことにする
     // （朝の行動は確定し、戻れなくなる）
     markMorningActed();
+  } else if (option.id === "rumor") {
+    // 噂話：ヒントが得られたときだけ、実行したことにする
+    // （listenToMarketRumor の中で markMorningActed する）
+    message = listenToMarketRumor();
   } else {
     message = "「" + option.label + "」を選んだ。（効果は未実装）";
   }
@@ -410,15 +476,20 @@ function finishCommerce() {
 
 // ===== 広場 =====
 // 2026-12-09 の朝の再編で追加した行き先。できることは2つ：
-//   ① 噂話を聞く（市場から移設。内容は冒険者の情報ではなく、
-//      商会の少しレアな食材・酒の入手条件のヒントに変更）
-//   ② 冒険者に話しかける（その場にいる冒険者3人から1人を選び、
-//      営業中と同じ3種のやりとり＝話しかける／情報交換／依頼の斡旋）
+//   ① 噂話を聞く（冒険者の噂。ランダムな冒険者の、まだ分かって
+//      いない情報が1つ分かる。かつて市場の「世間話」だったものを、
+//      同日のユーザー訂正で広場に復活させた）
+//   ② 冒険者と話す（その場にいる冒険者3人の名前が選択肢に並び、
+//      1人を選ぶと、営業中と同じ3種のやりとり＝話しかける／
+//      情報交換／依頼の斡旋ができる）
+// ①は誰の話が聞けるかランダムで、②は狙った冒険者と（候補に
+// いれば）話せる、という違いがある。
 // どちらも1回の訪問につき1回まで。実行すると朝の行動は確定する
 // （朝の行動に戻れなくなる）。広場の状態は保存しない（その朝だけの話）。
+// （少しレアな食材・酒の入手条件のヒントを聞く噂話は、市場の担当）
 
 // 広場の訪問状態（保存しない）
-var plazaRumorUsed = false; // 噂話を聞いたか
+var plazaGossipUsed = false; // 噂話を聞いたか
 var plazaTalkUsed = false; // 冒険者との会話を実行したか
 var plazaCandidateIndexes = []; // その場にいる冒険者（adventurers の添字）
 var plazaSelectedIndex = null; // 話しかける相手に選んだ冒険者の添字
@@ -426,19 +497,17 @@ var plazaIntroStates = {}; // 広場専用の紹介状態（夜の紹介状態�
 
 // 広場の画面を開いたときの準備（状態をリセットし、候補を引き直す）
 function resetPlazaScreen() {
-  plazaRumorUsed = false;
+  plazaGossipUsed = false;
   plazaTalkUsed = false;
   plazaSelectedIndex = null;
   plazaIntroStates = {};
   plazaCandidateIndexes = drawPlazaCandidateIndexes();
 
   document.getElementById("plazaPrompt").hidden = false;
-  document.getElementById("plazaRumorResult").hidden = true;
-  document.getElementById("plazaTalkBox").hidden = true;
+  document.getElementById("plazaGossipResult").hidden = true;
   document.getElementById("plazaTalkPanel").hidden = true;
 
   renderPlazaOptions();
-  renderPlazaCandidates();
 }
 
 // その場にいる冒険者を引く：依頼に出ていない冒険者からランダムに3人
@@ -464,7 +533,10 @@ function drawPlazaCandidateIndexes() {
   return shuffled.slice(0, 3);
 }
 
-// 広場で選べる行動のボタンを作る（説明つき。市場の renderMarketOptions と同じ形）
+// 広場で選べる行動を並べる（市場の renderMarketOptions と同じ形）
+//   ・「噂話を聞く」：冒険者の噂（ランダムな冒険者の情報が1つ分かる）
+//   ・その場にいる冒険者の名前（「○○がいる」）：選ぶと、その冒険者との
+//     やりとりのパネルが出る
 function renderPlazaOptions() {
   const container = document.getElementById("plazaOptions");
   if (!container) return;
@@ -472,20 +544,43 @@ function renderPlazaOptions() {
 
   const options = [
     {
-      id: "rumor",
       label: "噂話を聞く",
-      description: "少しレアな食材・酒の入手条件のヒントが聞ける",
-      disabled: plazaRumorUsed,
-      onClick: listenToPlazaRumor,
-    },
-    {
-      id: "talk",
-      label: "冒険者に話しかける",
-      description: "広場にいる冒険者の中から1人を選んで話す",
-      disabled: plazaTalkUsed || plazaCandidateIndexes.length === 0,
-      onClick: showPlazaTalkBox,
+      description:
+        "冒険者の噂話。ランダムな冒険者の、まだ分かっていない情報が1つ分かる",
+      disabled: plazaGossipUsed,
+      selected: false,
+      onClick: listenToPlazaGossip,
     },
   ];
+
+  plazaCandidateIndexes.forEach(function (index) {
+    const adventurer = adventurers[index];
+    if (!adventurer) return;
+
+    options.push({
+      label: adventurer.name + "がいる",
+      description:
+        adventurer.name +
+        "（ランク" +
+        getAdventurerRank(adventurer) +
+        "）に話しかけられる",
+      disabled: plazaTalkUsed,
+      selected: index === plazaSelectedIndex,
+      onClick: function () {
+        selectPlazaCandidate(index);
+      },
+    });
+  });
+
+  if (plazaCandidateIndexes.length === 0) {
+    options.push({
+      label: "広場に冒険者はいない",
+      description: "今日は、話しかけられる冒険者がいない",
+      disabled: true,
+      selected: false,
+      onClick: function () {},
+    });
+  }
 
   options.forEach(function (option) {
     const wrapper = document.createElement("div");
@@ -494,7 +589,10 @@ function renderPlazaOptions() {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = option.label;
-    button.disabled = option.disabled;
+    button.disabled = !!option.disabled;
+    if (option.selected) {
+      button.className = "selected";
+    }
     button.addEventListener("click", option.onClick);
 
     const description = document.createElement("p");
@@ -506,77 +604,173 @@ function renderPlazaOptions() {
   });
 }
 
-// ===== 広場：噂話 =====
+// ===== 広場：噂話（冒険者の噂） =====
 
-// 噂話のヒント文を作る。対象は、商会の少しレアな食材・酒（commerceOnly）の
-// うち、まだ持っていないもの。解放条件の種類ごとに、config の
-// PLAZA_RUMOR_TEXTS のテンプレートへ、品物の名前・地方名・場所名を差し込む
-// （条件の数値そのものは言わない）。
-// 対象が無ければ null
-function buildPlazaRumorText() {
-  const unowned = getCommerceEntries().filter(function (entry) {
-    return !isItemOwned(commerceStateKind(entry), entry.id);
+// 噂話で話題にできる、冒険者の「まだ分かっていない情報」を、種類ごとに集める
+//   ability：能力、personality：性格、preference：料理・酒の好み（値ごと）
+function listGossipCandidates(adventurer) {
+  const candidates = { ability: [], personality: [], preference: [] };
+
+  abilityFields.forEach(function (field) {
+    if (knowledge[adventurer.id][field.key] < 3) {
+      candidates.ability.push({ type: "ability", field: field });
+    }
   });
 
-  if (unowned.length === 0) return null;
+  personalityFields.forEach(function (field) {
+    if (knowledge[adventurer.id][field.key] < 3) {
+      candidates.personality.push({ type: "personality", field: field });
+    }
+  });
 
-  const entry = pickRandom(unowned);
-  const master = getCommerceMasterItem(entry);
-  const name = master ? master.name : entry.name;
-  const condition = entry.condition || {};
+  PREF_CATEGORY_NAMES.forEach(function (category) {
+    const info = PREF_CATEGORIES[category];
 
-  let texts = PLAZA_RUMOR_TEXTS[condition.type];
+    Object.keys(info.values).forEach(function (key) {
+      info.values[key].forEach(function (value) {
+        if (knowledge[adventurer.id][info.storeKey][key][value] === null) {
+          candidates.preference.push({
+            type: "preference",
+            category: category,
+            key: key,
+            value: value,
+          });
+        }
+      });
+    });
+  });
 
-  if (condition.type === "placeSurvey" && entry.kind === "ingredient") {
-    texts = PLAZA_RUMOR_TEXTS.placeSurveyIngredient;
+  return candidates;
+}
+
+// 噂話の相手と話題を、ランダムに1つ選ぶ
+// まだ分かっていない情報が残っている冒険者の中から選び、
+// 情報の種類（能力・性格・好み）を先に選んでから、その中の1つを選ぶ
+// どの冒険者にも話題が残っていなければ null
+function pickGossip() {
+  const shuffled = adventurers.slice().sort(function () {
+    return Math.random() - 0.5;
+  });
+
+  for (const adventurer of shuffled) {
+    const candidates = listGossipCandidates(adventurer);
+
+    const types = Object.keys(candidates).filter(function (type) {
+      return candidates[type].length > 0;
+    });
+
+    if (types.length === 0) continue;
+
+    const type = pickRandom(types);
+
+    return {
+      adventurer: adventurer,
+      item: pickRandom(candidates[type]),
+    };
   }
 
-  if (!texts) texts = PLAZA_RUMOR_TEXTS.areaInfo;
+  return null;
+}
 
-  const place =
-    condition.type === "placeSurvey"
-      ? getRegionPlaceName(condition.area, condition.placeIndex)
-      : "";
+// 好みの値の評価点に合わせた、噂話のセリフを作る
+function buildGossipPreferenceText(adventurer, item, rating) {
+  const topicMap =
+    GOSSIP_TOPIC_TEXTS[item.category] &&
+    GOSSIP_TOPIC_TEXTS[item.category][item.key];
 
-  const text = pickRandom(texts)
-    .split("{name}")
-    .join(name)
-    .split("{area}")
-    .join(condition.area || "")
-    .split("{place}")
-    .join(place || "");
+  const topic = (topicMap && topicMap[item.value]) || item.value;
+  const tier = RATING_TIERS[String(rating)];
 
-  return { entry: entry, name: name, text: text };
+  return pickRandom(GOSSIP_PREFERENCE_TEXTS[tier])
+    .split("{n}")
+    .join(adventurer.name)
+    .split("{t}")
+    .join(topic);
+}
+
+// 能力の値の高さを、high / mid / low に分ける
+function getAbilityBand(value) {
+  if (value >= 8) return "high";
+  if (value <= 3) return "low";
+  return "mid";
+}
+
+// 噂話を1つ聞いて、情報を判明させる。話の内容を返す
+// 情報が分かったら、テロップで知らせ、朝の行動は確定する
+function listenToGossip() {
+  const picked = pickGossip();
+
+  if (picked === null) {
+    return "広場で噂話を聞いたが、新しい話は聞けなかった。（どの冒険者の情報も、すべて分かっている）";
+  }
+
+  const adventurer = picked.adventurer;
+  const item = picked.item;
+
+  let talk = "";
+  let result = "";
+
+  if (item.type === "preference") {
+    const info = PREF_CATEGORIES[item.category];
+    const rating = adventurer.preferences[item.category][item.key][item.value];
+
+    knowledge[adventurer.id][info.storeKey][item.key][item.value] = rating;
+    saveGame();
+
+    talk = buildGossipPreferenceText(adventurer, item, rating);
+    result =
+      info.prefix +
+      info.labels[item.key] +
+      "「" +
+      item.value +
+      "」は" +
+      getRatingLabel(rating) +
+      "（" +
+      rating +
+      "）だと分かった。";
+  } else if (item.type === "ability") {
+    const value = adventurer.abilities[item.field.key];
+    const band = getAbilityBand(value);
+
+    talk = GOSSIP_ABILITY_TEXTS[item.field.key][band]
+      .split("{n}")
+      .join(adventurer.name);
+
+    // 酒場で話を聞くのと同じ効果（1段階進む）
+    result = advanceField(adventurer, item.field, STAGE_ADVANCE_NORMAL);
+  } else {
+    const value = adventurer.personality[item.field.key];
+
+    talk = GOSSIP_PERSONALITY_TEXTS[item.field.key][value]
+      .split("{n}")
+      .join(adventurer.name);
+
+    // 酒場で話を聞くのと同じ効果（性格は1回で確定する）
+    result = advanceField(adventurer, item.field, STAGE_ADVANCE_NORMAL);
+  }
+
+  pushTelop("噂話で、冒険者の情報が1つ分かった");
+
+  // 情報が分かったら実行したことにする（朝の行動は確定し、戻れなくなる）
+  markMorningActed();
+
+  return "広場で噂話を聞いた。\n「" + talk + "」\n→ " + result;
 }
 
 // 「噂話を聞く」ボタンの処理（1回の訪問につき1回まで）
-// ヒントが得られたら朝の行動は確定する。未所持のレアが無くて
-// 何も聞けなかった場合は、確定しない（朝の行動に戻れる）
-function listenToPlazaRumor() {
+// すべて判明済みで何も分からなかった場合は、朝の行動は確定しない
+// （朝の行動に戻れる。listenToGossip の中で、分かったときだけ確定する）
+function listenToPlazaGossip() {
   if (phase !== "plaza") return null;
-  if (plazaRumorUsed) return null;
+  if (plazaGossipUsed) return null;
 
-  plazaRumorUsed = true;
+  plazaGossipUsed = true;
 
-  const rumor = buildPlazaRumorText();
-
-  let message = "";
-
-  if (rumor === null) {
-    message =
-      "広場で噂話を聞いたが、目新しい噂は聞けなかった。（少しレアな食材・酒は、もうすべて持っている）";
-  } else {
-    message = "広場で噂話を聞いた。\n「" + rumor.text + "」";
-
-    pushTelop("噂話で「" + rumor.name + "」の手がかりを聞いた");
-
-    // ヒントが得られたら実行したことにする（朝の行動は確定し、戻れなくなる）
-    markMorningActed();
-  }
+  const message = listenToGossip();
 
   addLog(day + "日目：" + message.replace(/\n/g, " "));
 
-  const resultBox = document.getElementById("plazaRumorResult");
+  const resultBox = document.getElementById("plazaGossipResult");
   resultBox.textContent = message;
   resultBox.hidden = false;
 
@@ -586,49 +780,9 @@ function listenToPlazaRumor() {
   return message;
 }
 
-// ===== 広場：冒険者に話しかける =====
-
-// 「冒険者に話しかける」ボタンの処理：候補の一覧を出す
-function showPlazaTalkBox() {
-  if (phase !== "plaza") return;
-  if (plazaTalkUsed) return;
-
-  document.getElementById("plazaTalkBox").hidden = false;
-  renderPlazaCandidates();
-}
-
-// 候補（その場にいる冒険者）のボタンを作る
-function renderPlazaCandidates() {
-  const container = document.getElementById("plazaCandidates");
-  if (!container) return;
-  container.replaceChildren();
-
-  if (plazaCandidateIndexes.length === 0) {
-    const note = document.createElement("p");
-    note.textContent = "広場には、話しかけられる冒険者がいない。";
-    container.appendChild(note);
-    return;
-  }
-
-  plazaCandidateIndexes.forEach(function (index) {
-    const adventurer = adventurers[index];
-    if (!adventurer) return;
-
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent =
-      adventurer.name + "（ランク" + getAdventurerRank(adventurer) + "）";
-    button.disabled = plazaTalkUsed;
-    if (index === plazaSelectedIndex) {
-      button.className = "selected";
-    }
-    button.addEventListener("click", function () {
-      selectPlazaCandidate(index);
-    });
-
-    container.appendChild(button);
-  });
-}
+// ===== 広場：冒険者と話す =====
+// 候補の冒険者は、広場の選択肢に名前（「○○がいる」）で並ぶ
+// （renderPlazaOptions）。選ぶと、下のやりとりパネルが出る
 
 // 話しかける相手を選んだときの処理：やりとりのパネルを出す
 function selectPlazaCandidate(index) {
@@ -651,7 +805,7 @@ function selectPlazaCandidate(index) {
 
   renderPlazaQuestSelect();
   refreshPlazaTalkPanel();
-  renderPlazaCandidates();
+  renderPlazaOptions();
 }
 
 // 広場の依頼紹介の選択欄を作る（ストックの依頼を入れる。営業中の紹介と同じ並び）
@@ -729,7 +883,6 @@ function finishPlazaTalk(resultText) {
   markMorningActed();
 
   renderPlazaOptions();
-  renderPlazaCandidates();
   refreshPlazaTalkPanel();
   refreshMorningBackButtons();
 }
