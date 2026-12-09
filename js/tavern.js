@@ -1089,6 +1089,10 @@ function openTavern() {
 
     todaysVisitorIndexes = drawVisitorIndexes(availableIndexes);
 
+    // 来客が確定したので、営業終了文言の人数を実際の来客数に合わせる
+    // （初期描画の時点では来客が未確定で、ロスター全員の人数になっている）
+    updateAllTalkedMessage();
+
     if (todaysVisitorIndexes.length < availableIndexes.length) {
       const notDrawn = availableIndexes.filter(function (index) {
         return !todaysVisitorIndexes.includes(index);

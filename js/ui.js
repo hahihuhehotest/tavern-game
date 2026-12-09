@@ -342,6 +342,15 @@ function renderAdventurerInfo(adventurer, container) {
   container.appendChild(createRatingLegend());
 }
 
+// 営業終了文言の人数を、その日の実際の来客数で書き直す。
+// 来客は営業開始（openTavern）で決まるため、初期描画の時点では
+// ロスター全員の人数になってしまう。openTavern の抽選後にも呼ぶこと。
+function updateAllTalkedMessage() {
+  document.getElementById("allTalkedMessage").textContent =
+    "今日の冒険者" + getTodaysVisitorCount() +
+    "人への対応が終わりました。営業を終了できます。";
+}
+
 function renderAdventurers() {
   const list = document.getElementById("adventurerList");
   list.replaceChildren();
@@ -489,9 +498,7 @@ function renderAdventurers() {
 
   updateHandledCount();
 
-  document.getElementById("allTalkedMessage").textContent =
-    "今日の冒険者" + getTodaysVisitorCount() +
-    "人への対応が終わりました。営業を終了できます。";
+  updateAllTalkedMessage();
 }
 
 // ===== テロップ（メイン画面先頭の簡易アナウンス） =====
