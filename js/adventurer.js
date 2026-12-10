@@ -295,6 +295,7 @@ function buildReactionLine(evaluation, adventurer, served) {
           "料理を大のお気に入りの様子で食べている",
         ),
       );
+      favoriteMentioned = true;
     } else if (dishName) {
       parts.push("料理は「" + dishName + "」を頼んだ");
     } else {
