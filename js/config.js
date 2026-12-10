@@ -1102,9 +1102,11 @@ const PAIR_FRIENDSHIP_GAIN = 2;
 
 // ===== 地方・情報度・調査度・開拓度の設定（第4段階）=====
 // 地方（3×3 の9地方）ごとに、情報度（地方全体の理解度）と
-// 調査度（街道・場所3つ・大型モンスター・竜の理解度）を 0〜100 で持ち、
+// 調査度（街道・場所6つ・大型モンスター・竜の理解度）を 0〜100 で持ち、
 // 開拓度 ＝（情報度＋調査度の合計）÷（要素数×100）×100％ とする。
 // 地方の名前（街道・場所・大型モンスター・竜）は data/regions.json がマスター。
+// 場所の後半には解放条件がある（同じ地方の他の場所の調査度が一定以上で
+// 探索できるようになる）。条件の数値は regions.json 側の unlock に持つ。
 // 仕組みは regions.js。数値はどれも【仮置き】で、あとから調整する前提。
 // 時間経過による低下はなし。
 
@@ -1117,7 +1119,7 @@ const REGION_START_AREA = "南東";
 const REGION_UNLOCK_DEVELOPMENT_RATE = 50;
 
 // 依頼の解決で、その地方に得られる情報・調査【仮置き】
-// （場所は、その地方の場所のうちランダムな1つに加わる）
+// （場所は、その地方の探索できる場所のうちランダムな1つに加わる）
 const REGION_GAIN_QUEST_GREAT = { info: 3, road: 4, place: 6 };
 const REGION_GAIN_QUEST_SUCCESS = { info: 2, road: 3, place: 4 };
 const REGION_GAIN_QUEST_FAILED = { info: 1, road: 1, place: 2 };

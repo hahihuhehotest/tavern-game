@@ -20,6 +20,10 @@
 //   knownUnlockedAreas：解放済みとして把握している地方の一覧
 //                  （新規解放の通知に使う。解放自体は regionProgress から
 //                  導出する。regions.js の checkRegionUnlocks が更新する）
+//   knownUnlockedPlaces：見つけたとして把握している「条件つき場所」の一覧
+//                  （"地方:番号" の文字列。発見の通知に使う。発見自体は
+//                  regionProgress から導出する。regions.js の
+//                  checkPlaceUnlocks が更新する）
 //   shopRequests：店主への依頼の一覧（斡旋する依頼とは別枠。shopRequestCounter は
 //                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
 //                  依頼の追加・期限処理をしたかの記録）
@@ -146,6 +150,10 @@ function createNewState() {
     // 解放済みとして把握している地方（新規解放の通知に使う。
     // regions.js の checkRegionUnlocks が更新する）
     knownUnlockedAreas: [REGION_START_AREA],
+    // 見つけたとして把握している条件つき場所（発見の通知に使う。
+    // regions.js の checkPlaceUnlocks が更新する。新しいゲームでは
+    // まだ何も見つかっていない）
+    knownUnlockedPlaces: [],
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
     // （この関数は data-loader.js より先に読み込まれるので、ここでは生成しない）
@@ -371,6 +379,34 @@ function normalizeState(saved) {
     });
   } else {
     result.knownUnlockedAreas = computeUnlockedAreas(result.regionProgress);
+  }
+
+  // 見つけたとして把握している条件つき場所（発見の通知に使う。
+  // regions.js の checkPlaceUnlocks が更新する）
+  // 旧セーブに無い場合は、今の進み具合から導出した発見状態で初期化する
+  // （読み込んだだけで発見の通知が出ないようにするため）
+  if (Array.isArray(s.knownUnlockedPlaces)) {
+    result.knownUnlockedPlaces = s.knownUnlockedPlaces.filter(
+      function (key) {
+        if (typeof key !== "string") return false;
+
+        const separator = key.lastIndexOf(":");
+        if (separator < 0) return false;
+
+        const area = key.slice(0, separator);
+        const placeIndex = Number(key.slice(separator + 1));
+
+        return (
+          getRegionAreas().includes(area) &&
+          Number.isInteger(placeIndex) &&
+          placeIndex >= 0 &&
+          placeIndex < getRegionPlaceCount(area) &&
+          hasPlaceUnlockConditions(area, placeIndex)
+        );
+      },
+    );
+  } else {
+    result.knownUnlockedPlaces = computeUnlockedPlaces(result.regionProgress);
   }
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};

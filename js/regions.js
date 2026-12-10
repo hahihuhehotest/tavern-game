@@ -8,7 +8,14 @@
 //   large ：調査度（大型モンスター）
 //   dragon：調査度（竜）
 // 開拓度 ＝（info ＋ road ＋ places の合計 ＋ large ＋ dragon）÷（要素数 × 100）× 100％
-// （今のデータでは要素数 7＝情報度1＋街道1＋場所3＋大型1＋竜1 なので、最大は 700）
+// （今のデータでは要素数 10＝情報度1＋街道1＋場所6＋大型1＋竜1 なので、最大は 1000）
+//
+// 場所の段階解放：各地方の場所は6か所で、後半の場所には解放条件がある
+// （data/regions.json の unlock。同じ地方の他の場所の調査度が一定以上で解放）。
+// 解放は調査度から導出する（isPlaceUnlocked）ので、未解放の場所には
+// 情報交換・情報を買う・依頼などで調査度が付かず、世界の情報では
+// 「未発見」と表示される。新しい場所が見つかったら、地方の解放と
+// 同じ方式で1回だけ知らせる（checkPlaceUnlocks）。
 //
 // 値が増える出どころは3つ：
 //   ① 依頼の解決と中間イベント（quests.js から呼ばれる）
@@ -54,13 +61,40 @@ function getRegionPlaceCount(area) {
   return region ? region.places.length : 3;
 }
 
+// その地方の場所のデータを返す（{ name, unlock }。無ければ null）
+// unlock は解放条件の一覧（[{ place, min }, ...]。空なら最初から探索できる）
+function getRegionPlace(area, placeIndex) {
+  const region = getRegionData(area);
+  if (!region) return null;
+
+  const place = region.places[placeIndex];
+  if (!place) return null;
+
+  // 読み込み時に { name, unlock } へそろえてあるが、文字列のままの
+  // データでも扱えるようにしておく
+  if (typeof place === "string") return { name: place, unlock: [] };
+  return place;
+}
+
 // その地方の場所の名前を返す（番号は 0 から。無ければ「場所」）
 function getRegionPlaceName(area, placeIndex) {
-  const region = getRegionData(area);
-  if (region && typeof region.places[placeIndex] === "string") {
-    return region.places[placeIndex];
+  const place = getRegionPlace(area, placeIndex);
+  if (place && typeof place.name === "string") {
+    return place.name;
   }
   return "場所" + (placeIndex + 1);
+}
+
+// その場所の解放条件の一覧を返す（条件が無ければ空の一覧＝最初から探索できる）
+function getPlaceUnlockConditions(area, placeIndex) {
+  const place = getRegionPlace(area, placeIndex);
+  if (!place || !Array.isArray(place.unlock)) return [];
+  return place.unlock;
+}
+
+// その場所に解放条件があるかを返す
+function hasPlaceUnlockConditions(area, placeIndex) {
+  return getPlaceUnlockConditions(area, placeIndex).length > 0;
 }
 
 // ===== 進み具合の作成・整形 =====
@@ -140,7 +174,8 @@ function getRegionProgress(area) {
 
 // その地方の情報・調査を増やす
 // gains：{ info, road, place, large, dragon }（無い項目は 0 として扱う）
-// place は「場所のうちランダムな1つ」にだけ加わる（場所ごとに均等ではない）
+// place は「探索できる場所のうちランダムな1つ」にだけ加わる
+// （まだ見つかっていない場所には加わらない）
 // 戻り値：{ placeIndex, placeName }（place を加えた場所。加えなければ placeIndex は -1）
 function addRegionInfo(area, gains) {
   const result = { placeIndex: -1, placeName: null };
@@ -154,16 +189,23 @@ function addRegionInfo(area, gains) {
   progress.dragon = clampRegionValue(progress.dragon + (gains.dragon || 0));
 
   if (gains.place) {
-    const placeIndex = Math.floor(Math.random() * progress.places.length);
-    progress.places[placeIndex] = clampRegionValue(
-      progress.places[placeIndex] + gains.place,
-    );
-    result.placeIndex = placeIndex;
-    result.placeName = getRegionPlaceName(area, placeIndex);
+    const unlockedIndexes = getUnlockedPlaceIndexes(area);
+
+    if (unlockedIndexes.length > 0) {
+      const placeIndex = pickRandom(unlockedIndexes);
+      progress.places[placeIndex] = clampRegionValue(
+        progress.places[placeIndex] + gains.place,
+      );
+      result.placeIndex = placeIndex;
+      result.placeName = getRegionPlaceName(area, placeIndex);
+    }
   }
 
   // 開拓が進んだことで新しい地方が解放されたら、ここで知らせる
   checkRegionUnlocks();
+
+  // 調査が進んだことで新しい場所が見つかったら、ここで知らせる
+  checkPlaceUnlocks();
 
   if (typeof saveGame === "function") saveGame();
 
@@ -244,33 +286,38 @@ const REGION_ADJACENCY = {
 //   ・隣り合う解放済み地方のいずれかの開拓度が
 //     REGION_UNLOCK_DEVELOPMENT_RATE ％以上になった地方
 // 開拓度は下がらないので、導出した解放状態が後戻りすることはない
+// 進み具合のマップ（state.regionProgress）から、その地方の進み具合を
+// 欠けている項目は 0 で補って返す（解放の導出用。state を直接見ない）
+function snapshotRegionProgress(progressMap, area) {
+  const saved =
+    isPlainObject(progressMap) && isPlainObject(progressMap[area])
+      ? progressMap[area]
+      : {};
+
+  const places = [];
+  const placeCount = getRegionPlaceCount(area);
+  for (let i = 0; i < placeCount; i++) {
+    places.push(
+      Array.isArray(saved.places) && typeof saved.places[i] === "number"
+        ? saved.places[i]
+        : 0,
+    );
+  }
+
+  return {
+    info: typeof saved.info === "number" ? saved.info : 0,
+    road: typeof saved.road === "number" ? saved.road : 0,
+    places: places,
+    large: typeof saved.large === "number" ? saved.large : 0,
+    dragon: typeof saved.dragon === "number" ? saved.dragon : 0,
+  };
+}
+
 function computeUnlockedAreas(progressMap) {
   const areas = getRegionAreas();
 
-  // その地方の進み具合を、欠けている項目は 0 で補って返す
   const progressOf = function (area) {
-    const saved =
-      isPlainObject(progressMap) && isPlainObject(progressMap[area])
-        ? progressMap[area]
-        : {};
-
-    const places = [];
-    const placeCount = getRegionPlaceCount(area);
-    for (let i = 0; i < placeCount; i++) {
-      places.push(
-        Array.isArray(saved.places) && typeof saved.places[i] === "number"
-          ? saved.places[i]
-          : 0,
-      );
-    }
-
-    return {
-      info: typeof saved.info === "number" ? saved.info : 0,
-      road: typeof saved.road === "number" ? saved.road : 0,
-      places: places,
-      large: typeof saved.large === "number" ? saved.large : 0,
-      dragon: typeof saved.dragon === "number" ? saved.dragon : 0,
-    };
+    return snapshotRegionProgress(progressMap, area);
   };
 
   const unlocked = new Set();
@@ -371,6 +418,114 @@ function checkRegionUnlocks() {
   });
 
   state.knownUnlockedAreas = current;
+
+  if (typeof saveGame === "function") saveGame();
+
+  return newly;
+}
+
+// ===== 場所の段階解放 =====
+// 解放条件のある場所について、進み具合から解放状態を導出する。
+// 調査度は下がらないので、導出した解放状態が後戻りすることはない。
+// 把握リスト（state.knownUnlockedPlaces）では、場所を
+// 「地方:番号」（例 "東:3"）の文字列で表す。
+
+// 場所の把握用キーを作る
+function placeUnlockKey(area, placeIndex) {
+  return area + ":" + placeIndex;
+}
+
+// 進み具合のマップから、解放済みの「条件つき場所」のキー一覧を導出する
+// （条件のない場所は対象外。地方が未解放なら、その地方の場所は出てこない）
+function computeUnlockedPlaces(progressMap) {
+  const unlockedAreas = computeUnlockedAreas(progressMap);
+  const keys = [];
+
+  unlockedAreas.forEach(function (area) {
+    const progress = snapshotRegionProgress(progressMap, area);
+    const placeCount = getRegionPlaceCount(area);
+
+    for (let placeIndex = 0; placeIndex < placeCount; placeIndex++) {
+      const conditions = getPlaceUnlockConditions(area, placeIndex);
+      if (conditions.length === 0) continue;
+
+      const opened = conditions.every(function (condition) {
+        return (progress.places[condition.place] || 0) >= condition.min;
+      });
+
+      if (opened) keys.push(placeUnlockKey(area, placeIndex));
+    }
+  });
+
+  return keys;
+}
+
+// その場所が探索できる（解放済み）かを返す
+// 地方が未解放なら、その地方の場所はすべて未解放
+function isPlaceUnlocked(area, placeIndex) {
+  if (!isAreaUnlocked(area)) return false;
+
+  const conditions = getPlaceUnlockConditions(area, placeIndex);
+  if (conditions.length === 0) return true;
+
+  const progress = getRegionProgress(area);
+
+  return conditions.every(function (condition) {
+    return (progress.places[condition.place] || 0) >= condition.min;
+  });
+}
+
+// その地方で探索できる場所の番号の一覧を返す
+function getUnlockedPlaceIndexes(area) {
+  const indexes = [];
+  const placeCount = getRegionPlaceCount(area);
+
+  for (let placeIndex = 0; placeIndex < placeCount; placeIndex++) {
+    if (isPlaceUnlocked(area, placeIndex)) indexes.push(placeIndex);
+  }
+
+  return indexes;
+}
+
+// 新しく見つかった場所があれば、テロップと記録で知らせる
+// 地方の解放（checkRegionUnlocks）と同じ方式で、「把握している
+// 見つけた場所」（state.knownUnlockedPlaces）と導出結果を比べ、
+// 増えたぶんだけを1回だけ知らせる。進み具合が増えるたび
+// （addRegionInfo の最後）に呼ばれる。
+function checkPlaceUnlocks() {
+  if (!state) return [];
+
+  const current = computeUnlockedPlaces(state.regionProgress);
+
+  // 把握リストが無いときは、通知せずに現在の一覧で初期化するだけにする
+  if (!Array.isArray(state.knownUnlockedPlaces)) {
+    state.knownUnlockedPlaces = current;
+    return [];
+  }
+
+  const known = state.knownUnlockedPlaces;
+  const newly = current.filter(function (key) {
+    return !known.includes(key);
+  });
+
+  if (newly.length === 0) return [];
+
+  newly.forEach(function (key) {
+    const separator = key.lastIndexOf(":");
+    const area = key.slice(0, separator);
+    const placeIndex = Number(key.slice(separator + 1));
+    const placeName = getRegionPlaceName(area, placeIndex);
+    const message =
+      area + "で新しい探索場所『" + placeName + "』が見つかった";
+
+    addLog(day + "日目：" + message + "。");
+
+    if (typeof pushTelop === "function") {
+      pushTelop(message);
+    }
+  });
+
+  state.knownUnlockedPlaces = current;
 
   if (typeof saveGame === "function") saveGame();
 
@@ -720,8 +875,10 @@ function renderRegionInfo(container) {
     const region = getRegionData(area);
     const progress = getRegionProgress(area);
 
+    // まだ見つかっていない場所は、名前も調査度も伏せて「未発見」と出す
     const placesText = progress.places
       .map(function (value, placeIndex) {
+        if (!isPlaceUnlocked(area, placeIndex)) return "未発見";
         return getRegionPlaceName(area, placeIndex) + "：" + value;
       })
       .join("、");

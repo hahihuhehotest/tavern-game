@@ -349,7 +349,13 @@ async function loadNames() {
 // ===== 地方 =====
 
 // 地方データを読み込む（data/regions.json）
-// 地方ごとに { area, roadName, places（場所の名前の一覧）, largeMonster, dragon }
+// 地方ごとに { area, roadName, places, largeMonster, dragon }
+// places の各要素は { name, unlock } の形にそろえて保持する：
+//   name  ：場所の名前
+//   unlock：解放条件の一覧（[{ place, min }, ...]）。
+//           place は同じ地方内の場所の番号（0から）、min はその場所の
+//           調査度の下限。条件が無い（空の）場所は最初から探索できる。
+// データ側では、条件の無い場所は文字列だけでも書ける（読み込み時に変換する）。
 async function loadRegions() {
   const data = await fetchJson("./data/regions.json", "地方");
 
@@ -367,17 +373,61 @@ async function loadRegions() {
       typeof region.roadName !== "string" ||
       !Array.isArray(region.places) ||
       region.places.length === 0 ||
-      !region.places.every(function (place) {
-        return typeof place === "string" && place !== "";
-      }) ||
       typeof region.largeMonster !== "string" ||
       typeof region.dragon !== "string"
     ) {
       throw new Error(
-        "地方データには area、roadName、places（1つ以上の場所名）、" +
+        "地方データには area、roadName、places（1つ以上の場所）、" +
           "largeMonster、dragon が必要です。",
       );
     }
+
+    // 場所を { name, unlock } の形にそろえながら、解放条件を検証する
+    region.places = region.places.map(function (place, placeIndex) {
+      // 文字列だけの場所は、条件なしとして扱う
+      if (typeof place === "string" && place !== "") {
+        return { name: place, unlock: [] };
+      }
+
+      if (
+        !place ||
+        typeof place.name !== "string" ||
+        place.name === "" ||
+        (place.unlock !== undefined && !Array.isArray(place.unlock))
+      ) {
+        throw new Error(
+          "地方「" +
+            region.area +
+            "」の場所データが不正です（name が必要です）。",
+        );
+      }
+
+      const unlock = (place.unlock || []).map(function (condition) {
+        if (
+          !condition ||
+          !Number.isInteger(condition.place) ||
+          condition.place < 0 ||
+          condition.place >= region.places.length ||
+          condition.place === placeIndex ||
+          !Number.isInteger(condition.min) ||
+          condition.min < 1 ||
+          condition.min > 100
+        ) {
+          throw new Error(
+            "地方「" +
+              region.area +
+              "」の場所「" +
+              place.name +
+              "」の解放条件が不正です" +
+              "（place は同じ地方の他の場所の番号、min は 1〜100）。",
+          );
+        }
+
+        return { place: condition.place, min: condition.min };
+      });
+
+      return { name: place.name, unlock: unlock };
+    });
 
     if (areas.has(region.area)) {
       throw new Error("地方が重複しています：" + region.area);
