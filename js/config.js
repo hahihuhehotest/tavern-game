@@ -61,6 +61,7 @@ let INITIAL_OWNED_DISHES = "all";
 //   commerce：商会で買う（価格・解放条件は data/commerce.json。条件なし＝基本品、
 //             条件あり＝地域連動品）
 //   event   ：地域限定イベント（と商会④）でのみ入手（data/region-events.json）
+//   backAlley：裏路地でのみ購入（10の倍数日の朝。怪しい香辛料と酒）
 // 旧 commerceOnly / eventOnly の印は、読み込み時に route から導出する
 // （data-loader.js の normalizeAcquisition）
 
@@ -174,7 +175,7 @@ const COOKING_NAME_SUFFIX = {
 
 // ===== 朝の行動の設定 =====
 // type：cook（酒場で仕込み）、market（市場）、commerce（商会）、
-// plaza（広場）、normal（それ以外）
+// plaza（広場）、backAlley（裏路地）、normal（それ以外）
 // 毎日選べる行動（不要なものは、その行を消す）
 // 「開拓本部に行く」は中身のない行き先だったので削除した（2026-12-09 ユーザー指示）
 const MORNING_ACTIONS = [
@@ -184,10 +185,33 @@ const MORNING_ACTIONS = [
   { label: "広場に行く", type: "plaza" }
 ];
 
-// 日数が2の倍数の日だけ追加される行動
-const EVEN_DAY_MORNING_ACTIONS = [
-  { label: "裏路地に行く", type: "normal" }
+// 日数が10の倍数の日だけ追加される行動（10日目・20日目・30日目…）
+const TEN_DAY_MORNING_ACTIONS = [
+  { label: "裏路地に行く", type: "backAlley" }
 ];
+
+// 裏路地で選べる行動（物の購入のみ。2026-12-12 ユーザー決定）
+// 品物は acquisition.route が "backAlley" の香辛料5種・酒4種で、
+// レア度3〜4の怪しい品だけが並ぶ
+const BACK_ALLEY_OPTIONS = [
+  {
+    id: "seasonings",
+    label: "怪しい食材を買う",
+    description: "裏路地限定の、癖の強い香辛料を買う"
+  },
+  {
+    id: "drinks",
+    label: "怪しい飲み物を買う",
+    description: "裏路地限定の、癖の強い酒を買う"
+  }
+];
+
+// 裏路地の価格（レア度ごと）【仮置き】
+// 商会の同レア度（r3=500G・r4=900G）より高く設定する
+const BACK_ALLEY_PRICE_BY_RARITY = {
+  3: 1000,
+  4: 2000
+};
 
 // 市場で選べる行動
 // 「店の宣伝をする」は、お金を払うと数日間、一般客が来やすくなる
@@ -277,6 +301,12 @@ const DECORATION_CONCEPT_MIN_RATING = 4;
 // 特殊タグ付与率の上限（装飾品の tagChanceBonus が付いているとき）【仮置き】
 // （通常の上限は付けた材料のレア度の積で最大25％。装備時は30％まで引き上げる）
 const DECORATION_TAG_CHANCE_CAP = 30;
+
+// fixedTag を持つ調味料（裏路地の怪しい香辛料など）で料理を作ったときの、
+// 特殊タグ付与率への加算と上限【仮置き】
+// （装飾品の tagChanceBonus とも重なるが、上限はこの値まで）
+const SEASONING_FIXED_TAG_CHANCE_BONUS = 10;
+const SEASONING_FIXED_TAG_CHANCE_CAP = 40;
 
 // 冒険者の手土産：依頼の達成時（成功・大成功）、友好度×この割合の確率で
 // gift 区分の未所持品を1つもらえる【仮置き】
@@ -1001,7 +1031,9 @@ const DISH_MIN_RARITY_BY_RANK = {
 // 料理につく特殊タグの一覧（マスター的にここで管理する）
 // 特殊タグは料理の4項目（主食・味付け・調理法・雰囲気）では表せない軸とする。
 // 作った料理には、食材レア度×調味料レア度（％）の確率で、タグが1つ付く。
-// 食材に fixedTag（必ず付くタグ）があれば、そのタグが付く。
+// fixedTag を持つ調味料を使うと付与率が上がる（上の設定）。
+// タグが付くとき、食材に fixedTag があればそれを優先し、なければ
+// 調味料の fixedTag、それもなければランダムに1つ選ぶ。
 // 冒険者には特殊な好み（大好き／苦手なタグ）があり、一致すると判定に強く効く。
 const SPECIAL_TAGS = [
   "激辛",

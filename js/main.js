@@ -61,7 +61,7 @@ function setupEventListeners() {
       resolveDishChoice(true);
     });
 
-  // 市場・商会・広場から営業準備へ進むボタン
+  // 市場・商会・広場・裏路地から営業準備へ進むボタン
   document
     .getElementById("finishMarketButton")
     .addEventListener("click", finishMarket);
@@ -71,6 +71,14 @@ function setupEventListeners() {
   document
     .getElementById("finishPlazaButton")
     .addEventListener("click", finishPlaza);
+  document
+    .getElementById("finishBackAlleyButton")
+    .addEventListener("click", finishBackAlley);
+
+  // 裏路地の品一覧を閉じて選択肢に戻るボタン
+  document
+    .getElementById("backAlleyListBackButton")
+    .addEventListener("click", closeBackAlleyList);
 
   // 広場の冒険者とのやりとり（話しかける・情報交換。依頼の斡旋は広場ではしない）
   document
@@ -100,6 +108,9 @@ function setupEventListeners() {
     .addEventListener("click", backToMorning);
   document
     .getElementById("backToMorningFromPlazaButton")
+    .addEventListener("click", backToMorning);
+  document
+    .getElementById("backToMorningFromBackAlleyButton")
     .addEventListener("click", backToMorning);
 
   // 食材・調味料を選び直したときに、説明を更新する
@@ -191,6 +202,7 @@ async function initGame() {
       "marketSection",
       "commerceSection",
       "plazaSection",
+      "backAlleySection",
       "preparationSection",
       "tavernSection",
     ].forEach(function (id) {

@@ -40,6 +40,7 @@ function updateStatus() {
     market: "市場",
     commerce: "商会",
     plaza: "広場",
+    backAlley: "裏路地",
     preparation: "営業準備",
     tavern: "酒場の営業"
   };
@@ -50,6 +51,7 @@ function updateStatus() {
   document.getElementById("marketSection").hidden = phase !== "market";
   document.getElementById("commerceSection").hidden = phase !== "commerce";
   document.getElementById("plazaSection").hidden = phase !== "plaza";
+  document.getElementById("backAlleySection").hidden = phase !== "backAlley";
   document.getElementById("preparationSection").hidden =
     phase !== "preparation";
   document.getElementById("tavernSection").hidden = phase !== "tavern";
@@ -524,6 +526,7 @@ const TELOP_GUIDES = {
   market: "市場に来ています",
   commerce: "商会に来ています",
   plaza: "広場に来ています",
+  backAlley: "裏路地に来ています",
   preparation: "営業の準備をしましょう",
   tavern: "営業中です"
 };

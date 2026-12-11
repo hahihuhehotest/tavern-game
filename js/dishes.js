@@ -97,7 +97,10 @@ function updateCookDetails() {
       "\n確定する項目：" +
       seasoning.fieldLabel +
       "＝" +
-      seasoning.dishValue
+      seasoning.dishValue +
+      (seasoning.fixedTag
+        ? "\n特殊タグ「" + seasoning.fixedTag + "」がつきやすい"
+        : "")
     : "調味料を選んでください。";
 
   if (ingredient && seasoning) {
@@ -215,27 +218,44 @@ function buildDishName(ingredient, seasoning, cooking) {
   return ingredientText + "の" + seasoningText + COOKING_NAME_SUFFIX[cooking];
 }
 
-// 料理につく特殊タグを抽選する
-// 発生率は「食材のレア度 × 調味料のレア度」（％）。
+// 料理に特殊タグが付く確率（％）を返す
+// 基本は「食材のレア度 × 調味料のレア度」（％）。
 // 例：1×1＝1％、4×5＝20％、5×5＝25％。
-// 当たればタグは1つだけ。食材に fixedTag（必ず付くタグ）があればそれ、
-// なければ SPECIAL_TAGS からランダムに1つ。
-// 装飾品の tagChanceBonus（調理場の品）が付いていれば、発生率に加算し、
-// 上限も DECORATION_TAG_CHANCE_CAP（30％）まで引き上がる【仮置き】
-function rollDishTags(ingredient, seasoning) {
+// fixedTag を持つ調味料（裏路地の怪しい香辛料など）を使うと
+// SEASONING_FIXED_TAG_CHANCE_BONUS ポイント加算され、上限も
+// SEASONING_FIXED_TAG_CHANCE_CAP まで上がる【仮置き】。
+// 装飾品の tagChanceBonus（調理場の品）も加算され、こちらだけなら
+// 上限は DECORATION_TAG_CHANCE_CAP（30％）まで【仮置き】
+function getDishTagChancePercent(ingredient, seasoning) {
   const baseChancePercent =
     clampRarity(ingredient ? ingredient.rarity : 1) *
     clampRarity(seasoning ? seasoning.rarity : 1);
 
-  const tagBonus =
+  const decorationBonus =
     typeof getDecorationEffectValue === "function"
       ? getDecorationEffectValue("tagChanceBonus")
       : 0;
+  const seasoningBonus =
+    seasoning && typeof seasoning.fixedTag === "string" && seasoning.fixedTag
+      ? SEASONING_FIXED_TAG_CHANCE_BONUS
+      : 0;
 
-  let chancePercent = baseChancePercent + tagBonus;
-  if (tagBonus > 0) {
+  let chancePercent = baseChancePercent + decorationBonus + seasoningBonus;
+
+  if (seasoningBonus > 0) {
+    chancePercent = Math.min(chancePercent, SEASONING_FIXED_TAG_CHANCE_CAP);
+  } else if (decorationBonus > 0) {
     chancePercent = Math.min(chancePercent, DECORATION_TAG_CHANCE_CAP);
   }
+
+  return chancePercent;
+}
+
+// 料理につく特殊タグを抽選する
+// 当たればタグは1つだけ。食材に fixedTag があればそれを優先し、
+// なければ調味料の fixedTag、それもなければ SPECIAL_TAGS からランダムに1つ。
+function rollDishTags(ingredient, seasoning) {
+  const chancePercent = getDishTagChancePercent(ingredient, seasoning);
 
   if (Math.random() * 100 >= chancePercent) {
     return [];
@@ -243,6 +263,10 @@ function rollDishTags(ingredient, seasoning) {
 
   if (ingredient && typeof ingredient.fixedTag === "string" && ingredient.fixedTag) {
     return [ingredient.fixedTag];
+  }
+
+  if (seasoning && typeof seasoning.fixedTag === "string" && seasoning.fixedTag) {
+    return [seasoning.fixedTag];
   }
 
   return [pickRandom(SPECIAL_TAGS)];

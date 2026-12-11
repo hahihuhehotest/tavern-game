@@ -1024,18 +1024,18 @@ async function loadPersonalities() {
 // ===== 食材・調味料 =====
 
 // 入手経路（acquisition）の形式チェックと整形（食材・調味料・酒で共通）
-// route：initial（初期所有）／market（市場）／commerce（商会）／event（地域限定イベント）
+// route：initial（初期所有）／market（市場）／commerce（商会）／event（地域限定イベント）／backAlley（裏路地）
 // market の品は、area と minInfo があると「その地方の情報度が minInfo 以上で
 // 市場の品揃えに加わる」地域連動品になる（地方名の実在チェックは、地方データを
 // 読み込んだあとの loadRegionEvents で行う）
 function normalizeAcquisition(item, where) {
   const acq = item.acquisition;
-  const routes = ["initial", "market", "commerce", "event"];
+  const routes = ["initial", "market", "commerce", "event", "backAlley"];
 
   if (!isPlainObject(acq) || !routes.includes(acq.route)) {
     throw new Error(
       where + "の「" + item.name + "」には acquisition（入手経路）が必要です" +
-      "（route は initial／market／commerce／event のいずれか）。"
+      "（route は initial／market／commerce／event／backAlley のいずれか）。"
     );
   }
 
@@ -1103,7 +1103,7 @@ function normalizeMaterial(item, where) {
     description: item.description || ""
   };
 
-  // 特殊タグが付くときの固定タグ（食材だけが持つ。例：爆裂唐辛子 → 激辛）
+  // 特殊タグが付くときの固定タグ（食材・調味料が持つ。例：爆裂唐辛子・斬り裂きワサビ → 激辛）
   if (typeof item.fixedTag === "string" && item.fixedTag !== "") {
     result.fixedTag = item.fixedTag;
   }
@@ -1116,6 +1116,9 @@ function normalizeMaterial(item, where) {
   }
   if (result.acquisition.route === "event") {
     result.eventOnly = true;
+  }
+  if (result.acquisition.route === "backAlley") {
+    result.backAlleyOnly = true;
   }
 
   return result;
@@ -1260,6 +1263,11 @@ async function loadDrinks() {
       d.eventOnly = true;
     } else {
       delete d.eventOnly;
+    }
+    if (d.acquisition.route === "backAlley") {
+      d.backAlleyOnly = true;
+    } else {
+      delete d.backAlleyOnly;
     }
   });
 

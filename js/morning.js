@@ -1,5 +1,5 @@
 // ===== このファイルについて =====
-// 朝の行動（仕込み、市場、商会、広場）。
+// 朝の行動（仕込み、市場、商会、広場、裏路地）。
 
 // ===== 朝の行動の選択 =====
 
@@ -7,8 +7,8 @@
 function getMorningActions() {
   let list = MORNING_ACTIONS.slice();
 
-  if (day % 2 === 0) {
-    list = list.concat(EVEN_DAY_MORNING_ACTIONS);
+  if (day % 10 === 0) {
+    list = list.concat(TEN_DAY_MORNING_ACTIONS);
   }
 
   return list;
@@ -32,7 +32,8 @@ function renderMorningActions() {
 
 // 朝の行動を選んだときの処理
 // 「酒場で仕込みをする」は仕込みの画面、「市場に行く」は市場の画面、
-// 「商会に行く」は商会の画面、「広場に行く」は広場の画面、それ以外は営業準備へ進む
+// 「商会に行く」は商会の画面、「広場に行く」は広場の画面、
+// 「裏路地に行く」は裏路地の画面、それ以外は営業準備へ進む
 function morning(action) {
   if (phase !== "morning") return;
 
@@ -51,6 +52,9 @@ function morning(action) {
   } else if (action.type === "plaza") {
     phase = "plaza";
     resetPlazaScreen();
+  } else if (action.type === "backAlley") {
+    phase = "backAlley";
+    resetBackAlleyScreen();
   } else {
     phase = "preparation";
     processDailyQuests();
@@ -72,6 +76,7 @@ function morning(action) {
 //   市場：買い物（入手や噂の情報がある）、噂話でヒントが得られたとき、
 //         宣伝が成功したとき
 //   商会：レアな食材・酒の購入、情報の購入が成功したとき
+//   裏路地：怪しい香辛料・酒の購入が成功したとき
 //   広場：噂話で冒険者の情報が分かったとき、冒険者との会話を実行したとき、
 //         宣伝が成功したとき（広場の行動は、このうち1つだけ）
 // （条件未達・所持金不足で買えなかった場合、市場の噂話で何も聞けなかった
@@ -94,13 +99,15 @@ function refreshMorningBackButtons() {
     (phase === "cooking" ||
       phase === "market" ||
       phase === "commerce" ||
-      phase === "plaza");
+      phase === "plaza" ||
+      phase === "backAlley");
 
   [
     "backToMorningFromCookingButton",
     "backToMorningFromMarketButton",
     "backToMorningFromCommerceButton",
     "backToMorningFromPlazaButton",
+    "backToMorningFromBackAlleyButton",
   ].forEach(function (id) {
     const button = document.getElementById(id);
     if (button) button.hidden = !canBack;
@@ -116,7 +123,8 @@ function backToMorning() {
     phase !== "cooking" &&
     phase !== "market" &&
     phase !== "commerce" &&
-    phase !== "plaza"
+    phase !== "plaza" &&
+    phase !== "backAlley"
   ) {
     return;
   }
@@ -540,6 +548,264 @@ function chooseCommerceOption(option) {
 // 「営業準備へ進む」ボタンの処理（商会から営業準備へ）
 function finishCommerce() {
   if (phase !== "commerce") return;
+
+  phase = "preparation";
+  processDailyQuests();
+  processActiveQuests();
+  processDailyShopRequests();
+  updateMenuPreview();
+  updatePreparationState();
+  updateStatus();
+}
+
+
+// ===== 裏路地 =====
+// 10の倍数日（10日目・20日目・30日目…）の朝だけ行ける行き先。
+// できることは物の購入のみで、「怪しい食材を買う」（裏路地限定の
+// 香辛料5種）と「怪しい飲み物を買う」（裏路地限定の酒4種）から選ぶ。
+// 品物はレア度3〜4で、価格は商会より高い【仮置き】。
+// 複数購入でき、1つでも買えたら朝の行動は確定する
+// （朝の行動に戻れなくなる）。所持金不足・所持済みでは買えない。
+
+// 裏路地で表示中の品目（"seasonings" / "drinks"。未選択は null）
+var backAlleySelectedKind = null;
+
+// 裏路地の品物一覧を返す（kind は "seasonings" / "drinks"）
+function getBackAlleyItems(kind) {
+  const list = kind === "seasonings" ? seasonings : drinks;
+  return list.filter(function (item) {
+    return item.acquisition && item.acquisition.route === "backAlley";
+  });
+}
+
+// 裏路地の品物の価格を返す（レア度ごと。config.js）【仮置き】
+function getBackAlleyPrice(item) {
+  return BACK_ALLEY_PRICE_BY_RARITY[item.rarity] || 0;
+}
+
+// 裏路地の画面を開いたときの準備（選択肢を出し、品一覧と結果は隠す）
+// 「営業準備へ進む」ボタンは最初から出しておく（買わずに進むこともできる）
+function resetBackAlleyScreen() {
+  backAlleySelectedKind = null;
+  renderBackAlleyOptions();
+
+  document.getElementById("backAlleyPrompt").hidden = false;
+  document.getElementById("backAlleyOptions").hidden = false;
+  document.getElementById("backAlleyListBox").hidden = true;
+  document.getElementById("backAlleyResult").hidden = true;
+  document.getElementById("finishBackAlleyButton").hidden = false;
+}
+
+// 裏路地で選べる行動のボタンを作る（説明つき）
+function renderBackAlleyOptions() {
+  const container = document.getElementById("backAlleyOptions");
+  if (!container) return;
+  container.replaceChildren();
+
+  BACK_ALLEY_OPTIONS.forEach(function (option) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "market-option";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = option.label;
+    if (option.id === backAlleySelectedKind) {
+      button.className = "selected";
+    }
+    button.addEventListener("click", function () {
+      chooseBackAlleyOption(option);
+    });
+
+    const description = document.createElement("p");
+    description.textContent = option.description;
+
+    wrapper.appendChild(button);
+    wrapper.appendChild(description);
+    container.appendChild(wrapper);
+  });
+}
+
+// 裏路地で行動を選んだときの処理：その品目の一覧を出す
+// （選んだだけでは朝の行動は確定しない。香辛料と酒を行き来できる）
+function chooseBackAlleyOption(option) {
+  if (phase !== "backAlley") return;
+  if (option.id !== "seasonings" && option.id !== "drinks") return;
+
+  backAlleySelectedKind = option.id;
+  renderBackAlleyOptions();
+  renderBackAlleyList();
+
+  document.getElementById("backAlleyListBox").hidden = false;
+}
+
+// 品一覧を閉じて、選択肢だけの状態に戻る
+function closeBackAlleyList() {
+  if (phase !== "backAlley") return;
+
+  backAlleySelectedKind = null;
+  renderBackAlleyOptions();
+  document.getElementById("backAlleyListBox").hidden = true;
+}
+
+// 品物の属性を1行で表す
+// 香辛料：確定する項目と値、fixedTag があればその旨
+// 酒：種類・度数・香り・口当たりと利益
+function buildBackAlleyAttributeText(kind, item) {
+  if (kind === "seasonings") {
+    return (
+      item.fieldLabel +
+      "：" +
+      item.dishValue +
+      (item.fixedTag
+        ? "／特殊タグ「" + item.fixedTag + "」がつきやすい"
+        : "")
+    );
+  }
+
+  return (
+    "種類：" + item.type +
+    "／度数：" + item.alcohol +
+    "／香り：" + item.smell +
+    "／口当たり：" + item.mouthfeel +
+    "／利益 " + item.profit + "G"
+  );
+}
+
+// 品一覧を描く（名前・レア度・価格・属性・説明、所持済み表示、購入ボタン）
+function renderBackAlleyList() {
+  const kind = backAlleySelectedKind;
+  const title = document.getElementById("backAlleyListTitle");
+  const container = document.getElementById("backAlleyList");
+  if (!container) return;
+
+  if (title) {
+    title.textContent =
+      kind === "seasonings" ? "怪しい食材（香辛料）" : "怪しい飲み物（酒）";
+  }
+
+  container.replaceChildren();
+  if (!kind) return;
+
+  getBackAlleyItems(kind).forEach(function (item) {
+    const price = getBackAlleyPrice(item);
+    const owned = isItemOwned(kind, item.id);
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "market-option";
+
+    const label = document.createElement("p");
+    label.textContent =
+      item.name + "（レア度" + item.rarity + "）：" + price + " G";
+
+    const attribute = document.createElement("p");
+    attribute.textContent = buildBackAlleyAttributeText(kind, item);
+
+    const description = document.createElement("p");
+    description.textContent = item.description || "";
+
+    const status = document.createElement("p");
+
+    if (owned) {
+      status.textContent = "所持済み";
+    } else {
+      status.textContent =
+        money >= price ? "購入できます" : "所持金不足（所持金 " + money + " G）";
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "買う（" + price + " G）";
+      button.addEventListener("click", function () {
+        purchaseBackAlleyItemFromList(kind, item.id);
+      });
+      wrapper.appendChild(button);
+    }
+
+    wrapper.appendChild(label);
+    wrapper.appendChild(attribute);
+    wrapper.appendChild(description);
+    wrapper.appendChild(status);
+    container.appendChild(wrapper);
+  });
+}
+
+// 裏路地で品物を1つ買う。結果の文章を返す。
+// 所持済み・所持金不足のときは買えず、所持金は減らない。
+// 買えたら所持金が価格ぶん減り、所持に加わり、朝の行動は確定する
+function buyBackAlleyItem(kind, itemId) {
+  if (phase !== "backAlley") return "";
+
+  const item = getBackAlleyItems(kind).find(function (candidate) {
+    return candidate.id === itemId;
+  });
+
+  if (!item) {
+    return "その品物は裏路地にありません。";
+  }
+
+  const kindLabel = kind === "seasonings" ? "香辛料" : "酒";
+  const price = getBackAlleyPrice(item);
+
+  if (isItemOwned(kind, item.id)) {
+    return kindLabel + "「" + item.name + "」は、もう持っています。";
+  }
+
+  if (money < price) {
+    return (
+      kindLabel +
+      "「" +
+      item.name +
+      "」を買うには " +
+      price +
+      " G が必要ですが、所持金が " +
+      money +
+      " G しかありません。"
+    );
+  }
+
+  money -= price;
+  giveItem(kind, item.id);
+
+  // 買えたら、その日の朝の行動は確定する（朝の行動に戻れなくなる）
+  markMorningActed();
+
+  const message =
+    "裏路地で" +
+    kindLabel +
+    "「" +
+    item.name +
+    "」（レア度" +
+    item.rarity +
+    "）を買った（" +
+    price +
+    " G）。" +
+    (kind === "drinks" ? "出せる酒の種類が増えた。" : "") +
+    (item.description ? "\n" + item.description : "");
+
+  addLog(day + "日目：" + message.replace(/\n/g, " "));
+  pushTelop("裏路地で" + kindLabel + "「" + item.name + "」を手に入れた");
+
+  return message;
+}
+
+// 品一覧の購入ボタンから買う（結果を出し、一覧と所持金を更新する）
+function purchaseBackAlleyItemFromList(kind, itemId) {
+  if (phase !== "backAlley") return;
+
+  const message = buyBackAlleyItem(kind, itemId);
+
+  const resultBox = document.getElementById("backAlleyResult");
+  if (resultBox) {
+    resultBox.textContent = message;
+    resultBox.hidden = false;
+  }
+
+  renderBackAlleyList();
+  updateStatus();
+}
+
+// 「営業準備へ進む」ボタンの処理（裏路地から営業準備へ）
+function finishBackAlley() {
+  if (phase !== "backAlley") return;
 
   phase = "preparation";
   processDailyQuests();
