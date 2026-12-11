@@ -83,47 +83,27 @@ let ownedDishIds = [];
 
 // ===== 状態の作成 =====
 
-function isInitialOwnedDrink(id) {
-  if (INITIAL_OWNED_DRINKS === "all") return true;
-  return (
-    Array.isArray(INITIAL_OWNED_DRINKS) && INITIAL_OWNED_DRINKS.includes(id)
-  );
-}
-
 // 新しいゲームの、最初の状態を作る
 function createNewState() {
   const items = { ingredients: {}, seasonings: {}, drinks: {} };
 
-  // 商会専用（commerceOnly）と地域限定イベント専用（eventOnly）の品は、
-  // 最初は持っていない（商会やイベントで条件を満たして手に入れるもの。
-  // 特に酒は初期所持が "all" なので、ここで除外しないと最初から
-  // 持っていることになってしまう）
-  ingredients.forEach(function (item) {
-    items.ingredients[item.id] = {
-      unlocked: true,
-      owned:
-        item.rarity <= INITIAL_OWNED_MAX_RARITY &&
-        !item.commerceOnly &&
-        !item.eventOnly,
-    };
-  });
-
-  seasonings.forEach(function (item) {
-    items.seasonings[item.id] = {
-      unlocked: true,
-      owned:
-        item.rarity <= INITIAL_OWNED_MAX_RARITY &&
-        !item.commerceOnly &&
-        !item.eventOnly,
-    };
-  });
-
-  drinks.forEach(function (item) {
-    items.drinks[item.id] = {
-      unlocked: true,
-      owned:
-        isInitialOwnedDrink(item.id) && !item.commerceOnly && !item.eventOnly,
-    };
+  // 最初から持っているのは、入手経路が初期所有（acquisition.route が
+  // "initial"）の品だけ（2026-12-12 ユーザー決定で相当絞った：
+  // 肉・魚・穀物・野菜 各1、調味料2、酒3の計9種）。
+  // 既存セーブの所有は normalizeState がそのまま引き継ぐので減らない
+  [
+    ["ingredients", ingredients],
+    ["seasonings", seasonings],
+    ["drinks", drinks],
+  ].forEach(function (pair) {
+    pair[1].forEach(function (item) {
+      items[pair[0]][item.id] = {
+        unlocked: true,
+        owned: !!(
+          item.acquisition && item.acquisition.route === "initial"
+        ),
+      };
+    });
   });
 
   return {
@@ -688,9 +668,9 @@ function ensureOwnedStarters() {
 
     if (hasOwned) return;
 
-    // 商会専用・イベント専用の品は、補充の対象にしない
+    // 補充は初期所有の品から選ぶ（商会・イベント専用の品は対象にしない）
     const candidates = list.filter(function (item) {
-      return !item.commerceOnly && !item.eventOnly;
+      return item.acquisition && item.acquisition.route === "initial";
     });
     if (candidates.length === 0) return;
 

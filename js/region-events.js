@@ -9,8 +9,11 @@
 //   （確実にはしない。運が悪いと遭遇できないことがある）。
 // - サポートは2段構え：市場の噂で地域・場所のヒントが聞ける（morning.js）。
 //   発生条件を満たしていれば、商会④でお金を払って報酬を直接入手できる。
-// - 報酬は食材・調味料・酒のいずれかで、マスター側に eventOnly の印が
-//   付いている（市場の買い物・初期所有など通常経路では出てこない）。
+// - 報酬は食材・調味料・酒のいずれかで、マスター側の acquisition.route が
+//   "event"（市場の買い物・初期所有など通常経路では出てこない）。
+// - 酒の報酬は、自然界で酒そのものが見つかるのではなく、酒原料
+//   （reward.rawMaterial）を見つけて醸造してもらう体裁（2026-12-12
+//   ユーザー決定）。入手と同時に酒の種類が増え、追加の手間はない。
 // - 入手済みイベントは state.regionEventRewards に記録し、再発生しない。
 
 // 報酬の kind（単数形）を、所持データ（state.items）の kind（複数形）に直す
@@ -147,9 +150,19 @@ function grantRegionEventReward(event) {
 }
 
 // 報酬入手の短い文章（例：「調味料「天然海塩」を手に入れた」）
+// 酒の場合は原料→醸造の体裁にする
+// （例：「酒原料「雪稜の麦」を醸造してもらい、酒「雪稜の麦酒」を手に入れた」）
 function formatRegionEventRewardText(event) {
   const master = getRegionEventRewardMaster(event);
   const name = master ? master.name : event.reward.id;
+
+  if (event.reward.kind === "drink" && event.reward.rawMaterial) {
+    return (
+      "酒原料「" + event.reward.rawMaterial + "」を醸造してもらい、酒「" +
+      name + "」を手に入れた"
+    );
+  }
+
   return (
     regionEventKindLabel(event.reward.kind) + "「" + name + "」を手に入れた"
   );
@@ -165,10 +178,16 @@ function getUnobtainedRegionEvents() {
 }
 
 // 限定イベントの噂ヒント文を作る（地域・場所だけ。条件の数字は出さない）
-// マスターに rumorText があればそれを使い、無ければ汎用文に差し込む
+// マスターに rumorText があればそれを使い、無ければ汎用文に差し込む。
+// 酒の報酬は、酒そのものではなく酒原料の名前で噂する
 function buildRegionEventRumor(event) {
   const master = getRegionEventRewardMaster(event);
-  const name = master ? master.name : event.reward.id;
+  const name =
+    event.reward.kind === "drink" && event.reward.rawMaterial
+      ? event.reward.rawMaterial
+      : master
+        ? master.name
+        : event.reward.id;
 
   if (typeof event.rumorText === "string" && event.rumorText !== "") {
     return { event: event, name: name, text: event.rumorText };
@@ -260,18 +279,29 @@ function buyRegionEventInfo(eventId) {
 
   updateStatus();
 
+  // 酒の場合は、原料の在り処を聞いて醸造してもらう体裁にする
   const message =
-    "商会で重要な情報を買った。" +
-    kindLabel +
-    "「" +
-    name +
-    "」（レア度" +
-    (master ? master.rarity : "?") +
-    "）を手に入れた（" +
-    price +
-    " G）。" +
-    (event.reward.kind === "drink" ? "出せる酒の種類が増えた。" : "") +
-    (master && master.description ? "\n" + master.description : "");
+    event.reward.kind === "drink" && event.reward.rawMaterial
+      ? "商会で重要な情報を買った。酒原料「" +
+        event.reward.rawMaterial +
+        "」の在り処を教えてもらい、醸造してもらって酒「" +
+        name +
+        "」（レア度" +
+        (master ? master.rarity : "?") +
+        "）が店に並ぶようになった（" +
+        price +
+        " G）。出せる酒の種類が増えた。"
+      : "商会で重要な情報を買った。" +
+        kindLabel +
+        "「" +
+        name +
+        "」（レア度" +
+        (master ? master.rarity : "?") +
+        "）を手に入れた（" +
+        price +
+        " G）。" +
+        (event.reward.kind === "drink" ? "出せる酒の種類が増えた。" : "") +
+        (master && master.description ? "\n" + master.description : "");
 
   addLog(day + "日目：" + message.replace(/\n/g, " "));
 
@@ -307,14 +337,24 @@ function renderRegionEventCommerceList() {
 
     const label = document.createElement("p");
     label.textContent =
-      regionEventKindLabel(event.reward.kind) +
-      "「" +
-      name +
-      "」（レア度" +
-      (master ? master.rarity : "?") +
-      "）：" +
-      price +
-      " G";
+      event.reward.kind === "drink" && event.reward.rawMaterial
+        ? "酒原料「" +
+          event.reward.rawMaterial +
+          "」→酒「" +
+          name +
+          "」（レア度" +
+          (master ? master.rarity : "?") +
+          "）：" +
+          price +
+          " G"
+        : regionEventKindLabel(event.reward.kind) +
+          "「" +
+          name +
+          "」（レア度" +
+          (master ? master.rarity : "?") +
+          "）：" +
+          price +
+          " G";
 
     const status = document.createElement("p");
     status.textContent =

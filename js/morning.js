@@ -128,61 +128,41 @@ function backToMorning() {
 
 // ===== 市場 =====
 
-// 市場の買い物：解禁されていて、まだ持っていない、レア度が SHOPPING_MAX_RARITY 以下の
-// 食材・調味料・酒から、ランダムに1つ手に入れる
+// その品が今、市場の品揃えに入っているか
+// 入手経路が市場（acquisition.route が "market"）の品だけが対象で、
+// 地域連動品（area と minInfo があるもの）は、その地方の情報度が
+// minInfo 以上になってから品揃えに加わる（2026-12-12 ユーザー決定）
+function isMarketItemAvailable(item) {
+  const acq = item.acquisition;
+  if (!acq || acq.route !== "market") return false;
+  if (acq.area) {
+    return getRegionProgress(acq.area).info >= acq.minInfo;
+  }
+  return true;
+}
+
+// 市場の買い物：品揃えに入っていて、まだ持っていない食材・調味料・酒から、
+// ランダムに1つ手に入れる
 // 酒は「新しい種類を入手」する扱い（仕入れ・在庫は廃止したので、
 // すでに持っている種類は候補にならない）。お金はかからない
 // 手に入れたものを返す（買えるものがなければ null）
 function buyRandomMaterial() {
   const candidates = [];
 
-  ingredients.forEach(function (item) {
-    if (
-      item.rarity <= SHOPPING_MAX_RARITY &&
-      !item.commerceOnly &&
-      !item.eventOnly &&
-      isItemUnlocked("ingredients", item.id) &&
-      !isItemOwned("ingredients", item.id)
-    ) {
-      candidates.push({
-        kind: "ingredients",
-        kindLabel: "食材",
-        item: item,
-      });
-    }
-  });
-
-  seasonings.forEach(function (item) {
-    if (
-      item.rarity <= SHOPPING_MAX_RARITY &&
-      !item.commerceOnly &&
-      !item.eventOnly &&
-      isItemUnlocked("seasonings", item.id) &&
-      !isItemOwned("seasonings", item.id)
-    ) {
-      candidates.push({
-        kind: "seasonings",
-        kindLabel: "調味料",
-        item: item,
-      });
-    }
-  });
-
-  drinks.forEach(function (item) {
-    const rarity = typeof item.rarity === "number" ? item.rarity : 0;
-    if (
-      rarity <= SHOPPING_MAX_RARITY &&
-      !item.commerceOnly &&
-      !item.eventOnly &&
-      isItemUnlocked("drinks", item.id) &&
-      !isItemOwned("drinks", item.id)
-    ) {
-      candidates.push({
-        kind: "drinks",
-        kindLabel: "酒",
-        item: item,
-      });
-    }
+  [
+    ["ingredients", "食材", ingredients],
+    ["seasonings", "調味料", seasonings],
+    ["drinks", "酒", drinks],
+  ].forEach(function (def) {
+    def[2].forEach(function (item) {
+      if (
+        isMarketItemAvailable(item) &&
+        isItemUnlocked(def[0], item.id) &&
+        !isItemOwned(def[0], item.id)
+      ) {
+        candidates.push({ kind: def[0], kindLabel: def[1], item: item });
+      }
+    });
   });
 
   if (candidates.length === 0) {
@@ -254,7 +234,8 @@ function renderMarketOptions() {
 // ===== 市場：噂話 =====
 
 // 噂話のヒント文を作る。候補は2種類：
-// ①商会の少しレアな食材・酒（commerceOnly）のうち、まだ持っていないもの。
+// ①商会の少しレアな食材・調味料・酒のうち、解放条件があり、まだ持っていないもの
+//   （条件なしの基本品は最初から買えるので、ヒントの対象にしない）。
 //   解放条件の種類ごとに、config の MARKET_RUMOR_TEXTS のテンプレートへ、
 //   品物の名前・地方名・場所名を差し込む（条件の数値そのものは言わない）。
 // ②地域限定イベント（region-events.js）のうち、未入手のもの。
@@ -263,7 +244,7 @@ function renderMarketOptions() {
 // それ以外は①。対象が無ければ null
 function buildMarketRumorText() {
   const unowned = getCommerceEntries().filter(function (entry) {
-    return !isItemOwned(commerceStateKind(entry), entry.id);
+    return entry.condition && !isItemOwned(commerceStateKind(entry), entry.id);
   });
   const regionEvents =
     typeof getUnobtainedRegionEvents === "function"
@@ -413,9 +394,8 @@ function chooseMarketOption(option) {
         bought.item.description;
     } else {
       message =
-        "市場で買い物をしたが、買えるもの（レア度" +
-        SHOPPING_MAX_RARITY +
-        "以下）は、もうすべて持っている。";
+        "市場で買い物をしたが、今の品揃えにあるものは、もうすべて持っている。" +
+        "（地方の情報が集まると、品揃えが増えるらしい）";
     }
 
     // 買い物のついでに聞いた噂話で、地方の情報が少し集まる（regions.js）

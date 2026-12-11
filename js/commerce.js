@@ -3,12 +3,12 @@
 // 「少しレアな食材・酒が手に入る」部分。
 //
 // 仕組み：
-// 商会には候補リスト（data/commerce.json）があって、少しレアな食材3件・
-// 酒3件が最初から「見えて」いる。各候補には解放条件があり、条件を満たした
-// ものだけが購入可能になる。お金を払って買うと、所持に加わる（1回買えば
-// 所持済みで、以後はリストに「所持済み」と出る）。
-// 未解放の候補は条件文つきで見えるので、目標が分かるようになっている。
-// 候補の食材・酒はマスター側に commerceOnly の印が付いていて、市場の
+// 商会には候補リスト（data/commerce.json）があって、少しレアな食材・調味料・酒
+// 27件が「見えて」いる（2026-12-12 に増量。基本品9件は最初から購入可能、
+// 地域連動品18件は解放条件を満たすと購入可能になる）。
+// お金を払って買うと、所持に加わる（1回買えば所持済みで、以後はリストに
+// 「所持済み」と出る）。未解放の候補は条件文つきで見えるので、目標が分かる。
+// 候補の品はマスター側の acquisition.route が "commerce" で、市場の
 // 買い物など通常の入手経路では出てこない。
 // アイテム名・価格・条件・数値はすべて（data/commerce.json）。
 //
@@ -21,12 +21,26 @@
 
 // 商会データの kind を、所持データ（state.items）の kind に直す
 function commerceStateKind(entry) {
-return entry.kind === "ingredient"? "ingredients": "drinks";
+if (entry.kind === "ingredient") return "ingredients";
+if (entry.kind === "seasoning") return "seasonings";
+return "drinks";
 }
 
-// 候補に対応するマスター（食材 or 酒）を返す（なければ null）
+// 候補の kind の表示名
+function commerceKindLabel(entry) {
+if (entry.kind === "ingredient") return "食材";
+if (entry.kind === "seasoning") return "調味料";
+return "酒";
+}
+
+// 候補に対応するマスター（食材・調味料・酒）を返す（なければ null）
 function getCommerceMasterItem(entry) {
-const list = entry.kind === "ingredient"? ingredients: drinks;
+const list =
+entry.kind === "ingredient"
+? ingredients
+: entry.kind === "seasoning"
+? seasonings
+: drinks;
 
 return (
 list.find(function (item) {
@@ -49,14 +63,16 @@ return entry.kind === kind;
 // ===== 解放条件の判定 =====
 
 // 候補の解放条件を満たしているかを返す
+// 条件が無い（condition が null）基本品は、最初から購入可能。
 // 条件の種類（data/commerce.json の condition.type）：
 // areaInfo ：その地方の情報度が min 以上
 // placeSurvey：その地方の場所（placeIndex）の調査度が min 以上
 // development：その地方の開拓度が min ％以上
 // 判定には regions.js の getRegionProgress / getDevelopmentRate を使う
+// （地域限定イベントの発生条件の判定にも、この関数を使う）
 function isCommerceConditionMet(entry) {
 const condition = entry.condition;
-if (!condition) return false;
+if (!condition) return true;
 
 if (condition.type === "areaInfo") {
 return getRegionProgress(condition.area).info >= condition.min;
@@ -97,7 +113,7 @@ return "その品物は商会にありません。";
 
 const master = getCommerceMasterItem(entry);
 const name = master? master.name: entry.name;
-const kindLabel = entry.kind === "ingredient"? "食材": "酒";
+const kindLabel = commerceKindLabel(entry);
 
 const itemState = getCommerceItemState(entry);
 
@@ -199,10 +215,11 @@ wrapper.appendChild(status);
 return wrapper;
 }
 
-// 候補リスト（食材・酒）を描き直す（商会画面を開いたときと、購入のあとに呼ぶ）
+// 候補リスト（食材・調味料・酒）を描き直す（商会画面を開いたときと、購入のあとに呼ぶ）
 function renderCommerceLists() {
 const kinds = [
 { kind: "ingredient", containerId: "commerceRareIngredients"},
+{ kind: "seasoning", containerId: "commerceRareSeasonings"},
 { kind: "drink", containerId: "commerceRareDrinks"},
 ];
 

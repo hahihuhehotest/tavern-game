@@ -19,18 +19,20 @@ let namesData = null;
 // 地方データ（data/regions.json）：地方ごとの街道・場所・大型モンスター・竜の名前
 let regionsData = [];
 
-// 商会データ（data/commerce.json）：商会でのみ買える、少しレアな食材・酒の候補の一覧
-// 各エントリは { id, kind（ingredient／drink）, name, price, condition, conditionText }
-// condition は解放条件で、種類は areaInfo（地方の情報度）／placeSurvey（場所の調査度）／
+// 商会データ（data/commerce.json）：商会で買える、少しレアな食材・調味料・酒の候補の一覧
+// 各エントリは { id, kind（ingredient／seasoning／drink）, name, price,
+// condition（null＝最初から買える基本品、または解放条件）, conditionText }
+// 解放条件の種類は areaInfo（地方の情報度）／placeSurvey（場所の調査度）／
 // development（地方の開拓度）の3種。数値・条件はどれも【仮置き】
 let commerceData = [];
 
 // 地域限定イベントデータ（data/region-events.json）：地域ごとの条件付き道中イベント
 // 各イベントは { id, area, placeIndex（任意）, conditions（発生条件のAND。
 // 商会の解放条件と同じ areaInfo／placeSurvey／development）, text（イベント文章）,
-// rumorText（市場の噂のヒント文。任意）, reward（{ kind, id }。kind は
-// ingredient／seasoning／drink）, price（商会④の価格。任意） }
-// 報酬マスターには eventOnly の印が必要（通常経路では手に入らない）
+// rumorText（市場の噂のヒント文。任意）, reward（{ kind, id, rawMaterial（酒の
+// 場合の原料名。任意） }。kind は ingredient／seasoning／drink）,
+// price（商会④の価格。任意） }
+// 報酬マスターの acquisition.route は "event" である必要がある
 let regionEventsData = [];
 
 // 装飾品データ（data/decorations.json）：店に設置できる装飾品のマスター
@@ -153,11 +155,6 @@ async function loadSettings() {
   MORNING_BONUS_MONEY = readNumber("morning_bonus_money", MORNING_BONUS_MONEY, 0, true);
   MORNING_BONUS_REPUTATION = readNumber("morning_bonus_reputation", MORNING_BONUS_REPUTATION);
 
-  INITIAL_OWNED_MAX_RARITY = readNumber(
-    "initial_owned_max_rarity", INITIAL_OWNED_MAX_RARITY, 0
-  );
-
-  SHOPPING_MAX_RARITY = readNumber("shopping_max_rarity", SHOPPING_MAX_RARITY, 0);
   PURCHASE_MIN_RARITY = readNumber("purchase_min_rarity", PURCHASE_MIN_RARITY, 0);
   PURCHASE_MAX_RARITY = readNumber("purchase_max_rarity", PURCHASE_MAX_RARITY, 0);
 
@@ -172,11 +169,11 @@ async function loadSettings() {
   );
   HINT_COUNT = readNumber("hint_count", HINT_COUNT, 0, true);
 
-  // 最初から持っている酒・料理（"all" か、IDの一覧）
-  ["initial_owned_drinks", "initial_owned_dishes"].forEach(function(key) {
-    if (!(key in data)) return;
-
-    const value = data[key];
+  // 最初から持っている料理（"all" か、IDの一覧）
+  // 食材・調味料・酒の初期所有は、各マスター品の acquisition.route が
+  // "initial" のものに決まる（2026-12-12。settings では変えられない）
+  if ("initial_owned_dishes" in data) {
+    const value = data["initial_owned_dishes"];
     const valid =
       value === "all" ||
       (Array.isArray(value) && value.every(function(id) {
@@ -185,17 +182,12 @@ async function loadSettings() {
 
     if (!valid) {
       dataWarnings.push(
-        "settings.json の " + key + " は、\"all\" か、IDの一覧にしてください。標準の値（all）を使います。"
+        "settings.json の initial_owned_dishes は、\"all\" か、IDの一覧にしてください。標準の値（all）を使います。"
       );
-      return;
-    }
-
-    if (key === "initial_owned_drinks") {
-      INITIAL_OWNED_DRINKS = value;
     } else {
       INITIAL_OWNED_DISHES = value;
     }
-  });
+  }
 }
 
 // ===== 冒険者 =====
@@ -449,10 +441,11 @@ async function loadRegions() {
 // ===== 商会 =====
 
 // 商会データを読み込む（data/commerce.json）
-// 商会でのみ買える、少しレアな食材・酒の候補の一覧。
-// エントリの id は、食材マスター（data/ingredients/）か酒マスター（data/drinks.json）に
-// ある id で、そのマスター側に commerceOnly（商会専用）の印が付いている必要がある。
-// 解放条件（condition）の種類は次の3種：
+// 商会で買える、少しレアな食材・調味料・酒の候補の一覧（2026-12-12 に
+// 基本品9種＋地域連動品18種の計27種へ増量。調味料も扱うようになった）。
+// エントリの id は対応するマスターにある id で、そのマスター側の
+// acquisition.route が "commerce" である必要がある。
+// 解放条件（condition）は null（基本品：最初から買える）か、次の3種のいずれか：
 //   areaInfo   ：{ type, area, min }              その地方の情報度が min 以上
 //   placeSurvey：{ type, area, placeIndex, min } その地方の場所の調査度が min 以上
 //   development：{ type, area, min }              その地方の開拓度が min ％以上
@@ -472,18 +465,22 @@ async function loadCommerce() {
       !entry ||
       typeof entry.id !== "string" ||
       entry.id === "" ||
-      (entry.kind !== "ingredient" && entry.kind !== "drink") ||
+      (entry.kind !== "ingredient" &&
+        entry.kind !== "seasoning" &&
+        entry.kind !== "drink") ||
       typeof entry.name !== "string" ||
       entry.name === "" ||
       !Number.isInteger(entry.price) ||
       entry.price <= 0 ||
-      typeof entry.conditionText !== "string" ||
-      entry.conditionText === "" ||
-      !isPlainObject(entry.condition)
+      (entry.condition !== null && !isPlainObject(entry.condition)) ||
+      (entry.condition !== null &&
+        (typeof entry.conditionText !== "string" ||
+          entry.conditionText === ""))
     ) {
       throw new Error(
-        "商会データには id、kind（ingredient／drink）、name、正の整数の price、" +
-          "condition、conditionText が必要です。",
+        "商会データには id、kind（ingredient／seasoning／drink）、name、" +
+          "正の整数の price、condition（null か解放条件）が必要です" +
+          "（条件がある場合は conditionText も必要です）。",
       );
     }
 
@@ -492,15 +489,16 @@ async function loadCommerce() {
     }
     ids.add(entry.id);
 
-    // 対応するマスターに実在し、商会専用（commerceOnly）の印が付いていること
-    const master =
+    // 対応するマスターに実在し、入手経路が商会（route: commerce）であること
+    const masterList =
       entry.kind === "ingredient"
-        ? ingredients.find(function (item) {
-            return item.id === entry.id;
-          })
-        : drinks.find(function (item) {
-            return item.id === entry.id;
-          });
+        ? ingredients
+        : entry.kind === "seasoning"
+          ? seasonings
+          : drinks;
+    const master = masterList.find(function (item) {
+      return item.id === entry.id;
+    });
 
     if (!master) {
       throw new Error(
@@ -512,13 +510,13 @@ async function loadCommerce() {
       );
     }
 
-    if (master.commerceOnly !== true) {
+    if (!master.acquisition || master.acquisition.route !== "commerce") {
       throw new Error(
         "商会データの「" +
           entry.name +
           "」（" +
           entry.id +
-          "）には、マスター側に commerceOnly の印が必要です。",
+          "）は、マスター側の acquisition.route が \"commerce\" である必要があります。",
       );
     }
 
@@ -533,6 +531,9 @@ async function loadCommerce() {
     }
 
     const condition = entry.condition;
+
+    // 条件なし（基本品）は最初から買えるので、条件のチェックはしない
+    if (condition === null) return;
 
     if (!areas.includes(condition.area)) {
       throw new Error(
@@ -579,6 +580,23 @@ async function loadCommerce() {
           "（areaInfo／placeSurvey／development のいずれか）",
       );
     }
+  });
+
+  // 入手経路が商会のマスター品は、すべて候補リストに載っていること
+  // （載っていないと、どこでも手に入らない品になってしまう）
+  [ingredients, seasonings, drinks].forEach(function (list) {
+    list.forEach(function (item) {
+      if (
+        item.acquisition &&
+        item.acquisition.route === "commerce" &&
+        !ids.has(item.id)
+      ) {
+        throw new Error(
+          "「" + item.name + "」（" + item.id + "）は入手経路が商会ですが、" +
+            "商会データ（data/commerce.json）に載っていません。",
+        );
+      }
+    });
   });
 
   commerceData = data;
@@ -711,7 +729,20 @@ async function loadRegionEvents() {
       );
     }
 
-    // 報酬が対応するマスターに実在し、eventOnly の印が付いていること
+    // 酒の報酬は「酒原料を見つけて醸造してもらう」体裁なので、原料名を持つ
+    // （2026-12-12 ユーザー決定。自然界で酒そのものは見つからない）
+    if (
+      event.reward.rawMaterial !== undefined &&
+      (typeof event.reward.rawMaterial !== "string" ||
+        event.reward.rawMaterial === "")
+    ) {
+      throw new Error(
+        "地域限定イベント「" + event.id + "」の reward.rawMaterial は" +
+          "空でない文字列にしてください。",
+      );
+    }
+
+    // 報酬が対応するマスターに実在し、入手経路がイベントであること
     const master = rewardLists[event.reward.kind].find(function (item) {
       return item.id === event.reward.id;
     });
@@ -726,15 +757,54 @@ async function loadRegionEvents() {
       );
     }
 
-    if (master.eventOnly !== true) {
+    if (!master.acquisition || master.acquisition.route !== "event") {
       throw new Error(
         "地域限定イベント「" +
           event.id +
           "」の報酬「" +
           master.name +
-          "」には、マスター側に eventOnly の印が必要です。",
+          "」は、マスター側の acquisition.route が \"event\" である必要があります。",
       );
     }
+  });
+
+  // 入手経路がイベントのマスター品は、ちょうど1つのイベントの報酬であること
+  // （報酬に無いと手に入らず、複数あると入手経路が曖昧になる）
+  const rewardCounts = new Map();
+  data.forEach(function (event) {
+    const key = event.reward.kind + ":" + event.reward.id;
+    rewardCounts.set(key, (rewardCounts.get(key) || 0) + 1);
+  });
+  [
+    ["ingredient", ingredients],
+    ["seasoning", seasonings],
+    ["drink", drinks],
+  ].forEach(function (pair) {
+    pair[1].forEach(function (item) {
+      if (item.acquisition && item.acquisition.route === "event") {
+        const count = rewardCounts.get(pair[0] + ":" + item.id) || 0;
+        if (count !== 1) {
+          throw new Error(
+            "「" + item.name + "」（" + item.id + "）は入手経路がイベントですが、" +
+              "地域限定イベントの報酬になっている回数が" + count + "回です（1回にしてください）。",
+          );
+        }
+      }
+    });
+  });
+
+  // 市場の地域連動品の地方名が実在すること
+  // （食材・調味料・酒の読み込み時点では地方データが無かったので、ここで確認する）
+  [ingredients, seasonings, drinks].forEach(function (list) {
+    list.forEach(function (item) {
+      const acq = item.acquisition;
+      if (acq && acq.route === "market" && acq.area !== undefined &&
+          !areas.includes(acq.area)) {
+        throw new Error(
+          "「" + item.name + "」の acquisition.area が不正です：" + acq.area,
+        );
+      }
+    });
   });
 
   regionEventsData = data;
@@ -953,6 +1023,38 @@ async function loadPersonalities() {
 
 // ===== 食材・調味料 =====
 
+// 入手経路（acquisition）の形式チェックと整形（食材・調味料・酒で共通）
+// route：initial（初期所有）／market（市場）／commerce（商会）／event（地域限定イベント）
+// market の品は、area と minInfo があると「その地方の情報度が minInfo 以上で
+// 市場の品揃えに加わる」地域連動品になる（地方名の実在チェックは、地方データを
+// 読み込んだあとの loadRegionEvents で行う）
+function normalizeAcquisition(item, where) {
+  const acq = item.acquisition;
+  const routes = ["initial", "market", "commerce", "event"];
+
+  if (!isPlainObject(acq) || !routes.includes(acq.route)) {
+    throw new Error(
+      where + "の「" + item.name + "」には acquisition（入手経路）が必要です" +
+      "（route は initial／market／commerce／event のいずれか）。"
+    );
+  }
+
+  if (acq.route === "market" && acq.area !== undefined) {
+    if (
+      typeof acq.area !== "string" || acq.area === "" ||
+      !Number.isInteger(acq.minInfo) || acq.minInfo < 1 || acq.minInfo > 100
+    ) {
+      throw new Error(
+        where + "の「" + item.name + "」の acquisition が不正です" +
+        "（市場の地域連動品は area と minInfo（1〜100の整数）が必要です）。"
+      );
+    }
+    return { route: "market", area: acq.area, minInfo: acq.minInfo };
+  }
+
+  return { route: acq.route };
+}
+
 // 食材・調味料の1件分を、読み込める形に整える
 // id の前後の空白は取り除き、rarity が文字列でも数字に直す（どちらも警告を出す）
 function normalizeMaterial(item, where) {
@@ -1006,13 +1108,13 @@ function normalizeMaterial(item, where) {
     result.fixedTag = item.fixedTag;
   }
 
-  // 商会でのみ買える食材（市場の買い物など、通常の入手経路では出てこない）
-  if (item.commerceOnly === true) {
+  // 入手経路（acquisition）。旧 commerceOnly / eventOnly の印は route から導出する
+  // （市場の買い物・初期所有などの除外判定は、従来どおりこの印を見る）
+  result.acquisition = normalizeAcquisition(item, where);
+  if (result.acquisition.route === "commerce") {
     result.commerceOnly = true;
   }
-
-  // 地域限定イベント（と商会④）でのみ手に入る品（通常の入手経路では出てこない）
-  if (item.eventOnly === true) {
+  if (result.acquisition.route === "event") {
     result.eventOnly = true;
   }
 
@@ -1146,6 +1248,19 @@ async function loadDrinks() {
         );
       }
     });
+
+    // 入手経路（acquisition）。旧 commerceOnly / eventOnly の印は route から導出する
+    d.acquisition = normalizeAcquisition(d, "飲み物");
+    if (d.acquisition.route === "commerce") {
+      d.commerceOnly = true;
+    } else {
+      delete d.commerceOnly;
+    }
+    if (d.acquisition.route === "event") {
+      d.eventOnly = true;
+    } else {
+      delete d.eventOnly;
+    }
   });
 
   drinks = data;

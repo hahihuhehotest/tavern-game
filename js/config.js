@@ -50,15 +50,19 @@ const GENERAL_CUSTOMER_CAPACITY_LEVELS = EXPANSION_STAGES.map(function (stage) {
 // 一般客の最低人数：評判が低くても、毎日0〜この人数の範囲で最低限は来る（序盤の賑わい用）
 const GENERAL_CUSTOMER_MIN_FLOOR = 3;
 
-// 最初から持っている食材・調味料のレア度の上限（この数以下のものを持って始める）
-let INITIAL_OWNED_MAX_RARITY = 1;
-
-// 最初から持っている酒・料理（"all" で全部、または ID の一覧）
-let INITIAL_OWNED_DRINKS = "all";
+// 最初から持っている料理（"all" で全部、または ID の一覧）
 let INITIAL_OWNED_DISHES = "all";
 
-// 市場の「買い物をする」で入手できる食材・調味料のレア度の上限
-let SHOPPING_MAX_RARITY = 3;
+// 食材・調味料・酒の入手経路（2026-12-12 ユーザー決定でマスター増量）
+// 各マスター品は acquisition を持ち、route で入手経路が決まる：
+//   initial ：最初から持っている（肉・魚・穀物・野菜 各1、調味料2、酒3の計9種）
+//   market  ：市場の買い物で入手。area と minInfo がある品は、その地方の
+//             情報度が minInfo 以上になると市場の品揃えに加わる（地域連動）
+//   commerce：商会で買う（価格・解放条件は data/commerce.json。条件なし＝基本品、
+//             条件あり＝地域連動品）
+//   event   ：地域限定イベント（と商会④）でのみ入手（data/region-events.json）
+// 旧 commerceOnly / eventOnly の印は、読み込み時に route から導出する
+// （data-loader.js の normalizeAcquisition）
 
 // 旧・商会の「食材を仕入れる」のレア度の範囲（その仕組みは廃止した。
 // 商会のレア食材は data/commerce.json の候補リスト＋解放条件に移行。2026-12-07）
@@ -195,7 +199,7 @@ const MARKET_OPTIONS = [
   {
     id: "shopping",
     label: "買い物をする",
-    description: "レア度の低い食材か調味料を1つ入手する"
+    description: "食材・調味料・酒の新しい種類を1つ入手する"
   },
   {
     id: "rumor",

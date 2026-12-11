@@ -879,7 +879,8 @@ function buildShopDrinksPanel(container) {
   const ownedDrinks = getOwnedDrinks();
 
   const drinkHeading = document.createElement("h3");
-  drinkHeading.textContent = "酒（" + ownedDrinks.length + "種）";
+  drinkHeading.textContent =
+    "酒（" + ownedDrinks.length + " / " + drinks.length + "種）";
   container.appendChild(drinkHeading);
 
   container.appendChild(
