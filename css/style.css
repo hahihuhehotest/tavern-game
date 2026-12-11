@@ -521,6 +521,15 @@ label {
   color: var(--heading);
   white-space: nowrap;
 }
+/* 能力表の列見出しはタップでソート（降順▼→昇順▲→解除） */
+.roster-ability-table th.roster-sortable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.roster-ability-table th.roster-sort-active {
+  color: var(--accent, #e8a33d);
+}
 .roster-table td.roster-name {
   text-align: left;
   font-weight: bold;
