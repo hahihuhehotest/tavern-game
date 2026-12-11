@@ -5,7 +5,10 @@
     "rarity": 1,
     "value": "grill",
     "food_text": "香ばし塩の",
-    "description": "直火で焼くと香りが立つ塩。焼き物に仕立てる"
+    "description": "直火で焼くと香りが立つ塩。焼き物に仕立てる",
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "cooking_002",
@@ -13,7 +16,10 @@
     "rarity": 2,
     "value": "soup",
     "food_text": "骨だしの",
-    "description": "じっくり煮出した旨みの強い出汁。汁物に仕立てる"
+    "description": "じっくり煮出した旨みの強い出汁。汁物に仕立てる",
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "cooking_003",
@@ -21,7 +27,10 @@
     "rarity": 3,
     "value": "stew",
     "food_text": "赤ワインの",
-    "description": "長く煮込むほど深みが出るソース。煮込みに仕立てる"
+    "description": "長く煮込むほど深みが出るソース。煮込みに仕立てる",
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "cooking_004",
@@ -29,6 +38,55 @@
     "rarity": 2,
     "value": "raw",
     "food_text": "冷涼ハーブの",
-    "description": "火を通さず素材の鮮度を活かすためのハーブ。生で仕立てる"
+    "description": "火を通さず素材の鮮度を活かすためのハーブ。生で仕立てる",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "cooking_005",
+    "name": "昆布出汁",
+    "rarity": 1,
+    "value": "soup",
+    "food_text": "昆布出汁の",
+    "description": "市場で買えるcooking。",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "cooking_006",
+    "name": "氷河ハーブ",
+    "rarity": 3,
+    "value": "raw",
+    "food_text": "氷河ハーブの",
+    "description": "北西の地方の品が市場に出回るようになると買えるcooking。",
+    "acquisition": {
+      "route": "market",
+      "area": "北西",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "cooking_007",
+    "name": "潮風出汁",
+    "rarity": 3,
+    "value": "soup",
+    "food_text": "潮風出汁の",
+    "description": "商会で扱う少しレアなcooking。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "cooking_008",
+    "name": "氷河の雫ハーブ",
+    "rarity": 4,
+    "value": "raw",
+    "food_text": "氷河の雫ハーブの",
+    "description": "北西の氷河の谷で見つかるcooking。",
+    "acquisition": {
+      "route": "event"
+    }
   }
 ]

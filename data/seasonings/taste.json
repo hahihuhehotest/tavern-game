@@ -5,7 +5,10 @@
     "rarity": 1,
     "value": "heavy",
     "food_text": "濃厚醤油の",
-    "description": "油脂やコクを活かした重厚な味わいにする"
+    "description": "油脂やコクを活かした重厚な味わいにする",
+    "acquisition": {
+      "route": "market"
+    }
   },
   {
     "id": "taste_002",
@@ -13,7 +16,10 @@
     "rarity": 2,
     "value": "strong",
     "food_text": "甘辛だれの",
-    "description": "甘みと塩気をしっかり効かせた、濃いめの味わいにする"
+    "description": "甘みと塩気をしっかり効かせた、濃いめの味わいにする",
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "taste_003",
@@ -21,7 +27,10 @@
     "rarity": 1,
     "value": "normal",
     "food_text": "岩塩の",
-    "description": "素材の味を邪魔しない、ほどよい味わいにする"
+    "description": "素材の味を邪魔しない、ほどよい味わいにする",
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "taste_004",
@@ -29,7 +38,12 @@
     "rarity": 3,
     "value": "light",
     "food_text": "柑橘ぽん酢の",
-    "description": "酸味と香りで、さっぱりと軽い味わいにする"
+    "description": "酸味と香りで、さっぱりと軽い味わいにする",
+    "acquisition": {
+      "route": "market",
+      "area": "南東",
+      "minInfo": 60
+    }
   },
   {
     "id": "natural_sea_salt",
@@ -38,6 +52,43 @@
     "value": "normal",
     "food_text": "天然海塩の",
     "description": "南の入り江で採れる、まろやかな甘みのある塩。地域限定イベントでのみ手に入る【仮置き】",
-    "eventOnly": true
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "taste_005",
+    "name": "浜塩",
+    "rarity": 2,
+    "value": "normal",
+    "food_text": "浜塩の",
+    "description": "南の地方の品が市場に出回るようになると買えるtaste。",
+    "acquisition": {
+      "route": "market",
+      "area": "南",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "taste_006",
+    "name": "黒蜜だれ",
+    "rarity": 4,
+    "value": "strong",
+    "food_text": "黒蜜だれの",
+    "description": "商会で扱う少しレアなtaste。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "taste_007",
+    "name": "珊瑚塩",
+    "rarity": 3,
+    "value": "normal",
+    "food_text": "珊瑚塩の",
+    "description": "商会で扱う少しレアなtaste。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
   }
 ]

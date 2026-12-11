@@ -5,7 +5,10 @@
     "rarity": 1,
     "value": "bold",
     "food_text": "豪快スパイスの",
-    "description": "大ぶりに、大胆に味を付ける荒々しい香辛料。豪快な仕上がりになる"
+    "description": "大ぶりに、大胆に味を付ける荒々しい香辛料。豪快な仕上がりになる",
+    "acquisition": {
+      "route": "market"
+    }
   },
   {
     "id": "style_002",
@@ -13,7 +16,10 @@
     "rarity": 3,
     "value": "refined",
     "food_text": "花塩の",
-    "description": "ひと振りで整う上品な塩。精緻な仕上がりになる"
+    "description": "ひと振りで整う上品な塩。精緻な仕上がりになる",
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "style_003",
@@ -21,7 +27,10 @@
     "rarity": 1,
     "value": "simple",
     "food_text": "田舎味噌の",
-    "description": "どこか懐かしい素朴な味噌。飾らない仕上がりになる"
+    "description": "どこか懐かしい素朴な味噌。飾らない仕上がりになる",
+    "acquisition": {
+      "route": "market"
+    }
   },
   {
     "id": "style_004",
@@ -29,6 +38,55 @@
     "rarity": 4,
     "value": "avant_garde",
     "food_text": "謎の発酵エキスの",
-    "description": "出どころ不明の発酵調味料。前衛的な仕上がりになる"
+    "description": "出どころ不明の発酵調味料。前衛的な仕上がりになる",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "style_005",
+    "name": "荒塩胡椒",
+    "rarity": 2,
+    "value": "bold",
+    "food_text": "荒塩胡椒の",
+    "description": "市場で買えるstyle。",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "style_006",
+    "name": "燻製スパイス",
+    "rarity": 3,
+    "value": "bold",
+    "food_text": "燻製スパイスの",
+    "description": "北東の地方の品が市場に出回るようになると買えるstyle。",
+    "acquisition": {
+      "route": "market",
+      "area": "北東",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "style_007",
+    "name": "雪山の香草塩",
+    "rarity": 3,
+    "value": "refined",
+    "food_text": "雪山の香草塩の",
+    "description": "商会で扱う少しレアなstyle。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "style_008",
+    "name": "毒花のエキス",
+    "rarity": 5,
+    "value": "avant_garde",
+    "food_text": "毒花のエキスの",
+    "description": "西の毒花の湿原で見つかるstyle。",
+    "acquisition": {
+      "route": "event"
+    }
   }
 ]
