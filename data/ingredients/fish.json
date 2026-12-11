@@ -4,14 +4,20 @@
     "name": "川魚",
     "rarity": 1,
     "food_text": "川魚",
-    "description": "清流でよく獲れる身近な魚。淡白で食べやすい"
+    "description": "清流でよく獲れる身近な魚。淡白で食べやすい",
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "fish_002",
     "name": "大マグロ",
     "rarity": 3,
     "food_text": "大マグロ",
-    "description": "なかなか獲られない大型のマグロ"
+    "description": "なかなか獲られない大型のマグロ",
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "rainbow_scale_fish",
@@ -19,6 +25,195 @@
     "rarity": 4,
     "food_text": "虹鱗魚",
     "description": "鱗が虹色に光る珍しい魚。身は締まって上品な味。商会でのみ手に入る",
-    "commerceOnly": true
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "fish_003",
+    "name": "浜の小魚",
+    "rarity": 1,
+    "food_text": "浜の小魚",
+    "description": "市場で買える魚。",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "fish_004",
+    "name": "氷河鱒",
+    "rarity": 3,
+    "food_text": "氷河鱒",
+    "description": "北西の地方の品が市場に出回るようになると買える魚。",
+    "acquisition": {
+      "route": "market",
+      "area": "北西",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "fish_005",
+    "name": "湿地の泥鰻",
+    "rarity": 3,
+    "food_text": "湿地の泥鰻",
+    "description": "西の地方の品が市場に出回るようになると買える魚。",
+    "acquisition": {
+      "route": "market",
+      "area": "西",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "fish_006",
+    "name": "浜辺の貝",
+    "rarity": 2,
+    "food_text": "浜辺の貝",
+    "description": "南の地方の品が市場に出回るようになると買える魚。",
+    "acquisition": {
+      "route": "market",
+      "area": "南",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "fish_007",
+    "name": "氷瀑の岩魚",
+    "rarity": 4,
+    "food_text": "氷瀑の岩魚",
+    "description": "商会で扱う少しレアな魚。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "fish_008",
+    "name": "潮騒の貝",
+    "rarity": 3,
+    "food_text": "潮騒の貝",
+    "description": "商会で扱う少しレアな魚。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "fish_009",
+    "name": "氷河湖の銀鱒",
+    "rarity": 5,
+    "food_text": "氷河湖の銀鱒",
+    "description": "北西の氷河の湖で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_010",
+    "name": "凍湖の大鱒",
+    "rarity": 4,
+    "food_text": "凍湖の大鱒",
+    "description": "北の凍れる湖で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_011",
+    "name": "溶岩の岩魚",
+    "rarity": 4,
+    "food_text": "溶岩の岩魚",
+    "description": "北東の溶岩の河原で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_012",
+    "name": "毒霧の沼魚",
+    "rarity": 3,
+    "food_text": "毒霧の沼魚",
+    "description": "西の毒霧の沼で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_013",
+    "name": "腐水湖の黒魚",
+    "rarity": 4,
+    "food_text": "腐水湖の黒魚",
+    "description": "西の腐水の湖で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_014",
+    "name": "清流の源流魚",
+    "rarity": 5,
+    "food_text": "清流の源流魚",
+    "description": "東の清流の源流で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_015",
+    "name": "鍾乳の洞魚",
+    "rarity": 4,
+    "food_text": "鍾乳の洞魚",
+    "description": "南西の鍾乳の洞穴で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_016",
+    "name": "滝壺の大鰻",
+    "rarity": 4,
+    "food_text": "滝壺の大鰻",
+    "description": "南西の滝壺の淵で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_017",
+    "name": "白砂の貝",
+    "rarity": 3,
+    "food_text": "白砂の貝",
+    "description": "南の白砂の浜で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_018",
+    "name": "潮だまりの小魚",
+    "rarity": 4,
+    "food_text": "潮だまりの小魚",
+    "description": "南の潮だまりで見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_019",
+    "name": "深海の月魚",
+    "rarity": 5,
+    "food_text": "深海の月魚",
+    "description": "南の離れ小島で見つかる魚。",
+    "fixedTag": "珍味",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "fish_020",
+    "name": "干潟の蟹",
+    "rarity": 4,
+    "food_text": "干潟の蟹",
+    "description": "南東の干潟で見つかる魚。",
+    "acquisition": {
+      "route": "event"
+    }
   }
 ]

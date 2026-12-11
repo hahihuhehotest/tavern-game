@@ -4,13 +4,194 @@
     "name": "黒麦",
     "rarity": 1,
     "food_text": "黒麦",
-    "description": "寒い土地でも育つ丈夫な麦。香ばしく素朴な味わい"
+    "description": "寒い土地でも育つ丈夫な麦。香ばしく素朴な味わい",
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "grain_002",
     "name": "白銀米",
     "rarity": 3,
     "food_text": "白銀米",
-    "description": "山あいの棚田でわずかにとれる米。粒が大きく、ほのかに甘い"
+    "description": "山あいの棚田でわずかにとれる米。粒が大きく、ほのかに甘い",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "grain_003",
+    "name": "大麦",
+    "rarity": 1,
+    "food_text": "大麦",
+    "description": "市場で買える穀物。",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "grain_004",
+    "name": "雪原小麦",
+    "rarity": 3,
+    "food_text": "雪原小麦",
+    "description": "北の地方の品が市場に出回るようになると買える穀物。",
+    "acquisition": {
+      "route": "market",
+      "area": "北",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "grain_005",
+    "name": "丘陵の青麦",
+    "rarity": 2,
+    "food_text": "丘陵の青麦",
+    "description": "中央の地方の品が市場に出回るようになると買える穀物。",
+    "acquisition": {
+      "route": "market",
+      "area": "中央",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "grain_006",
+    "name": "火山灰の麦",
+    "rarity": 4,
+    "food_text": "火山灰の麦",
+    "description": "商会で扱う少しレアな穀物。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "grain_007",
+    "name": "吹雪の冬麦",
+    "rarity": 4,
+    "food_text": "吹雪の冬麦",
+    "description": "北西の吹雪の峠で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_008",
+    "name": "静寂の雪小麦",
+    "rarity": 4,
+    "food_text": "静寂の雪小麦",
+    "description": "北の静寂の雪原で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_009",
+    "name": "噴煙の黒麦",
+    "rarity": 3,
+    "food_text": "噴煙の黒麦",
+    "description": "北東の噴煙の麓で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_010",
+    "name": "黒土の麦",
+    "rarity": 4,
+    "food_text": "黒土の麦",
+    "description": "北東の黒土の丘陵で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_011",
+    "name": "瘴気の湿地米",
+    "rarity": 4,
+    "food_text": "瘴気の湿地米",
+    "description": "西の瘴気の湿地で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_012",
+    "name": "尾根の小麦",
+    "rarity": 3,
+    "food_text": "尾根の小麦",
+    "description": "中央のなだらかな尾根で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_013",
+    "name": "古竜の麦",
+    "rarity": 5,
+    "food_text": "古竜の麦",
+    "description": "中央の雲の届く丘で見つかる穀物。",
+    "fixedTag": "天然物",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_014",
+    "name": "木漏れ日の小麦",
+    "rarity": 3,
+    "food_text": "木漏れ日の小麦",
+    "description": "東の木漏れ日の林で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_015",
+    "name": "大樹の根元米",
+    "rarity": 4,
+    "food_text": "大樹の根元米",
+    "description": "東の大樹の根元で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_016",
+    "name": "巨樹の森の赤米",
+    "rarity": 4,
+    "food_text": "巨樹の森の赤米",
+    "description": "南西の巨樹の森で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_017",
+    "name": "大空洞の黒米",
+    "rarity": 5,
+    "food_text": "大空洞の黒米",
+    "description": "南西の大空洞で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_018",
+    "name": "小島の麦",
+    "rarity": 3,
+    "food_text": "小島の麦",
+    "description": "南の浮かぶ小島で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "grain_019",
+    "name": "貝殻浜の麦",
+    "rarity": 3,
+    "food_text": "貝殻浜の麦",
+    "description": "南東の貝殻の砂浜で見つかる穀物。",
+    "acquisition": {
+      "route": "event"
+    }
   }
 ]

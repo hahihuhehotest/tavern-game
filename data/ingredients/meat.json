@@ -4,14 +4,20 @@
     "name": "野ウサギ",
     "rarity": 1,
     "food_text": "野ウサギ",
-    "description": "森や草原でよく獲れる小柄な獲物。癖が少なく、食べやすい肉"
+    "description": "森や草原でよく獲れる小柄な獲物。癖が少なく、食べやすい肉",
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "meat_002",
     "name": "竜の尾",
     "rarity": 4,
     "food_text": "竜の尾",
-    "description": "竜の尾から取れる貴重な肉。濃い旨みと弾力がある"
+    "description": "竜の尾から取れる貴重な肉。濃い旨みと弾力がある",
+    "acquisition": {
+      "route": "event"
+    }
   },
   {
     "id": "silver_wool_meat",
@@ -19,6 +25,172 @@
     "rarity": 4,
     "food_text": "銀毛羊の肉",
     "description": "雪原に住む銀毛の羊の肉。脂が甘く、焼くと香ばしい。商会でのみ手に入る",
-    "commerceOnly": true
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "meat_003",
+    "name": "丸鶏",
+    "rarity": 1,
+    "food_text": "丸鶏",
+    "description": "市場で買える肉。",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "meat_004",
+    "name": "密林の野豚肉",
+    "rarity": 3,
+    "food_text": "密林の野豚肉",
+    "description": "南西の地方の品が市場に出回るようになると買える肉。",
+    "acquisition": {
+      "route": "market",
+      "area": "南西",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "meat_005",
+    "name": "丘陵牛の肉",
+    "rarity": 3,
+    "food_text": "丘陵牛の肉",
+    "description": "商会で扱う少しレアな肉。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "meat_006",
+    "name": "丘陵の巨角獣肉",
+    "rarity": 4,
+    "food_text": "丘陵の巨角獣肉",
+    "description": "商会で扱う少しレアな肉。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "meat_007",
+    "name": "密林の巨蜘蛛肉",
+    "rarity": 4,
+    "food_text": "密林の巨蜘蛛肉",
+    "description": "商会で扱う少しレアな肉。条件を満たすと買える。",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "meat_008",
+    "name": "雪稜の山羊肉",
+    "rarity": 3,
+    "food_text": "雪稜の山羊肉",
+    "description": "北西の雪稜の山並みで見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_009",
+    "name": "雪嶺の巨熊の肉",
+    "rarity": 5,
+    "food_text": "雪嶺の巨熊の肉",
+    "description": "北西の氷瀑の崖で見つかる肉。",
+    "fixedTag": "滋養",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_010",
+    "name": "雪原の白兎",
+    "rarity": 3,
+    "food_text": "雪原の白兎",
+    "description": "北の白銀の雪原で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_011",
+    "name": "雪煙の白狼肉",
+    "rarity": 5,
+    "food_text": "雪煙の白狼肉",
+    "description": "北の雪煙の尾根で見つかる肉。",
+    "fixedTag": "珍味",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_012",
+    "name": "炎角獣の肉",
+    "rarity": 5,
+    "food_text": "炎角獣の肉",
+    "description": "北東の灰の平原で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_013",
+    "name": "葦原の水鳥肉",
+    "rarity": 4,
+    "food_text": "葦原の水鳥肉",
+    "description": "西の葦原の水辺で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_014",
+    "name": "丘陵の野豚肉",
+    "rarity": 3,
+    "food_text": "丘陵の野豚肉",
+    "description": "中央の緑の丘陵で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_015",
+    "name": "岩丘の山羊肉",
+    "rarity": 4,
+    "food_text": "岩丘の山羊肉",
+    "description": "中央の岩丘の原で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_016",
+    "name": "巨猪の肉",
+    "rarity": 3,
+    "food_text": "巨猪の肉",
+    "description": "東の朝露の森で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_017",
+    "name": "せせらぎの水鳥肉",
+    "rarity": 3,
+    "food_text": "せせらぎの水鳥肉",
+    "description": "東のせせらぎの河原で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "meat_018",
+    "name": "蔓崖の山羊肉",
+    "rarity": 4,
+    "food_text": "蔓崖の山羊肉",
+    "description": "南西の蔓の絡まる崖で見つかる肉。",
+    "acquisition": {
+      "route": "event"
+    }
   }
 ]

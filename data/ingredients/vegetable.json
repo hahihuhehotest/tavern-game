@@ -4,14 +4,20 @@
     "name": "ごろ芋",
     "rarity": 1,
     "food_text": "ごろ芋",
-    "description": "どこの畑でも育つ大ぶりの芋。ほくほくして腹持ちが良い"
+    "description": "どこの畑でも育つ大ぶりの芋。ほくほくして腹持ちが良い",
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "vegetable_002",
     "name": "月光草",
     "rarity": 4,
     "food_text": "月光草",
-    "description": "月夜にだけ葉を開く珍しい野草。ほのかな苦みと香りがある"
+    "description": "月夜にだけ葉を開く珍しい野草。ほのかな苦みと香りがある",
+    "acquisition": {
+      "route": "event"
+    }
   },
   {
     "id": "burst_chili",
@@ -19,7 +25,10 @@
     "rarity": 4,
     "food_text": "爆裂唐辛子",
     "description": "一口で汗が噴き出すほど辛い唐辛子。辛いもの好きにはたまらない",
-    "fixedTag": "激辛"
+    "fixedTag": "激辛",
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "great_tree_fruit",
@@ -27,7 +36,9 @@
     "rarity": 4,
     "food_text": "大樹の実",
     "description": "常夏の密林の大樹に実る大きな実。濃厚な甘みと栄養がある。商会でのみ手に入る",
-    "commerceOnly": true
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "sea_breeze_herb",
@@ -35,6 +46,156 @@
     "rarity": 3,
     "food_text": "潮風ハーブ",
     "description": "南東の浜辺に群生する、爽やかな香りの葉。地域限定イベントでのみ手に入る【仮置き】",
-    "eventOnly": true
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_003",
+    "name": "畑の青菜",
+    "rarity": 1,
+    "food_text": "畑の青菜",
+    "description": "市場で買える野菜。",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "vegetable_004",
+    "name": "温泉菜",
+    "rarity": 3,
+    "food_text": "温泉菜",
+    "description": "北東の地方の品が市場に出回るようになると買える野菜。",
+    "acquisition": {
+      "route": "market",
+      "area": "北東",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "vegetable_005",
+    "name": "山きのこ",
+    "rarity": 2,
+    "food_text": "山きのこ",
+    "description": "東の地方の品が市場に出回るようになると買える野菜。",
+    "acquisition": {
+      "route": "market",
+      "area": "東",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "vegetable_006",
+    "name": "赤人参",
+    "rarity": 2,
+    "food_text": "赤人参",
+    "description": "南東の地方の品が市場に出回るようになると買える野菜。",
+    "acquisition": {
+      "route": "market",
+      "area": "南東",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "vegetable_007",
+    "name": "万年雪の芽",
+    "rarity": 5,
+    "food_text": "万年雪の芽",
+    "description": "北西の万年雪の斜面で見つかる野菜。",
+    "fixedTag": "天然物",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_008",
+    "name": "雪庇の冬菜",
+    "rarity": 3,
+    "food_text": "雪庇の冬菜",
+    "description": "北の雪庇の斜面で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_009",
+    "name": "霜の甘根",
+    "rarity": 4,
+    "food_text": "霜の甘根",
+    "description": "北の霜の平原で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_010",
+    "name": "火口の赤唐辛子",
+    "rarity": 4,
+    "food_text": "火口の赤唐辛子",
+    "description": "北東の火口の縁で見つかる野菜。",
+    "fixedTag": "激辛",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_011",
+    "name": "温泉の若菜",
+    "rarity": 4,
+    "food_text": "温泉の若菜",
+    "description": "北東の温泉の谷で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_012",
+    "name": "深泥の蓮根",
+    "rarity": 3,
+    "food_text": "深泥の蓮根",
+    "description": "西の深泥の沼で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_013",
+    "name": "花畑の蜜菜",
+    "rarity": 4,
+    "food_text": "花畑の蜜菜",
+    "description": "中央の花畑の谷で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_014",
+    "name": "丘の甘果",
+    "rarity": 4,
+    "food_text": "丘の甘果",
+    "description": "中央の見晴らしの丘で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_015",
+    "name": "常夏の蜜果",
+    "rarity": 3,
+    "food_text": "常夏の蜜果",
+    "description": "南西の常夏の密林で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "vegetable_016",
+    "name": "椰子の実",
+    "rarity": 4,
+    "food_text": "椰子の実",
+    "description": "南の椰子の浜辺で見つかる野菜。",
+    "acquisition": {
+      "route": "event"
+    }
   }
 ]
