@@ -28,5 +28,13 @@
     "food_text": "大樹の実",
     "description": "常夏の密林の大樹に実る大きな実。濃厚な甘みと栄養がある。商会でのみ手に入る",
     "commerceOnly": true
+  },
+  {
+    "id": "sea_breeze_herb",
+    "name": "潮風ハーブ",
+    "rarity": 3,
+    "food_text": "潮風ハーブ",
+    "description": "南東の浜辺に群生する、爽やかな香りの葉。地域限定イベントでのみ手に入る【仮置き】",
+    "eventOnly": true
   }
 ]
