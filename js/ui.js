@@ -182,60 +182,16 @@ function getAbilityTier(value) {
   return ABILITY_TIERS[ABILITY_TIERS.length - 1];
 }
 
-// 段階1・2のときの能力値の推定範囲（下限・上限）。
-// 範囲の開始位置は「冒険者ID＋能力キー＋段階＋真値」から決定的に決める。
-// 以前は描き直しのたびに乱数で決め直していたため、同じ段階でも
-// 表示範囲が変わってしまうことがあった（例：「5〜7」→「4〜6」）。
-// 幅は段階仕様どおり（段階1＝4、段階2＝3）で、真値を含み、1〜10に収まる。
-function getAbilityRangeBounds(adventurer, field, value, stage) {
-  if (stage >= 3) {
-    return { lower: value, upper: value };
-  }
-
-  const width = stage === 1 ? 4 : 3;
-  const minStart = Math.max(1, value - width + 1);
-  const maxStart = Math.min(value, 11 - width);
-
-  const seedText =
-    adventurer.id + "|" + field.key + "|" + stage + "|" + value;
-  let hash = 0;
-  for (let i = 0; i < seedText.length; i++) {
-    hash = (hash * 31 + seedText.charCodeAt(i)) >>> 0;
-  }
-
-  const lower = minStart + (hash % (maxStart - minStart + 1));
-
-  return { lower: lower, upper: lower + width - 1 };
-}
-
-function getAbilityRange(adventurer, field, value, stage) {
-  if (stage >= 3) {
-    return String(value);
-  }
-
-  const bounds = getAbilityRangeBounds(adventurer, field, value, stage);
-  return bounds.lower + "〜" + bounds.upper;
-}
-
-// 能力が判明したときの文に使う表記（「中（4〜6）」の形）。
-// 段階1は段階の全範囲、段階2は決定論的な推定範囲を段階の範囲内に
-// 切り取ったもの（真値は必ず含まれる）。段階3は正確な値そのまま。
-function getAbilityRevealDisplay(adventurer, field, value, stage) {
-  if (stage >= 3) {
+// 能力が判明したときの文に使う表記。
+// 段階1は「中（4〜6）」の形（段階名＋その段階の数値範囲）、
+// 段階2は正確な値そのまま。
+function getAbilityRevealDisplay(value, stage) {
+  if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
     return String(value);
   }
 
   const tier = getAbilityTier(value);
-
-  if (stage === 1) {
-    return tier.label + "（" + tier.min + "〜" + tier.max + "）";
-  }
-
-  const bounds = getAbilityRangeBounds(adventurer, field, value, stage);
-  const lower = Math.max(bounds.lower, tier.min);
-  const upper = Math.min(bounds.upper, tier.max);
-
-  return tier.label + "（" + lower + "〜" + upper + "）";
+  return tier.label + "（" + tier.min + "〜" + tier.max + "）";
 }
 
 function getPersonalityHint(value, field, stage) {
@@ -274,9 +230,9 @@ function getFieldDisplay(adventurer, field) {
   const value = getFieldValue(adventurer, field);
 
   if (field.key in adventurer.abilities) {
-    // 部分判明（段階1・2）は数値範囲ではなく段階名（低／中／高）で見せる。
-    // 完全判明（段階3）だけ正確な数値を出す。
-    if (stage >= 3) {
+    // 段階1は数値範囲ではなく段階名（低／中／高）で見せ、
+    // 段階2で正確な数値を出す。
+    if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
       return String(value);
     }
     return getAbilityTier(value).label;

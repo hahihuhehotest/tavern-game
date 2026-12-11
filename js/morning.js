@@ -730,7 +730,7 @@ function listGossipCandidates(adventurer) {
   const candidates = { ability: [], personality: [], preference: [] };
 
   abilityFields.forEach(function (field) {
-    if (knowledge[adventurer.id][field.key] < 3) {
+    if (knowledge[adventurer.id][field.key] < ABILITY_KNOWLEDGE_MAX_STAGE) {
       candidates.ability.push({ type: "ability", field: field });
     }
   });

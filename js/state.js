@@ -411,6 +411,29 @@ function normalizeState(saved) {
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
 
+  // 旧セーブの移行（形式バージョン2、2026-12-11）：
+  // 能力の判明が3段階（段階名→狭めた範囲→正確値）から
+  // 2段階（段階名→正確な数字）に変わったので、旧形式のセーブでは
+  // 能力の判明段階を読み替える（旧2→新1、旧3→新2。旧0・旧1はそのまま）。
+  // 新形式（バージョン2）のセーブには適用しないので、何度読み込んでも変わらない。
+  // 性格（勇敢さ・判断傾向）の段階は従来どおりなので触らない。
+  const savedVersion = Number.isInteger(s.version) ? s.version : 1;
+  if (savedVersion < 2) {
+    Object.keys(result.adventurers).forEach(function (id) {
+      const entry = result.adventurers[id];
+      if (!isPlainObject(entry) || !isPlainObject(entry.knowledge)) return;
+
+      abilityFields.forEach(function (field) {
+        const stage = entry.knowledge[field.key];
+        if (stage === 2) {
+          entry.knowledge[field.key] = 1;
+        } else if (stage === 3) {
+          entry.knowledge[field.key] = 2;
+        }
+      });
+    });
+  }
+
   // その周回用の冒険者名簿（無い古いセーブでは null のままにして、
   // あとで applyRosterToGame が固定コアだけの名簿を補う）
   // 形が整っていない冒険者は外す（外した結果が空なら、名簿が無い扱いになる）
@@ -541,7 +564,19 @@ function ensureAdventurerState(a) {
 
   const k = s.knowledge;
 
-  abilityFields.concat(personalityFields).forEach(function (field) {
+  // 能力の判明段階は0〜2（2で正確な数字まで判明）、性格は0〜3
+  abilityFields.forEach(function (field) {
+    const stage = k[field.key];
+
+    if (!Number.isInteger(stage) || stage < 0) {
+      k[field.key] = 0;
+    } else if (stage > ABILITY_KNOWLEDGE_MAX_STAGE) {
+      // 移行を通っていない旧形式の値が残っていた場合の安全網（正確値として扱う）
+      k[field.key] = ABILITY_KNOWLEDGE_MAX_STAGE;
+    }
+  });
+
+  personalityFields.forEach(function (field) {
     const stage = k[field.key];
 
     if (!Number.isInteger(stage) || stage < 0 || stage > 3) {
@@ -822,7 +857,13 @@ function loadGame() {
 
   let isNewGame = true;
 
-  if (isPlainObject(saved) && saved.version === STATE_VERSION) {
+  // 旧形式のセーブも読み込む（normalizeState が今の形式に移行する）
+  if (
+    isPlainObject(saved) &&
+    Number.isInteger(saved.version) &&
+    saved.version >= 1 &&
+    saved.version <= STATE_VERSION
+  ) {
     state = normalizeState(saved);
     isNewGame = false;
   } else {

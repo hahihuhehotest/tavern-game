@@ -545,28 +545,33 @@ function discoverPreference(adventurer, menu, evaluation) {
   };
 }
 
-// まだ確定していない（3段階に達していない）情報項目の一覧
+// まだ判明しきっていない情報項目の一覧
+// （能力は段階2で正確な数字まで判明、性格は段階3で確定）
 function getAvailableFields(adventurer) {
   return abilityFields.concat(personalityFields).filter(function (field) {
-    return knowledge[adventurer.id][field.key] < 3;
+    const maxStage =
+      field.key in adventurer.abilities ? ABILITY_KNOWLEDGE_MAX_STAGE : 3;
+    return knowledge[adventurer.id][field.key] < maxStage;
   });
 }
 
 // 情報項目を amount 段階だけ進める
-// 確定（3段階）より先には進まない。性格（勇敢さ・判断傾向）は段階に関係なく1回で確定する
-// すでに確定（3段階）している項目は進めず、開示文も出さない（空文字を返す）。
-// 通常の呼び出し元は未確定の項目だけを候補にするので、これは安全網。
+// 能力は2段階（段階1：低／中／高、段階2：正確な数字）で、それより先には進まない。
+// 性格（勇敢さ・判断傾向）は段階に関係なく1回で確定する（段階3）
+// すでに判明しきっている項目は進めず、開示文も出さない（空文字を返す）。
+// 通常の呼び出し元は未判明の項目だけを候補にするので、これは安全網。
 function advanceField(adventurer, field, amount) {
   const isAbility = field.key in adventurer.abilities;
+  const maxStage = isAbility ? ABILITY_KNOWLEDGE_MAX_STAGE : 3;
   const before = knowledge[adventurer.id][field.key];
 
-  if (before >= 3) {
+  if (before >= maxStage) {
     return "";
   }
 
   let after = 3;
   if (isAbility) {
-    after = Math.min(3, before + amount);
+    after = Math.min(ABILITY_KNOWLEDGE_MAX_STAGE, before + amount);
   }
 
   knowledge[adventurer.id][field.key] = after;
@@ -580,20 +585,10 @@ function advanceField(adventurer, field, amount) {
   }
 
   const value = getFieldValue(adventurer, field);
-  const display = getAbilityRevealDisplay(adventurer, field, value, after);
+  const display = getAbilityRevealDisplay(value, after);
 
   if (after === 1) {
     return field.label + "は" + display + "とわかった。";
-  }
-
-  if (after === 2) {
-    return (
-      field.label +
-      "について、" +
-      (before === 0 ? "詳しく話を聞いた。" : "さらに話を聞いた。") +
-      display +
-      "とわかった。"
-    );
   }
 
   return field.label + "の正確な能力値が " + display + " と判明した。";

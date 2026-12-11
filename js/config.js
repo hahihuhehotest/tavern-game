@@ -7,7 +7,10 @@
 const GAME_VERSION = "0.32";
 
 // セーブデータの形式のバージョン（形式を変えたときに上げる）
-const STATE_VERSION = 1;
+// 2：能力の判明を2段階（段階名→正確な数字）にした（2026-12-11）。
+//    旧セーブ（1）の能力の判明段階は、読み込み時に
+//    旧2（狭めた範囲）→新1（段階名）、旧3（正確値）→新2 に読み替える
+const STATE_VERSION = 2;
 
 // セーブデータの保存先
 const SAVE_STORAGE_KEY = "tavernGame_save_v1";
@@ -74,11 +77,18 @@ let ORDER_AVERAGE = 2.5;
 let FAVORITE_AVERAGE = 3.5;
 
 // 注文した料理（または酒）1つにつき、会話で情報が1項目進む。
-// 進む段階の数は、普通なら NORMAL、好物なら FAVORITE（確定は3段階目）
+// 進む段階の数は、普通なら NORMAL、好物なら FAVORITE
+// （能力は2段階目で正確な数字まで判明する。性格は1回で確定する）
 let STAGE_ADVANCE_NORMAL = 1;
 let STAGE_ADVANCE_FAVORITE = 2;
 
-// 能力値の段階表示（部分判明のときに、数値範囲ではなくこの段階名で見せる）
+// 能力の判明は2段階（2026-12-11）
+//   段階0：未判明（表示「？」）
+//   段階1：低／中／高 が判明
+//   段階2：正確な数字が判明
+const ABILITY_KNOWLEDGE_MAX_STAGE = 2;
+
+// 能力値の段階表示（段階1のときに、数値範囲ではなくこの段階名で見せる）
 // 判明文では「中（4〜6）とわかった」のように、段階名と範囲を併記する
 const ABILITY_TIERS = [
   { label: "低", min: 1, max: 3 },
