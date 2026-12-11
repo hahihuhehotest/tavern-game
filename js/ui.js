@@ -951,12 +951,92 @@ var rosterTableMode = "ability";
 var rosterPage = 0;
 const ROSTER_PAGE_SIZE = 10;
 
+// 名前プルダウンで選んだ冒険者のid（未選択は null）。
+// 選ぶとその人が載っているページへ跳び、行をハイライトする。
+// 選択はページ送り・能力／好みの切替でも保持し、
+// その人が載っていないページではハイライトだけが出ない。
+var rosterSelectedAdventurerId = null;
+
+// 冒険者が載っているページ（ロスター順の位置から求める）。いなければ -1
+function getRosterPageOf(adventurerId) {
+  const index = adventurers.findIndex(function(adventurer) {
+    return adventurer.id === adventurerId;
+  });
+  return index < 0 ? -1 : Math.floor(index / ROSTER_PAGE_SIZE);
+}
+
+// 名前プルダウン（五十音順）。選ぶと該当ページへ跳ぶジャンプ専用で、
+// 表の並び順（ロスター順）自体は変えない。依頼中の冒険者も含める。
+function createRosterNameSelect() {
+  const select = document.createElement("select");
+  select.className = "roster-name-select";
+  select.setAttribute("aria-label", "冒険者を選ぶ");
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "冒険者を選ぶ";
+  select.appendChild(placeholder);
+
+  // 同名がいる場合はランクと種族を併記して区別する
+  const nameCounts = {};
+  adventurers.forEach(function(adventurer) {
+    nameCounts[adventurer.name] = (nameCounts[adventurer.name] || 0) + 1;
+  });
+  const labelCounts = {};
+  const sorted = adventurers
+    .map(function(adventurer, index) {
+      return { adventurer: adventurer, index: index };
+    })
+    .sort(function(a, b) {
+      const byName = a.adventurer.name.localeCompare(b.adventurer.name, "ja");
+      return byName !== 0 ? byName : a.index - b.index;
+    });
+
+  sorted.forEach(function(entry) {
+    const adventurer = entry.adventurer;
+    let label = adventurer.name;
+    if (nameCounts[adventurer.name] > 1) {
+      label += "（" + adventurer.rank + "・" + adventurer.race + "）";
+    }
+    // ランク・種族まで同じ同名がいたら通し番号を付ける
+    labelCounts[label] = (labelCounts[label] || 0) + 1;
+    if (labelCounts[label] > 1) {
+      label += " " + labelCounts[label];
+    }
+    const option = document.createElement("option");
+    option.value = adventurer.id;
+    option.textContent = label;
+    select.appendChild(option);
+  });
+
+  select.value = rosterSelectedAdventurerId || "";
+  select.addEventListener("change", function() {
+    rosterSelectedAdventurerId = select.value || null;
+    if (rosterSelectedAdventurerId) {
+      const page = getRosterPageOf(rosterSelectedAdventurerId);
+      if (page >= 0) rosterPage = page;
+    }
+    renderAdventurerRoster();
+  });
+  return select;
+}
+
 function renderAdventurerRoster() {
   const container = document.getElementById("adventurerRosterList");
   if (!container) return;
   container.replaceChildren();
 
-  // 切替ボタン（能力／好み）。切り替えたら先頭ページに戻す
+  // 選択中の冒険者が今のロスターにいなければ（新規ゲーム等）選択を外す
+  if (
+    rosterSelectedAdventurerId &&
+    getRosterPageOf(rosterSelectedAdventurerId) < 0
+  ) {
+    rosterSelectedAdventurerId = null;
+  }
+
+  // 切替ボタン（能力／好み）と名前プルダウン。
+  // 切り替えたら先頭ページに戻すが、名前選択中はその人のページに留まる
+  // （能力と好みを見比べられるように）
   const toggleBar = document.createElement("div");
   toggleBar.className = "roster-toggle-bar";
 
@@ -972,12 +1052,16 @@ function renderAdventurerRoster() {
     }
     button.addEventListener("click", function() {
       rosterTableMode = def.mode;
-      rosterPage = 0;
+      const selectedPage = rosterSelectedAdventurerId
+        ? getRosterPageOf(rosterSelectedAdventurerId)
+        : -1;
+      rosterPage = selectedPage >= 0 ? selectedPage : 0;
       renderAdventurerRoster();
     });
     toggleBar.appendChild(button);
   });
 
+  toggleBar.appendChild(createRosterNameSelect());
   container.appendChild(toggleBar);
 
   // 今のページのぶんだけ表にする
@@ -1032,6 +1116,15 @@ function renderAdventurerRoster() {
   container.appendChild(pageBar);
 }
 
+// 表の行（名前プルダウンで選んだ冒険者の行はハイライトする）
+function createRosterRow(adventurer) {
+  const row = document.createElement("tr");
+  if (adventurer.id === rosterSelectedAdventurerId) {
+    row.className = "roster-selected";
+  }
+  return row;
+}
+
 // 表の名前セル（依頼中の冒険者は、名前の横に印を付ける）
 function createRosterNameCell(adventurer) {
   const cell = document.createElement("td");
@@ -1065,7 +1158,7 @@ function createRosterAbilityTable(list) {
   table.appendChild(header);
 
   list.forEach(function(adventurer) {
-    const row = document.createElement("tr");
+    const row = createRosterRow(adventurer);
     row.appendChild(createRosterNameCell(adventurer));
 
     const rankCell = document.createElement("td");
@@ -1103,18 +1196,35 @@ const ROSTER_PREF_AXIS_LABELS = {
   drink: { type: "種類", alcohol: "度数", smell: "香り", mouthfeel: "口当" }
 };
 
+// 好みの表のセルで使う、値の1文字略称（この表専用。他の表示は正式名のまま）
+const ROSTER_PREF_VALUE_ABBR = {
+  dish: {
+    main: { 肉: "肉", 魚: "魚", 穀物: "穀", 野菜: "野" },
+    richness: { こってり: "こ", 濃いめ: "濃", 普通: "普", あっさり: "あ" },
+    cooking: { 焼き物: "焼", 汁物: "汁", 煮込み: "煮", 生: "生" },
+    style: { 豪快: "豪", 精緻: "精", 素朴: "素", 前衛的: "前" }
+  },
+  drink: {
+    type: { 麦: "麦", 米: "米", 果実: "果", その他: "他" },
+    alcohol: { 高: "高", 普通: "普", 低: "低", なし: "無" },
+    smell: { 芳醇: "芳", 穏やか: "穏", 軽快: "軽", 繊細: "繊" },
+    mouthfeel: { キレ: "キ", コク: "コ", ツヤ: "ツ", ピュア: "ピ" }
+  }
+};
+
 function createRosterPrefTable(list) {
   const table = document.createElement("table");
   table.className = "roster-table roster-pref-table";
 
-  // 列幅を固定し、スマホ幅でも横スクロールにならないようにする（名前14%＋軸8列で残りを等分）
+  // 列幅を固定し、スマホ幅でも横スクロールにならないようにする
+  // （各軸セルに値2つを並べるため名前列を狭め、名前10%＋軸8列で残りを等分）
   const colgroup = document.createElement("colgroup");
   const nameCol = document.createElement("col");
-  nameCol.style.width = "14%";
+  nameCol.style.width = "10%";
   colgroup.appendChild(nameCol);
   for (let i = 0; i < 8; i++) {
     const col = document.createElement("col");
-    col.style.width = "10.75%";
+    col.style.width = "11.25%";
     colgroup.appendChild(col);
   }
   table.appendChild(colgroup);
@@ -1149,7 +1259,7 @@ function createRosterPrefTable(list) {
 
   const tbody = document.createElement("tbody");
   list.forEach(function(adventurer) {
-    const row = document.createElement("tr");
+    const row = createRosterRow(adventurer);
     row.appendChild(createRosterNameCell(adventurer));
 
     PREF_CATEGORY_NAMES.forEach(function(category) {
@@ -1166,8 +1276,11 @@ function createRosterPrefTable(list) {
 }
 
 // 好みの表の、軸1つ分のセルを作る
-// 「判明している最も評価の高い値と評価」（例：肉5）を出し、同点最高が複数あれば「・」で併記する。
-// 判明している嫌いな値（負の評価）があれば、改行して下の行に併記する。未判明の軸は「？」。
+// 軸の全ての値をマスター順に2行（2×2）で出す。例（食材）：
+//   肉5 魚3
+//   穀-2 野1
+// 値は1文字略称＋評価で、未判明の値は「肉？」のように略称＋「？」。
+// 評価色クラスは値ごとに付ける（未判明は rating-unknown）。
 function createRosterPrefCell(adventurer, category, key) {
   const info = PREF_CATEGORIES[category];
   const cell = document.createElement("td");
@@ -1175,60 +1288,22 @@ function createRosterPrefCell(adventurer, category, key) {
     ? knowledge[adventurer.id][info.storeKey]
     : null;
   const entry = store ? store[key] : null;
+  const abbr = ROSTER_PREF_VALUE_ABBR[category][key];
 
-  let bestRating = null;
-  const bestValues = [];
-  const hated = [];
-
-  if (entry) {
-    info.values[key].forEach(function(value) {
-      const rating = entry[value];
-      if (typeof rating !== "number") return;
-
-      if (bestRating === null || rating > bestRating) {
-        bestRating = rating;
-        bestValues.length = 0;
-        bestValues.push(value);
-      } else if (rating === bestRating) {
-        bestValues.push(value);
-      }
-
-      if (rating < 0) {
-        hated.push({ value: value, rating: rating });
-      }
-    });
-  }
-
-  if (bestRating === null) {
-    cell.textContent = "？";
-    return cell;
-  }
-
-  const bestLine = document.createElement("div");
-  bestValues.forEach(function(value, index) {
-    if (index > 0) bestLine.appendChild(document.createTextNode("・"));
-    const span = document.createElement("span");
-    span.className = getRatingClass(bestRating);
-    span.textContent = value + bestRating;
-    bestLine.appendChild(span);
-  });
-  cell.appendChild(bestLine);
-
-  // 最も評価の高い値として出したものは、嫌いな値の併記からは除く
-  const restHated = hated.filter(function(item) {
-    return !bestValues.includes(item.value);
-  });
-
-  if (restHated.length > 0) {
-    const hatedLine = document.createElement("div");
-    restHated.forEach(function(item, index) {
-      if (index > 0) hatedLine.appendChild(document.createTextNode("・"));
+  // マスター順のまま、2値ずつ1行にする
+  for (let i = 0; i < info.values[key].length; i += 2) {
+    const line = document.createElement("div");
+    line.className = "roster-pref-values";
+    info.values[key].slice(i, i + 2).forEach(function(value) {
+      const rating = entry ? entry[value] : null;
+      const known = typeof rating === "number";
       const span = document.createElement("span");
-      span.className = getRatingClass(item.rating);
-      span.textContent = item.value + item.rating;
-      hatedLine.appendChild(span);
+      span.className =
+        "roster-pref-value " + getRatingClass(known ? rating : null);
+      span.textContent = (abbr[value] || value) + (known ? rating : "？");
+      line.appendChild(span);
     });
-    cell.appendChild(hatedLine);
+    cell.appendChild(line);
   }
 
   return cell;
