@@ -939,11 +939,13 @@ function buildShopDishesPanel(container) {
 // ===== 冒険者の情報のビュー =====
 // ロスターを表で一覧する（営業中の来客カードとは別の一覧）。
 // 全員分は縦に長いので、ROSTER_PAGE_SIZE 人ずつのページネーションにする。
-// 表の上に「能力」「好み」の切替ボタンを置き、どちらか一方の表だけを出す。
+// 表の上に「能力」「料理の好み」「酒の好み」の切替ボタンを置き、
+// どれか1つの表だけを出す（好みを料理／酒に分けて字を大きくするため）。
 // 判明率・性格の種類・一人称は、この表には出さない
 // （来客カード側の情報パネル renderAdventurerInfo には従来どおり出す）。
 
-// 冒険者表の表示モード（"ability"：能力の表／"pref"：好みの表）
+// 冒険者表の表示モード
+// （"ability"：能力／"dish"：料理の好み／"drink"：酒の好み）
 var rosterTableMode = "ability";
 
 // 冒険者表のページ（0始まり）。全員分を同時に出すと縦に長くなるので、
@@ -953,7 +955,7 @@ const ROSTER_PAGE_SIZE = 10;
 
 // 名前プルダウンで選んだ冒険者のid（未選択は null）。
 // 選ぶとその人が載っているページへ跳び、行をハイライトする。
-// 選択はページ送り・能力／好みの切替でも保持し、
+// 選択はページ送り・表示の切替でも保持し、
 // その人が載っていないページではハイライトだけが出ない。
 var rosterSelectedAdventurerId = null;
 
@@ -1034,7 +1036,7 @@ function renderAdventurerRoster() {
     rosterSelectedAdventurerId = null;
   }
 
-  // 切替ボタン（能力／好み）と名前プルダウン。
+  // 切替ボタン（能力／料理の好み／酒の好み）と名前プルダウン。
   // 切り替えたら先頭ページに戻すが、名前選択中はその人のページに留まる
   // （能力と好みを見比べられるように）
   const toggleBar = document.createElement("div");
@@ -1042,7 +1044,8 @@ function renderAdventurerRoster() {
 
   [
     { mode: "ability", label: "能力" },
-    { mode: "pref", label: "好み" }
+    { mode: "dish", label: "料理の好み" },
+    { mode: "drink", label: "酒の好み" }
   ].forEach(function(def) {
     const button = document.createElement("button");
     button.type = "button";
@@ -1078,9 +1081,9 @@ function renderAdventurerRoster() {
   );
 
   container.appendChild(
-    rosterTableMode === "pref"
-      ? createRosterPrefTable(pageItems)
-      : createRosterAbilityTable(pageItems)
+    rosterTableMode === "ability"
+      ? createRosterAbilityTable(pageItems)
+      : createRosterPrefTable(pageItems, rosterTableMode)
   );
 
   // ページ送り（前へ／次へとページ番号）
@@ -1187,10 +1190,12 @@ function createRosterAbilityTable(list) {
   return table;
 }
 
-// 好みの表：名前／食材／濃さ／調理法／ｽﾀﾝｽ／種類／度数／香り／口当 の9列
-// 見出しは2段で、食材〜ｽﾀﾝｽの上に「料理の好み」、種類〜口当の上に「酒の好み」を結合表示する。
-// 軸名はスマホ幅に収まる短縮表記（ｽﾀﾝｽ・口当）。特殊な好みは来店カードの情報パネルでのみ表示する。
-// list は表示する冒険者の配列（ページネーションで絞った分）
+// 好みの表：料理（名前／食材／濃さ／調理法／ｽﾀﾝｽ）と
+// 酒（名前／種類／度数／香り／口当）を別々の5列表にする。
+// ボタン名が「料理の好み／酒の好み」なので、見出しは軸名の1段だけ。
+// 軸名は短縮表記（ｽﾀﾝｽ・口当）。特殊な好みは来店カードの情報パネルでのみ表示する。
+// list は表示する冒険者の配列（ページネーションで絞った分）、
+// category は "dish"（料理）か "drink"（酒）
 const ROSTER_PREF_AXIS_LABELS = {
   dish: { main: "食材", richness: "濃さ", cooking: "調理法", style: "ｽﾀﾝｽ" },
   drink: { type: "種類", alcohol: "度数", smell: "香り", mouthfeel: "口当" }
@@ -1212,49 +1217,35 @@ const ROSTER_PREF_VALUE_ABBR = {
   }
 };
 
-function createRosterPrefTable(list) {
+function createRosterPrefTable(list, category) {
   const table = document.createElement("table");
   table.className = "roster-table roster-pref-table";
+  const axisKeys = Object.keys(PREF_CATEGORIES[category].values);
 
   // 列幅を固定し、スマホ幅でも横スクロールにならないようにする
-  // （各軸セルに値2つを並べるため名前列を狭め、名前10%＋軸8列で残りを等分）
+  // （名前24%＋軸4列×19%）
   const colgroup = document.createElement("colgroup");
   const nameCol = document.createElement("col");
-  nameCol.style.width = "10%";
+  nameCol.style.width = "24%";
   colgroup.appendChild(nameCol);
-  for (let i = 0; i < 8; i++) {
+  axisKeys.forEach(function() {
     const col = document.createElement("col");
-    col.style.width = "11.25%";
+    col.style.width = "19%";
     colgroup.appendChild(col);
-  }
+  });
   table.appendChild(colgroup);
 
   const thead = document.createElement("thead");
-
-  // 見出し1段目：名前（2行分）＋料理の好み（4列結合）＋酒の好み（4列結合）
-  const groupHeader = document.createElement("tr");
+  const header = document.createElement("tr");
   const nameHeader = document.createElement("th");
-  nameHeader.rowSpan = 2;
   nameHeader.textContent = "名前";
-  groupHeader.appendChild(nameHeader);
-  PREF_CATEGORY_NAMES.forEach(function(category) {
+  header.appendChild(nameHeader);
+  axisKeys.forEach(function(key) {
     const th = document.createElement("th");
-    th.colSpan = Object.keys(PREF_CATEGORIES[category].values).length;
-    th.textContent = PREF_CATEGORIES[category].heading;
-    groupHeader.appendChild(th);
+    th.textContent = ROSTER_PREF_AXIS_LABELS[category][key];
+    header.appendChild(th);
   });
-  thead.appendChild(groupHeader);
-
-  // 見出し2段目：各軸名
-  const axisHeader = document.createElement("tr");
-  PREF_CATEGORY_NAMES.forEach(function(category) {
-    Object.keys(PREF_CATEGORIES[category].values).forEach(function(key) {
-      const th = document.createElement("th");
-      th.textContent = ROSTER_PREF_AXIS_LABELS[category][key];
-      axisHeader.appendChild(th);
-    });
-  });
-  thead.appendChild(axisHeader);
+  thead.appendChild(header);
   table.appendChild(thead);
 
   const tbody = document.createElement("tbody");
@@ -1262,10 +1253,8 @@ function createRosterPrefTable(list) {
     const row = createRosterRow(adventurer);
     row.appendChild(createRosterNameCell(adventurer));
 
-    PREF_CATEGORY_NAMES.forEach(function(category) {
-      Object.keys(PREF_CATEGORIES[category].values).forEach(function(key) {
-        row.appendChild(createRosterPrefCell(adventurer, category, key));
-      });
+    axisKeys.forEach(function(key) {
+      row.appendChild(createRosterPrefCell(adventurer, category, key));
     });
 
     tbody.appendChild(row);
