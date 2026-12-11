@@ -959,16 +959,130 @@ const ROSTER_PAGE_SIZE = 10;
 // その人が載っていないページではハイライトだけが出ない。
 var rosterSelectedAdventurerId = null;
 
-// 冒険者が載っているページ（ロスター順の位置から求める）。いなければ -1
+// 能力表のソート状態（未ソートは null）。
+// { key: 列のキー, direction: "desc"（降順）か "asc"（昇順） }
+// 列見出しをタップするたびに 降順 → 昇順 → 解除 と切り替わる。
+// 好みの表にはソートを付けず、好み表へ切り替えて戻っても状態は保持する。
+var rosterAbilitySort = null;
+
+// 能力表の列の定義（キーと見出し）。
+// キーはソートの対象を表す（能力・志向はフィールドのキーそのまま）
+function getRosterAbilityColumns() {
+  return [{ key: "name", label: "名前" }, { key: "rank", label: "ランク" }]
+    .concat(
+      abilityFields.map(function(field) {
+        return { key: field.key, label: field.label };
+      })
+    )
+    .concat([
+      { key: "bravery", label: "行動志向" },
+      { key: "judgment", label: "判断志向" },
+      { key: "friendship", label: "友好度" }
+    ]);
+}
+
+// ソートに使う値。判明している情報だけで決め、真の値を漏らさない。
+// 未判明（表示が「？」）は null を返し、ソート対象外として末尾に置く。
+function getRosterSortValue(adventurer, key) {
+  if (key === "name") {
+    return adventurer.name;
+  }
+  if (key === "rank") {
+    // 表に出ているランクで並べる（S が一番上）
+    const index = validRanks.indexOf(adventurer.rank);
+    return index < 0 ? null : validRanks.length - index;
+  }
+  if (key === "friendship") {
+    return getFriendship(adventurer.id);
+  }
+
+  const entry = knowledge[adventurer.id];
+  const stage = entry ? entry[key] || 0 : 0;
+  if (stage === 0) {
+    return null;
+  }
+
+  const field = abilityFields
+    .concat(personalityFields)
+    .find(function(f) {
+      return f.key === key;
+    });
+  const value = getFieldValue(adventurer, field);
+
+  if (key in adventurer.abilities) {
+    // 正確値まで判明していればその数値。
+    // 段階名（低／中／高）だけ判明しているときは、その段階の中央値で代表させる
+    // （低=2、中=5、高=8.5。段階の順序は保たれ、正確値判明者とも自然に混ざる）
+    if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
+      return value;
+    }
+    const tierIndex = ABILITY_TIERS.indexOf(getAbilityTier(value));
+    return [2, 5, 8.5][tierIndex];
+  }
+
+  // 志向は勇敢／直感を上、慎重／熟考を下とする。
+  // 実際は1回で確定する（段階3）ので通常は正確な値の順序になるが、
+  // 部分判明の段階が残っていた場合は、表示される傾向の範囲の中央で代表させる
+  // （例：段階1の「勇敢〜普通の傾向」は勇敢と普通の間）。
+  const order =
+    key === "bravery"
+      ? { brave: 2, normal: 1, cautious: 0 }
+      : { intuition: 2, normal: 1, deliberation: 0 };
+  const score = order[value];
+  if (stage === 1 && score !== 1) {
+    return score > 1 ? 1.5 : 0.5;
+  }
+  return score;
+}
+
+// 今の表示モードでの冒険者の並び順。
+// 能力表でソート中は判明者だけを並べ替え、未判明者は末尾にロスター順で置く
+// （昇順・降順どちらでも未判明は末尾）。同点もロスター順を保つ。
+// 好みの表は常にロスター順。
+function getRosterDisplayOrder() {
+  if (rosterTableMode !== "ability" || !rosterAbilitySort) {
+    return adventurers.slice();
+  }
+
+  const key = rosterAbilitySort.key;
+  const sign = rosterAbilitySort.direction === "desc" ? -1 : 1;
+  const known = [];
+  const unknown = [];
+
+  adventurers.forEach(function(adventurer, index) {
+    const value = getRosterSortValue(adventurer, key);
+    const entry = { adventurer: adventurer, index: index, value: value };
+    if (value === null) {
+      unknown.push(entry);
+    } else {
+      known.push(entry);
+    }
+  });
+
+  known.sort(function(a, b) {
+    const diff =
+      typeof a.value === "string"
+        ? a.value.localeCompare(b.value, "ja")
+        : a.value - b.value;
+    return diff !== 0 ? sign * diff : a.index - b.index;
+  });
+
+  return known.concat(unknown).map(function(entry) {
+    return entry.adventurer;
+  });
+}
+
+// 冒険者が載っているページ（今の表示の並び順の位置から求める）。いなければ -1
 function getRosterPageOf(adventurerId) {
-  const index = adventurers.findIndex(function(adventurer) {
+  const index = getRosterDisplayOrder().findIndex(function(adventurer) {
     return adventurer.id === adventurerId;
   });
   return index < 0 ? -1 : Math.floor(index / ROSTER_PAGE_SIZE);
 }
 
 // 名前プルダウン（五十音順）。選ぶと該当ページへ跳ぶジャンプ専用で、
-// 表の並び順（ロスター順）自体は変えない。依頼中の冒険者も含める。
+// 表の並び順自体は変えない（能力表のソート中はソート後の並びでページを求める）。
+// 依頼中の冒険者も含める。
 function createRosterNameSelect() {
   const select = document.createElement("select");
   select.className = "roster-name-select";
@@ -1075,7 +1189,8 @@ function renderAdventurerRoster() {
   if (rosterPage >= pageCount) rosterPage = pageCount - 1;
   if (rosterPage < 0) rosterPage = 0;
 
-  const pageItems = adventurers.slice(
+  // ソートは全冒険者に対して行ってから、ページで切る
+  const pageItems = getRosterDisplayOrder().slice(
     rosterPage * ROSTER_PAGE_SIZE,
     rosterPage * ROSTER_PAGE_SIZE + ROSTER_PAGE_SIZE
   );
@@ -1139,25 +1254,53 @@ function createRosterNameCell(adventurer) {
 }
 
 // 能力の表：名前／ランク／能力4種／行動志向／判断志向／友好度
-// 能力と志向の表示は、判明段階に応じた既存の表示（getFieldDisplay）を使う
-// list は表示する冒険者の配列（ページネーションで絞った分）
+// 能力と志向の表示は、判明段階に応じた既存の表示（getFieldDisplay）を使う。
+// 列見出しをタップするとその項目でソートし、
+// 降順（▼）→ 昇順（▲）→ 解除（ロスター順）と切り替わる。
+// 別の列をタップしたら、その列の降順から始める。
+// list は表示する冒険者の配列（ソート後にページネーションで絞った分）
 function createRosterAbilityTable(list) {
   const table = document.createElement("table");
   table.className = "roster-table roster-ability-table";
 
   const header = document.createElement("tr");
-  ["名前", "ランク"]
-    .concat(
-      abilityFields.map(function(field) {
-        return field.label;
-      })
-    )
-    .concat(["行動志向", "判断志向", "友好度"])
-    .forEach(function(label) {
-      const th = document.createElement("th");
-      th.textContent = label;
-      header.appendChild(th);
+  getRosterAbilityColumns().forEach(function(column) {
+    const th = document.createElement("th");
+    th.className = "roster-sortable";
+    th.dataset.sortKey = column.key;
+    const active =
+      rosterAbilitySort && rosterAbilitySort.key === column.key;
+    th.textContent =
+      column.label +
+      (active
+        ? rosterAbilitySort.direction === "desc"
+          ? " ▼"
+          : " ▲"
+        : "");
+    if (active) {
+      th.classList.add("roster-sort-active");
+      th.setAttribute(
+        "aria-sort",
+        rosterAbilitySort.direction === "desc" ? "descending" : "ascending"
+      );
+    }
+    th.addEventListener("click", function() {
+      if (!rosterAbilitySort || rosterAbilitySort.key !== column.key) {
+        rosterAbilitySort = { key: column.key, direction: "desc" };
+      } else if (rosterAbilitySort.direction === "desc") {
+        rosterAbilitySort = { key: column.key, direction: "asc" };
+      } else {
+        rosterAbilitySort = null;
+      }
+      // 名前選択中はその人のページに留まり、未選択なら先頭ページへ
+      const selectedPage = rosterSelectedAdventurerId
+        ? getRosterPageOf(rosterSelectedAdventurerId)
+        : -1;
+      rosterPage = selectedPage >= 0 ? selectedPage : 0;
+      renderAdventurerRoster();
     });
+    header.appendChild(th);
+  });
   table.appendChild(header);
 
   list.forEach(function(adventurer) {
