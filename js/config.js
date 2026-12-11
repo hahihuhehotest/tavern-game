@@ -200,7 +200,7 @@ const MARKET_OPTIONS = [
   {
     id: "rumor",
     label: "噂話を聞く",
-    description: "少しレアな食材・酒の入手条件のヒントが聞ける"
+    description: "少しレアな食材・酒や、地域限定の品の手がかりが聞ける"
   },
   {
     id: "advertise",
@@ -284,7 +284,9 @@ const DECORATION_GIFT_CHANCE_MAX = 0.15; // 確率の上限【仮置き】
 //   ① 少しレアな食材が手に入る（候補リスト＋解放条件。data/commerce.json、commerce.js）
 //   ② 少しレアな酒が手に入る（食材と同じ形）
 //   ③ 情報を買える（市場の噂話の上位版）
-// ①②は商会画面のリストから買うので、ここの選択肢は③だけ。
+//   ④ 重要な情報を買える（地域限定イベントの発生条件を満たしていれば、
+//      その報酬を直接入手できる。data/region-events.json、region-events.js）
+// ①②④は商会画面のリストから買うので、ここの選択肢は③だけ。
 // 旧「食材を仕入れる」（ランダムに1つ、市場の役割と重なる）は撤去した。
 // 酒の仕入れと融資も廃止済み（2026-12-07 の簡素化）。
 function getCommerceOptions() {
@@ -323,6 +325,25 @@ const MARKET_RUMOR_TEXTS = {
   development: [
     "{name}って、{area}の開拓が進むと、手に入るらしいぞ。",
     "{name}は、{area}の開拓が進んだ先で手に入るらしいぞ。"
+  ]
+};
+
+// 市場の噂話で、地域限定イベント（data/region-events.json）のヒントが出る確率【仮置き】
+// 商会レア品のヒント候補と限定イベントのヒント候補の両方があるときだけ使う
+// （片方しか候補が無ければ、そちらが出る）
+const MARKET_RUMOR_REGION_EVENT_CHANCE = 0.5;
+
+// 市場の噂話：地域限定イベントのヒント文（マスターに rumorText が無いときの汎用文）
+// 地域・場所だけを言い、発生条件の数字は出さない
+// {name}：報酬の名前、{area}：地方名、{place}：場所名
+const MARKET_RUMOR_REGION_EVENT_TEXTS = {
+  place: [
+    "{area}の{place}あたりで、{name}が手に入るらしいぞ。あの辺りをよく知るようになると、見つけられるかもな。",
+    "{name}は、{area}の{place}の方で見つかるらしいぞ。"
+  ],
+  area: [
+    "{area}の方で、{name}が手に入るらしいぞ。あの地方をよく知るようになると、見つけられるかもな。",
+    "{name}は、{area}のどこかで見つかるらしいぞ。"
   ]
 };
 
@@ -912,6 +933,18 @@ const QUEST_EVENT_CHANCE = 0.5;
 
 // 中間イベントの上限回数（1つの依頼につき）
 const QUEST_EVENT_MAX = 3;
+
+// 地域限定イベント（data/region-events.json）の抽選の重み【仮置き】
+// 中間イベントが発生したとき、通常イベント（重み NORMAL）に対して、
+// 条件を満たした限定イベント1件ごとに重み EVENT で抽選する。
+// 限定1件なら 10/(1+10) ≒ 91％で限定イベントになる（通常の10倍の重み）。
+// 確実にはしない（運が悪いと遭遇できないことがあり、商会④の救済に意味が残る）
+const REGION_EVENT_NORMAL_WEIGHT = 1;
+const REGION_EVENT_WEIGHT = 10;
+
+// 商会④「重要な情報を買う」の既定価格【仮置き】（G）
+// イベントマスターに price がある場合はそちらを使う
+const REGION_EVENT_DEFAULT_PRICE = 1000;
 
 // 中間イベントの結果と、そのときの道中評価（情報値も同じだけ増える）
 // rate は割合（合計が 100 になるようにする）

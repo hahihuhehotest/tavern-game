@@ -25,6 +25,14 @@ let regionsData = [];
 // development（地方の開拓度）の3種。数値・条件はどれも【仮置き】
 let commerceData = [];
 
+// 地域限定イベントデータ（data/region-events.json）：地域ごとの条件付き道中イベント
+// 各イベントは { id, area, placeIndex（任意）, conditions（発生条件のAND。
+// 商会の解放条件と同じ areaInfo／placeSurvey／development）, text（イベント文章）,
+// rumorText（市場の噂のヒント文。任意）, reward（{ kind, id }。kind は
+// ingredient／seasoning／drink）, price（商会④の価格。任意） }
+// 報酬マスターには eventOnly の印が必要（通常経路では手に入らない）
+let regionEventsData = [];
+
 // 装飾品データ（data/decorations.json）：店に設置できる装飾品のマスター
 // 各アイテムは { id, name, placeType（entrance／interior／kitchen）, rarity（1〜5）,
 //   effect（{ kind, value }。種類で concept／ability／area を追加）, price,
@@ -576,6 +584,162 @@ async function loadCommerce() {
   commerceData = data;
 }
 
+
+// ===== 地域限定イベント =====
+
+// 発生条件1件の形式チェック（商会の解放条件と同じ3種）
+// ownerLabel はエラーメッセージ用の名前（例：「地域限定イベント「天然海塩」」）
+function validateAreaCondition(ownerLabel, condition) {
+  const areas = getRegionAreas();
+
+  if (!areas.includes(condition.area)) {
+    throw new Error(
+      ownerLabel + "の条件の地方が不正です：" + condition.area,
+    );
+  }
+
+  if (
+    !Number.isInteger(condition.min) ||
+    condition.min < 1 ||
+    condition.min > 100
+  ) {
+    throw new Error(
+      ownerLabel + "の条件の min は1〜100の整数にしてください。",
+    );
+  }
+
+  if (condition.type === "placeSurvey") {
+    if (
+      !Number.isInteger(condition.placeIndex) ||
+      condition.placeIndex < 0 ||
+      condition.placeIndex >= getRegionPlaceCount(condition.area)
+    ) {
+      throw new Error(ownerLabel + "の条件の placeIndex が不正です。");
+    }
+  } else if (
+    condition.type !== "areaInfo" &&
+    condition.type !== "development"
+  ) {
+    throw new Error(
+      ownerLabel +
+        "の条件の type が不正です：" +
+        condition.type +
+        "（areaInfo／placeSurvey／development のいずれか）",
+    );
+  }
+}
+
+// 地域限定イベントデータを読み込む（data/region-events.json）
+// 食材・調味料・酒・地方データを先に読み込んでおくこと（報酬と地方の確認に使う）
+async function loadRegionEvents() {
+  const data = await fetchJson("./data/region-events.json", "地域限定イベント");
+
+  if (!Array.isArray(data)) {
+    throw new Error("地域限定イベントデータが配列形式ではありません。");
+  }
+
+  const ids = new Set();
+  const areas = getRegionAreas();
+  const rewardLists = {
+    ingredient: ingredients,
+    seasoning: seasonings,
+    drink: drinks,
+  };
+
+  data.forEach(function (event) {
+    if (
+      !event ||
+      typeof event.id !== "string" ||
+      event.id === "" ||
+      !areas.includes(event.area) ||
+      !Array.isArray(event.conditions) ||
+      event.conditions.length === 0 ||
+      typeof event.text !== "string" ||
+      event.text === "" ||
+      !isPlainObject(event.reward) ||
+      !rewardLists[event.reward.kind] ||
+      typeof event.reward.id !== "string" ||
+      event.reward.id === ""
+    ) {
+      throw new Error(
+        "地域限定イベントデータには id、area、conditions（1件以上）、text、" +
+          "reward（{ kind: ingredient／seasoning／drink, id }）が必要です。",
+      );
+    }
+
+    if (ids.has(event.id)) {
+      throw new Error("地域限定イベントデータのIDが重複しています：" + event.id);
+    }
+    ids.add(event.id);
+
+    if (
+      event.placeIndex !== undefined &&
+      event.placeIndex !== null &&
+      (!Number.isInteger(event.placeIndex) ||
+        event.placeIndex < 0 ||
+        event.placeIndex >= getRegionPlaceCount(event.area))
+    ) {
+      throw new Error(
+        "地域限定イベント「" + event.id + "」の placeIndex が不正です。",
+      );
+    }
+
+    event.conditions.forEach(function (condition) {
+      if (!isPlainObject(condition)) {
+        throw new Error(
+          "地域限定イベント「" + event.id + "」の条件が不正です。",
+        );
+      }
+      validateAreaCondition("地域限定イベント「" + event.id + "」", condition);
+    });
+
+    if (
+      event.price !== undefined &&
+      (!Number.isInteger(event.price) || event.price <= 0)
+    ) {
+      throw new Error(
+        "地域限定イベント「" + event.id + "」の price は正の整数にしてください。",
+      );
+    }
+
+    if (
+      event.rumorText !== undefined &&
+      typeof event.rumorText !== "string"
+    ) {
+      throw new Error(
+        "地域限定イベント「" + event.id + "」の rumorText は文字列にしてください。",
+      );
+    }
+
+    // 報酬が対応するマスターに実在し、eventOnly の印が付いていること
+    const master = rewardLists[event.reward.kind].find(function (item) {
+      return item.id === event.reward.id;
+    });
+
+    if (!master) {
+      throw new Error(
+        "地域限定イベント「" +
+          event.id +
+          "」の報酬（" +
+          event.reward.id +
+          "）が、対応するマスターにありません。",
+      );
+    }
+
+    if (master.eventOnly !== true) {
+      throw new Error(
+        "地域限定イベント「" +
+          event.id +
+          "」の報酬「" +
+          master.name +
+          "」には、マスター側に eventOnly の印が必要です。",
+      );
+    }
+  });
+
+  regionEventsData = data;
+}
+
 // ===== 装飾品 =====
 
 // 装飾品データの解放条件のチェック（商会のレア品と同じ形）
@@ -845,6 +1009,11 @@ function normalizeMaterial(item, where) {
   // 商会でのみ買える食材（市場の買い物など、通常の入手経路では出てこない）
   if (item.commerceOnly === true) {
     result.commerceOnly = true;
+  }
+
+  // 地域限定イベント（と商会④）でのみ手に入る品（通常の入手経路では出てこない）
+  if (item.eventOnly === true) {
+    result.eventOnly = true;
   }
 
   return result;

@@ -14,8 +14,8 @@
 //
 // 商会のもう1つの役割「情報を買う」は regions.js の buyRegionInfo で、
 // 朝の商会画面（morning.js）から使う。
-// （「条件は揃っているのに未入手の情報を買う」救済措置は、発見要素が
-// 未実装のため今回は入れていない。）
+// ④「重要な情報を買う」（条件を満たした地域限定イベントの報酬を買う救済）は
+// region-events.js が担当し、このファイルのリスト描画から呼ばれる。
 
 // ===== 候補とマスターの対応 =====
 
@@ -220,6 +220,11 @@ container.appendChild(buildCommerceRow(entry));
 // 装飾品の購入欄（decorations.js が描く）
 if (typeof renderDecorationCommerceList === "function") {
 renderDecorationCommerceList();
+}
+
+// ④「重要な情報を買う」の購入欄（region-events.js が描く）
+if (typeof renderRegionEventCommerceList === "function") {
+renderRegionEventCommerceList();
 }
 }
 

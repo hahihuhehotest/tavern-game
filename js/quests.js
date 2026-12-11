@@ -1617,6 +1617,29 @@ const outcome = rollQuestEventOutcome();
 active.roadPoints += outcome.points;
 active.infoPoints += outcome.points;
 
+// 地域限定イベント（region-events.js）：行き先地域が一致し、発生条件を
+// 満たし、未入手のものは、通常イベントより重み付けで優先される。
+// 選ばれた場合は通常イベントの効果（道中評価・地方の調査）も従来どおり
+// 付いたうえで、限定イベントの文章と報酬入手が加わる（置き換えではない）
+const regionEvent =
+typeof chooseRegionEventForQuest === "function"
+? chooseRegionEventForQuest(active.quest)
+: null;
+const regionEventMaster = regionEvent
+? grantRegionEventReward(regionEvent)
+: null;
+const regionEventText =
+regionEvent && regionEventMaster
+? regionEvent.text +
+"（" +
+formatRegionEventRewardText(regionEvent) +
+"）"
+: "";
+
+if (regionEventText && typeof pushTelop === "function") {
+pushTelop(formatRegionEventRewardText(regionEvent));
+}
+
 // 地方の調査も少し進む（第4段階：regions.js）
 const regionGainText = applyQuestEventRegionGains(active.quest, outcome);
 
@@ -1624,7 +1647,9 @@ const adventurer = adventurers.find(function (a) {
 return a.id === active.adventurerId;
 });
 
-const eventText = getQuestEventText(active.quest.category, outcome.result);
+const eventText =
+getQuestEventText(active.quest.category, outcome.result) +
+(regionEventText ? "\n" + regionEventText : "");
 
 addLog(
 day +

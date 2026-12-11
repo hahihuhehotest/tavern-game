@@ -140,6 +140,7 @@ function buyRandomMaterial() {
     if (
       item.rarity <= SHOPPING_MAX_RARITY &&
       !item.commerceOnly &&
+      !item.eventOnly &&
       isItemUnlocked("ingredients", item.id) &&
       !isItemOwned("ingredients", item.id)
     ) {
@@ -154,6 +155,8 @@ function buyRandomMaterial() {
   seasonings.forEach(function (item) {
     if (
       item.rarity <= SHOPPING_MAX_RARITY &&
+      !item.commerceOnly &&
+      !item.eventOnly &&
       isItemUnlocked("seasonings", item.id) &&
       !isItemOwned("seasonings", item.id)
     ) {
@@ -170,6 +173,7 @@ function buyRandomMaterial() {
     if (
       rarity <= SHOPPING_MAX_RARITY &&
       !item.commerceOnly &&
+      !item.eventOnly &&
       isItemUnlocked("drinks", item.id) &&
       !isItemOwned("drinks", item.id)
     ) {
@@ -249,17 +253,34 @@ function renderMarketOptions() {
 
 // ===== 市場：噂話 =====
 
-// 噂話のヒント文を作る。対象は、商会の少しレアな食材・酒（commerceOnly）の
-// うち、まだ持っていないもの。解放条件の種類ごとに、config の
-// MARKET_RUMOR_TEXTS のテンプレートへ、品物の名前・地方名・場所名を
-// 差し込む（条件の数値そのものは言わない）。
-// 対象が無ければ null
+// 噂話のヒント文を作る。候補は2種類：
+// ①商会の少しレアな食材・酒（commerceOnly）のうち、まだ持っていないもの。
+//   解放条件の種類ごとに、config の MARKET_RUMOR_TEXTS のテンプレートへ、
+//   品物の名前・地方名・場所名を差し込む（条件の数値そのものは言わない）。
+// ②地域限定イベント（region-events.js）のうち、未入手のもの。
+//   地域・場所のヒントだけを言い、発生条件の数字は出さない。
+// 両方の候補があるときは MARKET_RUMOR_REGION_EVENT_CHANCE の確率で②、
+// それ以外は①。対象が無ければ null
 function buildMarketRumorText() {
   const unowned = getCommerceEntries().filter(function (entry) {
     return !isItemOwned(commerceStateKind(entry), entry.id);
   });
+  const regionEvents =
+    typeof getUnobtainedRegionEvents === "function"
+      ? getUnobtainedRegionEvents()
+      : [];
 
-  if (unowned.length === 0) return null;
+  if (unowned.length === 0 && regionEvents.length === 0) return null;
+
+  const useRegionEvent =
+    regionEvents.length > 0 &&
+    (unowned.length === 0 ||
+      Math.random() < MARKET_RUMOR_REGION_EVENT_CHANCE);
+
+  if (useRegionEvent) {
+    const rumor = buildRegionEventRumor(pickRandom(regionEvents));
+    return { entry: null, event: rumor.event, name: rumor.name, text: rumor.text };
+  }
 
   const entry = pickRandom(unowned);
   const master = getCommerceMasterItem(entry);
@@ -287,7 +308,7 @@ function buildMarketRumorText() {
     .split("{place}")
     .join(place || "");
 
-  return { entry: entry, name: name, text: text };
+  return { entry: entry, event: null, name: name, text: text };
 }
 
 // 市場の「噂話を聞く」の中身（chooseMarketOption から呼ばれる）。
@@ -297,7 +318,7 @@ function listenToMarketRumor() {
   const rumor = buildMarketRumorText();
 
   if (rumor === null) {
-    return "市場で噂話を聞いたが、目新しい噂は聞けなかった。（少しレアな食材・酒は、もうすべて持っている）";
+    return "市場で噂話を聞いたが、目新しい噂は聞けなかった。（手がかりのある品は、もうすべて持っている）";
   }
 
   pushTelop("噂話で「" + rumor.name + "」の手がかりを聞いた");

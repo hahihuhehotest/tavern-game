@@ -20,6 +20,8 @@
 //   knownUnlockedAreas：解放済みとして把握している地方の一覧
 //                  （新規解放の通知に使う。解放自体は regionProgress から
 //                  導出する。regions.js の checkRegionUnlocks が更新する）
+//   regionEventRewards：入手済みの地域限定イベントIDの一覧
+//                  （region-events.js が管理する。再発生・再購入を防ぐ）
 //   knownUnlockedPlaces：見つけたとして把握している「条件つき場所」の一覧
 //                  （"地方:番号" の文字列。発見の通知に使う。発見自体は
 //                  regionProgress から導出する。regions.js の
@@ -92,27 +94,35 @@ function isInitialOwnedDrink(id) {
 function createNewState() {
   const items = { ingredients: {}, seasonings: {}, drinks: {} };
 
-  // 商会専用（commerceOnly）の食材・酒は、最初は持っていない
-  // （商会で解放条件を満たして買うもの。特に酒は初期所持が "all" なので、
-  // ここで除外しないと最初から持っていることになってしまう）
+  // 商会専用（commerceOnly）と地域限定イベント専用（eventOnly）の品は、
+  // 最初は持っていない（商会やイベントで条件を満たして手に入れるもの。
+  // 特に酒は初期所持が "all" なので、ここで除外しないと最初から
+  // 持っていることになってしまう）
   ingredients.forEach(function (item) {
     items.ingredients[item.id] = {
       unlocked: true,
-      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY && !item.commerceOnly,
+      owned:
+        item.rarity <= INITIAL_OWNED_MAX_RARITY &&
+        !item.commerceOnly &&
+        !item.eventOnly,
     };
   });
 
   seasonings.forEach(function (item) {
     items.seasonings[item.id] = {
       unlocked: true,
-      owned: item.rarity <= INITIAL_OWNED_MAX_RARITY,
+      owned:
+        item.rarity <= INITIAL_OWNED_MAX_RARITY &&
+        !item.commerceOnly &&
+        !item.eventOnly,
     };
   });
 
   drinks.forEach(function (item) {
     items.drinks[item.id] = {
       unlocked: true,
-      owned: isInitialOwnedDrink(item.id) && !item.commerceOnly,
+      owned:
+        isInitialOwnedDrink(item.id) && !item.commerceOnly && !item.eventOnly,
     };
   });
 
@@ -154,6 +164,8 @@ function createNewState() {
     // regions.js の checkPlaceUnlocks が更新する。新しいゲームでは
     // まだ何も見つかっていない）
     knownUnlockedPlaces: [],
+    // 入手済みの地域限定イベント（region-events.js が管理する）
+    regionEventRewards: [],
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
     // （この関数は data-loader.js より先に読み込まれるので、ここでは生成しない）
@@ -409,6 +421,21 @@ function normalizeState(saved) {
     result.knownUnlockedPlaces = computeUnlockedPlaces(result.regionProgress);
   }
 
+  // 入手済みの地域限定イベント（無い古いセーブでは空にする。
+  // 文字列のIDだけを、重複なしで引き継ぐ）
+  result.regionEventRewards = [];
+  if (Array.isArray(s.regionEventRewards)) {
+    s.regionEventRewards.forEach(function (id) {
+      if (
+        typeof id === "string" &&
+        id !== "" &&
+        !result.regionEventRewards.includes(id)
+      ) {
+        result.regionEventRewards.push(id);
+      }
+    });
+  }
+
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
 
   // 旧セーブの移行（形式バージョン2、2026-12-11）：
@@ -661,7 +688,13 @@ function ensureOwnedStarters() {
 
     if (hasOwned) return;
 
-    const lowest = list.slice().sort(function (a, b) {
+    // 商会専用・イベント専用の品は、補充の対象にしない
+    const candidates = list.filter(function (item) {
+      return !item.commerceOnly && !item.eventOnly;
+    });
+    if (candidates.length === 0) return;
+
+    const lowest = candidates.slice().sort(function (a, b) {
       const ra = typeof a.rarity === "number" ? a.rarity : 0;
       const rb = typeof b.rarity === "number" ? b.rarity : 0;
       return ra - rb;
