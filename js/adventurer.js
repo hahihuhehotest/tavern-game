@@ -579,15 +579,11 @@ function advanceField(adventurer, field, amount) {
     return field.label + "は「" + valueName + "」だと確定した。";
   }
 
-  const display = getFieldDisplay(adventurer, field);
+  const value = getFieldValue(adventurer, field);
+  const display = getAbilityRevealDisplay(adventurer, field, value, after);
 
   if (after === 1) {
-    return (
-      field.label +
-      "について、" +
-      display +
-      "くらいの力がありそうだと分かった。"
-    );
+    return field.label + "は" + display + "とわかった。";
   }
 
   if (after === 2) {
@@ -595,9 +591,8 @@ function advanceField(adventurer, field, amount) {
       field.label +
       "について、" +
       (before === 0 ? "詳しく話を聞いた。" : "さらに話を聞いた。") +
-      "推定値が " +
       display +
-      " に絞られた。"
+      "とわかった。"
     );
   }
 

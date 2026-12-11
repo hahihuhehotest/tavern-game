@@ -172,14 +172,24 @@ function getFieldValue(adventurer, field) {
   return adventurer.personality[field.key];
 }
 
-// 段階1・2のときの能力値の範囲表示。
+// 能力値が属する段階（低／中／高）を返す。境界は config.js の ABILITY_TIERS。
+function getAbilityTier(value) {
+  for (let i = 0; i < ABILITY_TIERS.length; i++) {
+    if (value <= ABILITY_TIERS[i].max) {
+      return ABILITY_TIERS[i];
+    }
+  }
+  return ABILITY_TIERS[ABILITY_TIERS.length - 1];
+}
+
+// 段階1・2のときの能力値の推定範囲（下限・上限）。
 // 範囲の開始位置は「冒険者ID＋能力キー＋段階＋真値」から決定的に決める。
 // 以前は描き直しのたびに乱数で決め直していたため、同じ段階でも
 // 表示範囲が変わってしまうことがあった（例：「5〜7」→「4〜6」）。
 // 幅は段階仕様どおり（段階1＝4、段階2＝3）で、真値を含み、1〜10に収まる。
-function getAbilityRange(adventurer, field, value, stage) {
+function getAbilityRangeBounds(adventurer, field, value, stage) {
   if (stage >= 3) {
-    return String(value);
+    return { lower: value, upper: value };
   }
 
   const width = stage === 1 ? 4 : 3;
@@ -195,14 +205,44 @@ function getAbilityRange(adventurer, field, value, stage) {
 
   const lower = minStart + (hash % (maxStart - minStart + 1));
 
-  return lower + "〜" + (lower + width - 1);
+  return { lower: lower, upper: lower + width - 1 };
+}
+
+function getAbilityRange(adventurer, field, value, stage) {
+  if (stage >= 3) {
+    return String(value);
+  }
+
+  const bounds = getAbilityRangeBounds(adventurer, field, value, stage);
+  return bounds.lower + "〜" + bounds.upper;
+}
+
+// 能力が判明したときの文に使う表記（「中（4〜6）」の形）。
+// 段階1は段階の全範囲、段階2は決定論的な推定範囲を段階の範囲内に
+// 切り取ったもの（真値は必ず含まれる）。段階3は正確な値そのまま。
+function getAbilityRevealDisplay(adventurer, field, value, stage) {
+  if (stage >= 3) {
+    return String(value);
+  }
+
+  const tier = getAbilityTier(value);
+
+  if (stage === 1) {
+    return tier.label + "（" + tier.min + "〜" + tier.max + "）";
+  }
+
+  const bounds = getAbilityRangeBounds(adventurer, field, value, stage);
+  const lower = Math.max(bounds.lower, tier.min);
+  const upper = Math.min(bounds.upper, tier.max);
+
+  return tier.label + "（" + lower + "〜" + upper + "）";
 }
 
 function getPersonalityHint(value, field, stage) {
   const isBravery = field.key === "bravery";
 
   if (stage >= 3) {
-    return field.values[value] + "（確定）";
+    return field.values[value];
   }
 
   if (isBravery) {
@@ -228,13 +268,18 @@ function getFieldDisplay(adventurer, field) {
   const stage = knowledge[adventurer.id][field.key];
 
   if (stage === 0) {
-    return "不明";
+    return "？";
   }
 
   const value = getFieldValue(adventurer, field);
 
   if (field.key in adventurer.abilities) {
-    return getAbilityRange(adventurer, field, value, stage);
+    // 部分判明（段階1・2）は数値範囲ではなく段階名（低／中／高）で見せる。
+    // 完全判明（段階3）だけ正確な数値を出す。
+    if (stage >= 3) {
+      return String(value);
+    }
+    return getAbilityTier(value).label;
   }
 
   return getPersonalityHint(value, field, stage);
@@ -270,7 +315,7 @@ function renderAdventurerInfo(adventurer, container) {
   const personalityLine = document.createElement("p");
   personalityLine.textContent =
     "性格：" +
-    (personalityType !== null ? personalityType : "不明") +
+    (personalityType !== null ? personalityType : "？") +
     "（一人称：" +
     getFirstPerson(adventurer) +
     "）";

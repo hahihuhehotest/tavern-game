@@ -78,6 +78,14 @@ let FAVORITE_AVERAGE = 3.5;
 let STAGE_ADVANCE_NORMAL = 1;
 let STAGE_ADVANCE_FAVORITE = 2;
 
+// 能力値の段階表示（部分判明のときに、数値範囲ではなくこの段階名で見せる）
+// 判明文では「中（4〜6）とわかった」のように、段階名と範囲を併記する
+const ABILITY_TIERS = [
+  { label: "低", min: 1, max: 3 },
+  { label: "中", min: 4, max: 6 },
+  { label: "高", min: 7, max: 10 }
+];
+
 // 冒険者が来店したとき、好みを何項目ぶん話してくれるか（料理か酒のどちらかを、合計でこの数だけ）
 let HINT_COUNT = 1;
 
