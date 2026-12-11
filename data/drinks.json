@@ -484,5 +484,65 @@
     "acquisition": {
       "route": "event"
     }
+  },
+  {
+    "id": "drink_028",
+    "name": "鬼火酒",
+    "type": "米",
+    "alcohol": "高",
+    "smell": "芳醇",
+    "mouthfeel": "キレ",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "description": "火を吹くほど辛い酒",
+    "acquisition": {
+      "route": "backAlley"
+    }
+  },
+  {
+    "id": "drink_029",
+    "name": "狂犬エール",
+    "type": "麦",
+    "alcohol": "高",
+    "smell": "軽快",
+    "mouthfeel": "キレ",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "description": "泡が牙を剥くように弾け、喉の奥で唸るような苦みが暴れる酒",
+    "acquisition": {
+      "route": "backAlley"
+    }
+  },
+  {
+    "id": "drink_030",
+    "name": "血実酒",
+    "type": "果実",
+    "alcohol": "高",
+    "smell": "芳醇",
+    "mouthfeel": "コク",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "description": "熟れすぎて黒ずんだ果実の酒。甘い香りの下に、生臭い余韻が潜む",
+    "acquisition": {
+      "route": "backAlley"
+    }
+  },
+  {
+    "id": "drink_031",
+    "name": "蟲蜜の蒸留酒",
+    "type": "その他",
+    "alcohol": "高",
+    "smell": "繊細",
+    "mouthfeel": "ピュア",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "description": "得体の知れない蜜を蒸留した酒。澄んでいるのに、飲むと耳鳴りがする",
+    "acquisition": {
+      "route": "backAlley"
+    }
   }
 ]
