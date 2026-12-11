@@ -472,16 +472,26 @@ label {
 /* ---------- 冒険者一覧の表（情報ビュー） ---------- */
 .roster-toggle-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin: 8px 0;
 }
-/* 名前プルダウン：切替ボタンの横に置き、残りの幅を使う（スマホでも1行に収める） */
+/* 切替ボタン3つ（能力／料理の好み／酒の好み）は少し小さめにして、
+   名前プルダウンとスマホ幅でも1行に収める */
+.roster-toggle-bar button {
+  flex: 0 1 auto;
+  margin: 0;
+  padding: 10px 7px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* 名前プルダウン：切替ボタンの横に置き、残りの幅を使う */
 .roster-toggle-bar .roster-name-select {
-  flex: 1 1 auto;
+  flex: 1 1 120px;
   width: auto;
   min-width: 0;
-  margin: 4px;
+  margin: 0;
   padding: 10px 8px;
 }
 .roster-toggle-bar button.active {
@@ -520,14 +530,14 @@ label {
 .roster-table tr.roster-selected td {
   background: rgba(232, 163, 61, 0.22);
 }
-/* 好みの表は9列あるため、列幅を固定して詰めて表示する（スマホ幅で横スクロールさせない） */
+/* 好みの表は料理／酒で分けた5列。列幅だけ固定し、
+   文字は通常の表サイズ（.roster-table）のままにする */
 .roster-pref-table {
   table-layout: fixed;
-  font-size: 12px;
 }
 .roster-pref-table th,
 .roster-pref-table td {
-  padding: 3px 1px;
+  padding: 5px 4px;
 }
 .roster-pref-table td {
   text-align: center;
@@ -535,7 +545,6 @@ label {
 }
 .roster-pref-table td.roster-name {
   text-align: left;
-  font-size: 13px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -543,13 +552,14 @@ label {
 .roster-pref-values {
   display: flex;
   justify-content: center;
-  gap: 3px;
+  gap: 8px;
   white-space: nowrap;
+  line-height: 1.5;
 }
 .roster-pref-value {
   display: inline-block;
   white-space: nowrap;
-  padding: 0 1px;
+  padding: 1px 3px;
   border-radius: 2px;
 }
 
@@ -671,20 +681,15 @@ label {
   .roster-table td {
     padding: 3px 2px;
   }
-  .roster-pref-table {
-    font-size: 9px;
-  }
+  /* 好み表も通常の表サイズ（12px）のまま。詰めるのは余白だけ */
   .roster-pref-table th,
   .roster-pref-table td {
-    padding: 2px 0;
-  }
-  .roster-pref-table td.roster-name {
-    font-size: 11px;
+    padding: 4px 2px;
   }
   .roster-pref-values {
-    gap: 1px;
+    gap: 6px;
   }
   .roster-pref-value {
-    padding: 0;
+    padding: 1px 2px;
   }
 }
