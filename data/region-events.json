@@ -1,0 +1,46 @@
+[
+  {
+    "id": "natural_sea_salt_event",
+    "area": "南",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 1,
+        "min": 70
+      },
+      {
+        "type": "areaInfo",
+        "area": "南",
+        "min": 70
+      }
+    ],
+    "text": "入り江の砂浜で、潮が引いた岩場に真っ白な塩の結晶がびっしりと付いているのを見つけた。舐めてみると、まろやかな甘みのある天然海塩だった。",
+    "rumorText": "南の入り江の砂浜あたりで、珍しい塩が採れるらしいぞ。あの辺りをよく知るようになると、見つけられるかもな。",
+    "reward": {
+      "kind": "seasoning",
+      "id": "natural_sea_salt"
+    },
+    "price": 1500
+  },
+  {
+    "id": "sea_breeze_herb_event",
+    "area": "南東",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "areaInfo",
+        "area": "南東",
+        "min": 30
+      }
+    ],
+    "text": "上陸の浜辺で、潮風に揺れる青い葉の群生を見つけた。爽やかな香りの潮風ハーブで、料理の香り付けに使えそうだ。",
+    "rumorText": "南東の上陸の浜辺あたりで、爽やかな香りのする葉が採れるらしいぞ。この辺りのことをよく知ると、見つけられるかもな。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "sea_breeze_herb"
+    },
+    "price": 600
+  }
+]
