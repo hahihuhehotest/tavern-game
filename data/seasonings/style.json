@@ -88,5 +88,17 @@
     "acquisition": {
       "route": "event"
     }
+  },
+  {
+    "id": "style_009",
+    "name": "蟲惑粉",
+    "rarity": 4,
+    "value": "avant_garde",
+    "food_text": "蟲惑粉の",
+    "description": "耳の奥で羽音がする気がする粉末。香りは甘く、後味だけが異様に辛い",
+    "fixedTag": "スパイシー",
+    "acquisition": {
+      "route": "backAlley"
+    }
   }
 ]

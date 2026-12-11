@@ -90,5 +90,29 @@
     "acquisition": {
       "route": "commerce"
     }
+  },
+  {
+    "id": "taste_008",
+    "name": "臓腑蜜",
+    "rarity": 4,
+    "value": "heavy",
+    "food_text": "臓腑蜜の",
+    "description": "獣の臓腑を煮詰めたような、黒く重い甘み。口に残る鉄の味が消えない",
+    "fixedTag": "珍味",
+    "acquisition": {
+      "route": "backAlley"
+    }
+  },
+  {
+    "id": "taste_009",
+    "name": "酸牙酢",
+    "rarity": 3,
+    "value": "light",
+    "food_text": "酸牙酢の",
+    "description": "牙を溶かすと噂されるほど鋭い酸味の酢。舌先が痺れて疼く",
+    "fixedTag": "酸味",
+    "acquisition": {
+      "route": "backAlley"
+    }
   }
 ]

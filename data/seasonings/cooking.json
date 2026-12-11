@@ -88,5 +88,29 @@
     "acquisition": {
       "route": "event"
     }
+  },
+  {
+    "id": "cooking_009",
+    "name": "斬り裂きワサビ",
+    "rarity": 4,
+    "value": "raw",
+    "food_text": "斬り裂きワサビの",
+    "description": "刃物で切り裂かれたような刺激のワサビ",
+    "fixedTag": "激辛",
+    "acquisition": {
+      "route": "backAlley"
+    }
+  },
+  {
+    "id": "cooking_010",
+    "name": "死灰の燻塩",
+    "rarity": 3,
+    "value": "grill",
+    "food_text": "死灰の燻塩の",
+    "description": "燃え尽きた骨のような灰色の塩。焼くほどに焦げた匂いが濃くなる",
+    "fixedTag": "焦げ",
+    "acquisition": {
+      "route": "backAlley"
+    }
   }
 ]
