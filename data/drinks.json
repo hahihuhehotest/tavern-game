@@ -8,7 +8,10 @@
     "mouthfeel": "キレ",
     "rarity": 2,
     "cost": 100,
-    "profit": 15
+    "profit": 15,
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "forest_berry_wine",
@@ -19,7 +22,10 @@
     "mouthfeel": "ツヤ",
     "rarity": 4,
     "cost": 300,
-    "profit": 50
+    "profit": 50,
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "mountain_spring_water",
@@ -30,7 +36,10 @@
     "mouthfeel": "ピュア",
     "rarity": 1,
     "cost": 30,
-    "profit": 5
+    "profit": 5,
+    "acquisition": {
+      "route": "initial"
+    }
   },
   {
     "id": "rice_sake",
@@ -41,7 +50,12 @@
     "mouthfeel": "コク",
     "rarity": 3,
     "cost": 200,
-    "profit": 30
+    "profit": 30,
+    "acquisition": {
+      "route": "market",
+      "area": "中央",
+      "minInfo": 60
+    }
   },
   {
     "id": "sun_honey_fruit_wine",
@@ -53,7 +67,9 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
-    "commerceOnly": true
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "stardust_spirit",
@@ -65,7 +81,9 @@
     "rarity": 5,
     "cost": 500,
     "profit": 75,
-    "commerceOnly": true
+    "acquisition": {
+      "route": "commerce"
+    }
   },
   {
     "id": "elder_hidden_sake",
@@ -77,6 +95,394 @@
     "rarity": 5,
     "cost": 500,
     "profit": 75,
-    "commerceOnly": true
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_001",
+    "name": "林檎酒",
+    "type": "果実",
+    "alcohol": "低",
+    "smell": "軽快",
+    "mouthfeel": "キレ",
+    "rarity": 2,
+    "cost": 100,
+    "profit": 15,
+    "acquisition": {
+      "route": "initial"
+    }
+  },
+  {
+    "id": "drink_002",
+    "name": "薄麦酒",
+    "type": "麦",
+    "alcohol": "低",
+    "smell": "軽快",
+    "mouthfeel": "キレ",
+    "rarity": 1,
+    "cost": 30,
+    "profit": 5,
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_003",
+    "name": "濁り酒",
+    "type": "米",
+    "alcohol": "低",
+    "smell": "穏やか",
+    "mouthfeel": "ツヤ",
+    "rarity": 2,
+    "cost": 100,
+    "profit": 15,
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_004",
+    "name": "木の実水",
+    "type": "その他",
+    "alcohol": "なし",
+    "smell": "穏やか",
+    "mouthfeel": "ピュア",
+    "rarity": 1,
+    "cost": 30,
+    "profit": 5,
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_005",
+    "name": "雪解け清酒",
+    "type": "米",
+    "alcohol": "普通",
+    "smell": "繊細",
+    "mouthfeel": "ピュア",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "market",
+      "area": "北",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "drink_006",
+    "name": "湿地の濁り酒",
+    "type": "米",
+    "alcohol": "低",
+    "smell": "穏やか",
+    "mouthfeel": "コク",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "market",
+      "area": "西",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "drink_007",
+    "name": "林の果実酒",
+    "type": "果実",
+    "alcohol": "低",
+    "smell": "芳醇",
+    "mouthfeel": "ツヤ",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "market",
+      "area": "東",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "drink_008",
+    "name": "密林の麦酒",
+    "type": "麦",
+    "alcohol": "普通",
+    "smell": "芳醇",
+    "mouthfeel": "コク",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "market",
+      "area": "南西",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "drink_009",
+    "name": "噴煙エール",
+    "type": "麦",
+    "alcohol": "高",
+    "smell": "芳醇",
+    "mouthfeel": "コク",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_010",
+    "name": "雪稜の麦酒",
+    "type": "麦",
+    "alcohol": "普通",
+    "smell": "軽快",
+    "mouthfeel": "キレ",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_011",
+    "name": "氷河湖の清酒",
+    "type": "米",
+    "alcohol": "普通",
+    "smell": "繊細",
+    "mouthfeel": "ピュア",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_012",
+    "name": "雪原の麦酒",
+    "type": "麦",
+    "alcohol": "低",
+    "smell": "穏やか",
+    "mouthfeel": "コク",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_013",
+    "name": "霜夜の蒸留酒",
+    "type": "その他",
+    "alcohol": "高",
+    "smell": "繊細",
+    "mouthfeel": "ピュア",
+    "rarity": 5,
+    "cost": 500,
+    "profit": 75,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_014",
+    "name": "灰の麦酒",
+    "type": "麦",
+    "alcohol": "普通",
+    "smell": "芳醇",
+    "mouthfeel": "コク",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_015",
+    "name": "温泉の米酒",
+    "type": "米",
+    "alcohol": "低",
+    "smell": "穏やか",
+    "mouthfeel": "ツヤ",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_016",
+    "name": "毒霧の蒸留酒",
+    "type": "その他",
+    "alcohol": "高",
+    "smell": "繊細",
+    "mouthfeel": "キレ",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_017",
+    "name": "葦原の果実酒",
+    "type": "果実",
+    "alcohol": "低",
+    "smell": "芳醇",
+    "mouthfeel": "ツヤ",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_018",
+    "name": "花畑の蜂蜜酒",
+    "type": "その他",
+    "alcohol": "低",
+    "smell": "芳醇",
+    "mouthfeel": "ツヤ",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_019",
+    "name": "朝露の果実酒",
+    "type": "果実",
+    "alcohol": "低",
+    "smell": "軽快",
+    "mouthfeel": "ツヤ",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_020",
+    "name": "源流の清酒",
+    "type": "米",
+    "alcohol": "普通",
+    "smell": "繊細",
+    "mouthfeel": "キレ",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_021",
+    "name": "常夏の蜜酒",
+    "type": "果実",
+    "alcohol": "普通",
+    "smell": "芳醇",
+    "mouthfeel": "コク",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_022",
+    "name": "大空洞の蒸留酒",
+    "type": "その他",
+    "alcohol": "高",
+    "smell": "芳醇",
+    "mouthfeel": "コク",
+    "rarity": 5,
+    "cost": 500,
+    "profit": 75,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_023",
+    "name": "白砂の果実酒",
+    "type": "果実",
+    "alcohol": "低",
+    "smell": "軽快",
+    "mouthfeel": "ツヤ",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_024",
+    "name": "離れ小島の米酒",
+    "type": "米",
+    "alcohol": "普通",
+    "smell": "穏やか",
+    "mouthfeel": "ピュア",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_025",
+    "name": "白波の麦酒",
+    "type": "麦",
+    "alcohol": "普通",
+    "smell": "軽快",
+    "mouthfeel": "キレ",
+    "rarity": 3,
+    "cost": 200,
+    "profit": 30,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_026",
+    "name": "珊瑚の果実酒",
+    "type": "果実",
+    "alcohol": "低",
+    "smell": "芳醇",
+    "mouthfeel": "ツヤ",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_027",
+    "name": "風の平野の蒸留酒",
+    "type": "その他",
+    "alcohol": "普通",
+    "smell": "軽快",
+    "mouthfeel": "ピュア",
+    "rarity": 4,
+    "cost": 300,
+    "profit": 50,
+    "acquisition": {
+      "route": "event"
+    }
   }
 ]

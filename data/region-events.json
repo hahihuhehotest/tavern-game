@@ -1,5 +1,1121 @@
 [
   {
+    "id": "meat_008_event",
+    "area": "北西",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "雪稜の山並みで雪稜の山羊肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_008"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_010_event",
+    "area": "北西",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "雪稜の山並みで雪稜の麦を見つけた。持ち帰って醸造してもらうと、雪稜の麦酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_010",
+      "rawMaterial": "雪稜の麦"
+    },
+    "price": 600
+  },
+  {
+    "id": "cooking_008_event",
+    "area": "北西",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "氷河の谷で氷河の雫ハーブを手に入れた。調味料に加わった。",
+    "reward": {
+      "kind": "seasoning",
+      "id": "cooking_008"
+    },
+    "price": 1000
+  },
+  {
+    "id": "grain_007_event",
+    "area": "北西",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "吹雪の峠で吹雪の冬麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_007"
+    },
+    "price": 1000
+  },
+  {
+    "id": "meat_009_event",
+    "area": "北西",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "氷瀑の崖で雪嶺の巨熊の肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_009"
+    },
+    "price": 1500
+  },
+  {
+    "id": "vegetable_007_event",
+    "area": "北西",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "万年雪の斜面で万年雪の芽を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_007"
+    },
+    "price": 1500
+  },
+  {
+    "id": "fish_009_event",
+    "area": "北西",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "氷河の湖で氷河湖の銀鱒を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_009"
+    },
+    "price": 1500
+  },
+  {
+    "id": "drink_011_event",
+    "area": "北西",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北西",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "氷河の湖で氷河湖の酒米を見つけた。持ち帰って醸造してもらうと、氷河湖の清酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_011",
+      "rawMaterial": "氷河湖の酒米"
+    },
+    "price": 1000
+  },
+  {
+    "id": "meat_010_event",
+    "area": "北",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "白銀の雪原で雪原の白兎を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_010"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_012_event",
+    "area": "北",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "白銀の雪原で雪原の麦を見つけた。持ち帰って醸造してもらうと、雪原の麦酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_012",
+      "rawMaterial": "雪原の麦"
+    },
+    "price": 600
+  },
+  {
+    "id": "fish_010_event",
+    "area": "北",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "凍れる湖で凍湖の大鱒を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_010"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_008_event",
+    "area": "北",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "雪庇の斜面で雪庇の冬菜を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_008"
+    },
+    "price": 600
+  },
+  {
+    "id": "meat_011_event",
+    "area": "北",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "雪煙の尾根で雪煙の白狼肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_011"
+    },
+    "price": 1500
+  },
+  {
+    "id": "grain_008_event",
+    "area": "北",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "静寂の雪原で静寂の雪小麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_008"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_009_event",
+    "area": "北",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "霜の平原で霜の甘根を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_009"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_013_event",
+    "area": "北",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "霜の平原で霜夜の実を見つけた。持ち帰って醸造してもらうと、霜夜の蒸留酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_013",
+      "rawMaterial": "霜夜の実"
+    },
+    "price": 1500
+  },
+  {
+    "id": "grain_009_event",
+    "area": "北東",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "噴煙の麓で噴煙の黒麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_009"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_014_event",
+    "area": "北東",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "噴煙の麓で灰色の麦を見つけた。持ち帰って醸造してもらうと、灰の麦酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_014",
+      "rawMaterial": "灰色の麦"
+    },
+    "price": 600
+  },
+  {
+    "id": "fish_011_event",
+    "area": "北東",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "溶岩の河原で溶岩の岩魚を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_011"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_010_event",
+    "area": "北東",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "火口の縁で火口の赤唐辛子を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_010"
+    },
+    "price": 1000
+  },
+  {
+    "id": "grain_010_event",
+    "area": "北東",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "黒土の丘陵で黒土の麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_010"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_011_event",
+    "area": "北東",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "温泉の谷で温泉の若菜を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_011"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_015_event",
+    "area": "北東",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "温泉の谷で温泉の酒米を見つけた。持ち帰って醸造してもらうと、温泉の米酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_015",
+      "rawMaterial": "温泉の酒米"
+    },
+    "price": 1000
+  },
+  {
+    "id": "meat_012_event",
+    "area": "北東",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北東",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "灰の平原で炎角獣の肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_012"
+    },
+    "price": 1500
+  },
+  {
+    "id": "fish_012_event",
+    "area": "西",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "毒霧の沼で毒霧の沼魚を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_012"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_016_event",
+    "area": "西",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "毒霧の沼で毒霧の薬草を見つけた。持ち帰って醸造してもらうと、毒霧の蒸留酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_016",
+      "rawMaterial": "毒霧の薬草"
+    },
+    "price": 600
+  },
+  {
+    "id": "grain_011_event",
+    "area": "西",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "瘴気の湿地で瘴気の湿地米を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_011"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_012_event",
+    "area": "西",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "深泥の沼で深泥の蓮根を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_012"
+    },
+    "price": 600
+  },
+  {
+    "id": "style_008_event",
+    "area": "西",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "毒花の湿原で毒花のエキスを手に入れた。調味料に加わった。",
+    "reward": {
+      "kind": "seasoning",
+      "id": "style_008"
+    },
+    "price": 1500
+  },
+  {
+    "id": "fish_013_event",
+    "area": "西",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "腐水の湖で腐水湖の黒魚を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_013"
+    },
+    "price": 1000
+  },
+  {
+    "id": "meat_013_event",
+    "area": "西",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "葦原の水辺で葦原の水鳥肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_013"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_017_event",
+    "area": "西",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "西",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "葦原の水辺で葦原の果実を見つけた。持ち帰って醸造してもらうと、葦原の果実酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_017",
+      "rawMaterial": "葦原の果実"
+    },
+    "price": 1000
+  },
+  {
+    "id": "meat_014_event",
+    "area": "中央",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "緑の丘陵で丘陵の野豚肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_014"
+    },
+    "price": 600
+  },
+  {
+    "id": "grain_012_event",
+    "area": "中央",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "なだらかな尾根で尾根の小麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_012"
+    },
+    "price": 600
+  },
+  {
+    "id": "meat_015_event",
+    "area": "中央",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "岩丘の原で岩丘の山羊肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_015"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_013_event",
+    "area": "中央",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "花畑の谷で花畑の蜜菜を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_013"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_018_event",
+    "area": "中央",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "花畑の谷で花畑の蜂蜜を見つけた。持ち帰って醸造してもらうと、花畑の蜂蜜酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_018",
+      "rawMaterial": "花畑の蜂蜜"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_014_event",
+    "area": "中央",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "見晴らしの丘で丘の甘果を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_014"
+    },
+    "price": 1000
+  },
+  {
+    "id": "grain_013_event",
+    "area": "中央",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "雲の届く丘で古竜の麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_013"
+    },
+    "price": 1500
+  },
+  {
+    "id": "meat_002_event",
+    "area": "中央",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "雲の届く丘で竜の尾を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_002"
+    },
+    "price": 1000
+  },
+  {
+    "id": "meat_016_event",
+    "area": "東",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "朝露の森で巨猪の肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_016"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_019_event",
+    "area": "東",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "朝露の森で朝露の果実を見つけた。持ち帰って醸造してもらうと、朝露の果実酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_019",
+      "rawMaterial": "朝露の果実"
+    },
+    "price": 600
+  },
+  {
+    "id": "meat_017_event",
+    "area": "東",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "せせらぎの河原でせせらぎの水鳥肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_017"
+    },
+    "price": 600
+  },
+  {
+    "id": "grain_014_event",
+    "area": "東",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "木漏れ日の林で木漏れ日の小麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_014"
+    },
+    "price": 600
+  },
+  {
+    "id": "vegetable_002_event",
+    "area": "東",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "苔むした岩場で月光草を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_002"
+    },
+    "price": 1000
+  },
+  {
+    "id": "grain_015_event",
+    "area": "東",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "大樹の根元で大樹の根元米を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_015"
+    },
+    "price": 1000
+  },
+  {
+    "id": "fish_014_event",
+    "area": "東",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "清流の源流で清流の源流魚を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_014"
+    },
+    "price": 1500
+  },
+  {
+    "id": "drink_020_event",
+    "area": "東",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "清流の源流で源流の酒米を見つけた。持ち帰って醸造してもらうと、源流の清酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_020",
+      "rawMaterial": "源流の酒米"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_015_event",
+    "area": "南西",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "常夏の密林で常夏の蜜果を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_015"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_021_event",
+    "area": "南西",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "常夏の密林で常夏の蜜を見つけた。持ち帰って醸造してもらうと、常夏の蜜酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_021",
+      "rawMaterial": "常夏の蜜"
+    },
+    "price": 1000
+  },
+  {
+    "id": "grain_016_event",
+    "area": "南西",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "巨樹の森で巨樹の森の赤米を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_016"
+    },
+    "price": 1000
+  },
+  {
+    "id": "fish_015_event",
+    "area": "南西",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "鍾乳の洞穴で鍾乳の洞魚を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_015"
+    },
+    "price": 1000
+  },
+  {
+    "id": "fish_016_event",
+    "area": "南西",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "滝壺の淵で滝壺の大鰻を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_016"
+    },
+    "price": 1000
+  },
+  {
+    "id": "meat_018_event",
+    "area": "南西",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "蔓の絡まる崖で蔓崖の山羊肉を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "meat_018"
+    },
+    "price": 1000
+  },
+  {
+    "id": "grain_017_event",
+    "area": "南西",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "大空洞で大空洞の黒米を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_017"
+    },
+    "price": 1500
+  },
+  {
+    "id": "drink_022_event",
+    "area": "南西",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "大空洞で大空洞の光茸を見つけた。持ち帰って醸造してもらうと、大空洞の蒸留酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_022",
+      "rawMaterial": "大空洞の光茸"
+    },
+    "price": 1500
+  },
+  {
+    "id": "fish_017_event",
+    "area": "南",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "白砂の浜で白砂の貝を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_017"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_023_event",
+    "area": "南",
+    "placeIndex": 0,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 0,
+        "min": 50
+      }
+    ],
+    "text": "白砂の浜で白砂の果実を見つけた。持ち帰って醸造してもらうと、白砂の果実酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_023",
+      "rawMaterial": "白砂の果実"
+    },
+    "price": 600
+  },
+  {
     "id": "natural_sea_salt_event",
     "area": "南",
     "placeIndex": 1,
@@ -25,6 +1141,102 @@
     "price": 1500
   },
   {
+    "id": "grain_018_event",
+    "area": "南",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "浮かぶ小島で小島の麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_018"
+    },
+    "price": 600
+  },
+  {
+    "id": "fish_018_event",
+    "area": "南",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "潮だまりで潮だまりの小魚を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_018"
+    },
+    "price": 1000
+  },
+  {
+    "id": "vegetable_016_event",
+    "area": "南",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "椰子の浜辺で椰子の実を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "vegetable_016"
+    },
+    "price": 1000
+  },
+  {
+    "id": "fish_019_event",
+    "area": "南",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "離れ小島で深海の月魚を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_019"
+    },
+    "price": 1500
+  },
+  {
+    "id": "drink_024_event",
+    "area": "南",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "離れ小島で離れ小島の酒米を見つけた。持ち帰って醸造してもらうと、離れ小島の米酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_024",
+      "rawMaterial": "離れ小島の酒米"
+    },
+    "price": 1000
+  },
+  {
     "id": "sea_breeze_herb_event",
     "area": "南東",
     "placeIndex": 0,
@@ -42,5 +1254,103 @@
       "id": "sea_breeze_herb"
     },
     "price": 600
+  },
+  {
+    "id": "drink_025_event",
+    "area": "南東",
+    "placeIndex": 1,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南東",
+        "placeIndex": 1,
+        "min": 50
+      }
+    ],
+    "text": "白波の岬で白波の麦を見つけた。持ち帰って醸造してもらうと、白波の麦酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_025",
+      "rawMaterial": "白波の麦"
+    },
+    "price": 600
+  },
+  {
+    "id": "grain_019_event",
+    "area": "南東",
+    "placeIndex": 2,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南東",
+        "placeIndex": 2,
+        "min": 50
+      }
+    ],
+    "text": "貝殻の砂浜で貝殻浜の麦を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "grain_019"
+    },
+    "price": 600
+  },
+  {
+    "id": "fish_020_event",
+    "area": "南東",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南東",
+        "placeIndex": 3,
+        "min": 70
+      }
+    ],
+    "text": "干潟で干潟の蟹を見つけた。酒場の食材に加わった。",
+    "reward": {
+      "kind": "ingredient",
+      "id": "fish_020"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_026_event",
+    "area": "南東",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南東",
+        "placeIndex": 4,
+        "min": 70
+      }
+    ],
+    "text": "珊瑚の浅瀬で珊瑚の果実を見つけた。持ち帰って醸造してもらうと、珊瑚の果実酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_026",
+      "rawMaterial": "珊瑚の果実"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_027_event",
+    "area": "南東",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南東",
+        "placeIndex": 5,
+        "min": 70
+      }
+    ],
+    "text": "風の平野で風の平野の薬草を見つけた。持ち帰って醸造してもらうと、風の平野の蒸留酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_027",
+      "rawMaterial": "風の平野の薬草"
+    },
+    "price": 1000
   }
 ]

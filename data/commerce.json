@@ -1,1 +1,292 @@
-[{"condition":{"area":"南","min":70,"type":"areaInfo"},"conditionText":"南の情報度が70%以上","id":"great_tree_fruit","kind":"ingredient","name":"大樹の実","price":800},{"condition":{"area":"北","min":50,"placeIndex":0,"type":"placeSurvey"},"conditionText":"北「白銀の雪原」の調査度が50%以上","id":"silver_wool_meat","kind":"ingredient","name":"銀毛羊の肉","price":900},{"condition":{"area":"東","min":30,"type":"development"},"conditionText":"東の開拓度が30%以上","id":"rainbow_scale_fish","kind":"ingredient","name":"虹鱗魚","price":850},{"condition":{"area":"西","min":50,"placeIndex":1,"type":"placeSurvey"},"conditionText":"西「瘴気の湿地」の調査度が50%以上","id":"sun_honey_fruit_wine","kind":"drink","name":"太陽蜜の果実酒","price":1000},{"condition":{"area":"中央","min":60,"type":"areaInfo"},"conditionText":"中央の情報度が60%以上","id":"stardust_spirit","kind":"drink","name":"星屑の蒸留酒","price":1500},{"condition":{"area":"北","min":40,"type":"development"},"conditionText":"北の開拓度が40%以上","id":"elder_hidden_sake","kind":"drink","name":"翁の秘蔵酒","price":1800}]
+[
+  {
+    "id": "meat_005",
+    "kind": "ingredient",
+    "name": "丘陵牛の肉",
+    "price": 500,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "fish_002",
+    "kind": "ingredient",
+    "name": "大マグロ",
+    "price": 500,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "grain_002",
+    "kind": "ingredient",
+    "name": "白銀米",
+    "price": 500,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "burst_chili",
+    "kind": "ingredient",
+    "name": "爆裂唐辛子",
+    "price": 900,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "taste_002",
+    "kind": "seasoning",
+    "name": "甘辛だれ",
+    "price": 300,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "cooking_002",
+    "kind": "seasoning",
+    "name": "骨出汁",
+    "price": 300,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "cooking_004",
+    "kind": "seasoning",
+    "name": "冷涼ハーブ",
+    "price": 300,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "cooking_003",
+    "kind": "seasoning",
+    "name": "赤ワインソース",
+    "price": 500,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "style_002",
+    "kind": "seasoning",
+    "name": "花塩",
+    "price": 500,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "fish_007",
+    "kind": "ingredient",
+    "name": "氷瀑の岩魚",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "北西",
+      "min": 30
+    },
+    "conditionText": "北西の情報度が30%以上"
+  },
+  {
+    "id": "style_007",
+    "kind": "seasoning",
+    "name": "雪山の香草塩",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "北西",
+      "min": 60
+    },
+    "conditionText": "北西の情報度が60%以上"
+  },
+  {
+    "condition": {
+      "area": "北",
+      "min": 50,
+      "placeIndex": 0,
+      "type": "placeSurvey"
+    },
+    "conditionText": "北「白銀の雪原」の調査度が50%以上",
+    "id": "silver_wool_meat",
+    "kind": "ingredient",
+    "name": "銀毛羊の肉",
+    "price": 900
+  },
+  {
+    "condition": {
+      "area": "北",
+      "min": 40,
+      "type": "development"
+    },
+    "conditionText": "北の開拓度が40%以上",
+    "id": "elder_hidden_sake",
+    "kind": "drink",
+    "name": "翁の秘蔵酒",
+    "price": 1800
+  },
+  {
+    "id": "grain_006",
+    "kind": "ingredient",
+    "name": "火山灰の麦",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "北東",
+      "min": 30
+    },
+    "conditionText": "北東の情報度が30%以上"
+  },
+  {
+    "id": "drink_009",
+    "kind": "drink",
+    "name": "噴煙エール",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "北東",
+      "min": 60
+    },
+    "conditionText": "北東の情報度が60%以上"
+  },
+  {
+    "id": "style_004",
+    "kind": "seasoning",
+    "name": "謎の発酵エキス",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "西",
+      "min": 30
+    },
+    "conditionText": "西の情報度が30%以上"
+  },
+  {
+    "condition": {
+      "area": "西",
+      "min": 50,
+      "placeIndex": 1,
+      "type": "placeSurvey"
+    },
+    "conditionText": "西「瘴気の湿地」の調査度が50%以上",
+    "id": "sun_honey_fruit_wine",
+    "kind": "drink",
+    "name": "太陽蜜の果実酒",
+    "price": 1000
+  },
+  {
+    "id": "meat_006",
+    "kind": "ingredient",
+    "name": "丘陵の巨角獣肉",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "中央",
+      "min": 30
+    },
+    "conditionText": "中央の情報度が30%以上"
+  },
+  {
+    "condition": {
+      "area": "中央",
+      "min": 60,
+      "type": "areaInfo"
+    },
+    "conditionText": "中央の情報度が60%以上",
+    "id": "stardust_spirit",
+    "kind": "drink",
+    "name": "星屑の蒸留酒",
+    "price": 1500
+  },
+  {
+    "condition": {
+      "area": "東",
+      "min": 30,
+      "type": "development"
+    },
+    "conditionText": "東の開拓度が30%以上",
+    "id": "rainbow_scale_fish",
+    "kind": "ingredient",
+    "name": "虹鱗魚",
+    "price": 850
+  },
+  {
+    "id": "forest_berry_wine",
+    "kind": "drink",
+    "name": "森の木苺酒",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "東",
+      "min": 60
+    },
+    "conditionText": "東の情報度が60%以上"
+  },
+  {
+    "id": "meat_007",
+    "kind": "ingredient",
+    "name": "密林の巨蜘蛛肉",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南西",
+      "min": 30
+    },
+    "conditionText": "南西の情報度が30%以上"
+  },
+  {
+    "id": "taste_006",
+    "kind": "seasoning",
+    "name": "黒蜜だれ",
+    "price": 900,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南西",
+      "min": 60
+    },
+    "conditionText": "南西の情報度が60%以上"
+  },
+  {
+    "condition": {
+      "area": "南",
+      "min": 70,
+      "type": "areaInfo"
+    },
+    "conditionText": "南の情報度が70%以上",
+    "id": "great_tree_fruit",
+    "kind": "ingredient",
+    "name": "大樹の実",
+    "price": 800
+  },
+  {
+    "id": "taste_007",
+    "kind": "seasoning",
+    "name": "珊瑚塩",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南",
+      "min": 60
+    },
+    "conditionText": "南の情報度が60%以上"
+  },
+  {
+    "id": "fish_008",
+    "kind": "ingredient",
+    "name": "潮騒の貝",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南東",
+      "min": 30
+    },
+    "conditionText": "南東の情報度が30%以上"
+  },
+  {
+    "id": "cooking_007",
+    "kind": "seasoning",
+    "name": "潮風出汁",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南東",
+      "min": 60
+    },
+    "conditionText": "南東の情報度が60%以上"
+  }
+]
