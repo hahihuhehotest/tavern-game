@@ -507,13 +507,24 @@ label {
   font-weight: bold;
   white-space: nowrap;
 }
-.roster-pref-table td {
-  text-align: left;
-  vertical-align: top;
+/* 好みの表は9列あるため、列幅を固定して詰めて表示する（スマホ幅で横スクロールさせない） */
+.roster-pref-table {
+  table-layout: fixed;
   font-size: 12px;
 }
+.roster-pref-table th,
+.roster-pref-table td {
+  padding: 3px 1px;
+  overflow-wrap: anywhere;
+}
+.roster-pref-table td {
+  text-align: center;
+  vertical-align: top;
+}
 .roster-pref-table td.roster-name {
+  text-align: left;
   font-size: 13px;
+  white-space: normal;
 }
 
 /* ---------- 記録（ログ）：夜の手帳 ---------- */
@@ -634,7 +645,14 @@ label {
   .roster-table td {
     padding: 3px 2px;
   }
+  .roster-pref-table {
+    font-size: 10px;
+  }
+  .roster-pref-table th,
   .roster-pref-table td {
+    padding: 2px 1px;
+  }
+  .roster-pref-table td.roster-name {
     font-size: 11px;
   }
 }
