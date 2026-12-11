@@ -1094,162 +1094,142 @@ function createRosterAbilityTable(list) {
   return table;
 }
 
-// 好みの表：名前／料理の好み／酒の好み／特殊な好み
+// 好みの表：名前／食材／濃さ／調理法／ｽﾀﾝｽ／種類／度数／香り／口当 の9列
+// 見出しは2段で、食材〜ｽﾀﾝｽの上に「料理の好み」、種類〜口当の上に「酒の好み」を結合表示する。
+// 軸名はスマホ幅に収まる短縮表記（ｽﾀﾝｽ・口当）。特殊な好みは来店カードの情報パネルでのみ表示する。
 // list は表示する冒険者の配列（ページネーションで絞った分）
+const ROSTER_PREF_AXIS_LABELS = {
+  dish: { main: "食材", richness: "濃さ", cooking: "調理法", style: "ｽﾀﾝｽ" },
+  drink: { type: "種類", alcohol: "度数", smell: "香り", mouthfeel: "口当" }
+};
+
 function createRosterPrefTable(list) {
   const table = document.createElement("table");
   table.className = "roster-table roster-pref-table";
 
-  const header = document.createElement("tr");
-  ["名前"]
-    .concat(
-      PREF_CATEGORY_NAMES.map(function(category) {
-        return PREF_CATEGORIES[category].heading;
-      })
-    )
-    .concat(["特殊な好み"])
-    .forEach(function(label) {
-      const th = document.createElement("th");
-      th.textContent = label;
-      header.appendChild(th);
-    });
-  table.appendChild(header);
+  // 列幅を固定し、スマホ幅でも横スクロールにならないようにする（名前14%＋軸8列で残りを等分）
+  const colgroup = document.createElement("colgroup");
+  const nameCol = document.createElement("col");
+  nameCol.style.width = "14%";
+  colgroup.appendChild(nameCol);
+  for (let i = 0; i < 8; i++) {
+    const col = document.createElement("col");
+    col.style.width = "10.75%";
+    colgroup.appendChild(col);
+  }
+  table.appendChild(colgroup);
 
+  const thead = document.createElement("thead");
+
+  // 見出し1段目：名前（2行分）＋料理の好み（4列結合）＋酒の好み（4列結合）
+  const groupHeader = document.createElement("tr");
+  const nameHeader = document.createElement("th");
+  nameHeader.rowSpan = 2;
+  nameHeader.textContent = "名前";
+  groupHeader.appendChild(nameHeader);
+  PREF_CATEGORY_NAMES.forEach(function(category) {
+    const th = document.createElement("th");
+    th.colSpan = Object.keys(PREF_CATEGORIES[category].values).length;
+    th.textContent = PREF_CATEGORIES[category].heading;
+    groupHeader.appendChild(th);
+  });
+  thead.appendChild(groupHeader);
+
+  // 見出し2段目：各軸名
+  const axisHeader = document.createElement("tr");
+  PREF_CATEGORY_NAMES.forEach(function(category) {
+    Object.keys(PREF_CATEGORIES[category].values).forEach(function(key) {
+      const th = document.createElement("th");
+      th.textContent = ROSTER_PREF_AXIS_LABELS[category][key];
+      axisHeader.appendChild(th);
+    });
+  });
+  thead.appendChild(axisHeader);
+  table.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
   list.forEach(function(adventurer) {
     const row = document.createElement("tr");
     row.appendChild(createRosterNameCell(adventurer));
 
     PREF_CATEGORY_NAMES.forEach(function(category) {
-      row.appendChild(createRosterPrefCell(adventurer, category));
+      Object.keys(PREF_CATEGORIES[category].values).forEach(function(key) {
+        row.appendChild(createRosterPrefCell(adventurer, category, key));
+      });
     });
 
-    row.appendChild(createRosterSpecialCell(adventurer));
-
-    table.appendChild(row);
+    tbody.appendChild(row);
   });
+  table.appendChild(tbody);
 
   return table;
 }
 
-// 好みの表の、料理／酒のセルを作る
-// 軸ごとに「判明している最も評価の高い値（評価）」を出し、
-// 判明している嫌いな値（負の評価）も併記する。未判明の軸は「？」。
-function createRosterPrefCell(adventurer, category) {
+// 好みの表の、軸1つ分のセルを作る
+// 「判明している最も評価の高い値と評価」（例：肉5）を出し、同点最高が複数あれば「・」で併記する。
+// 判明している嫌いな値（負の評価）があれば、改行して下の行に併記する。未判明の軸は「？」。
+function createRosterPrefCell(adventurer, category, key) {
   const info = PREF_CATEGORIES[category];
   const cell = document.createElement("td");
   const store = knowledge[adventurer.id]
     ? knowledge[adventurer.id][info.storeKey]
     : null;
+  const entry = store ? store[key] : null;
 
-  Object.keys(info.values).forEach(function(key) {
-    const line = document.createElement("div");
-    line.appendChild(
-      document.createTextNode(info.tableLabels[key] + "：")
-    );
+  let bestRating = null;
+  const bestValues = [];
+  const hated = [];
 
-    const entry = store ? store[key] : null;
-    let bestRating = null;
-    const bestValues = [];
-    const hated = [];
+  if (entry) {
+    info.values[key].forEach(function(value) {
+      const rating = entry[value];
+      if (typeof rating !== "number") return;
 
-    if (entry) {
-      info.values[key].forEach(function(value) {
-        const rating = entry[value];
-        if (typeof rating !== "number") return;
-
-        if (bestRating === null || rating > bestRating) {
-          bestRating = rating;
-          bestValues.length = 0;
-          bestValues.push(value);
-        } else if (rating === bestRating) {
-          bestValues.push(value);
-        }
-
-        if (rating < 0) {
-          hated.push({ value: value, rating: rating });
-        }
-      });
-    }
-
-    if (bestRating === null) {
-      line.appendChild(document.createTextNode("？"));
-    } else {
-      bestValues.forEach(function(value, index) {
-        if (index > 0) line.appendChild(document.createTextNode("・"));
-        const span = document.createElement("span");
-        span.className = getRatingClass(bestRating);
-        span.textContent = value + "（" + bestRating + "）";
-        line.appendChild(span);
-      });
-
-      // 最も評価の高い値として出したものは、嫌いな値の併記からは除く
-      const restHated = hated.filter(function(item) {
-        return !bestValues.includes(item.value);
-      });
-
-      if (restHated.length > 0) {
-        line.appendChild(document.createTextNode("　嫌い："));
-        restHated.forEach(function(item, index) {
-          if (index > 0) line.appendChild(document.createTextNode("・"));
-          const span = document.createElement("span");
-          span.className = getRatingClass(item.rating);
-          span.textContent = item.value + "（" + item.rating + "）";
-          line.appendChild(span);
-        });
+      if (bestRating === null || rating > bestRating) {
+        bestRating = rating;
+        bestValues.length = 0;
+        bestValues.push(value);
+      } else if (rating === bestRating) {
+        bestValues.push(value);
       }
-    }
 
-    cell.appendChild(line);
-  });
-
-  return cell;
-}
-
-// 好みの表の、特殊な好み（タグ）のセルを作る
-// 判明していれば好き／嫌いを出し、未判明なら「？」。
-function createRosterSpecialCell(adventurer) {
-  const cell = document.createElement("td");
-  const store = knowledge[adventurer.id]
-    ? knowledge[adventurer.id].specialPref
-    : null;
-
-  const loves = [];
-  const hates = [];
-
-  if (store) {
-    SPECIAL_TAGS.forEach(function(tag) {
-      if (store.love && store.love[tag] === true) loves.push(tag);
-      if (store.hate && store.hate[tag] === true) hates.push(tag);
+      if (rating < 0) {
+        hated.push({ value: value, rating: rating });
+      }
     });
   }
 
-  if (loves.length === 0 && hates.length === 0) {
+  if (bestRating === null) {
     cell.textContent = "？";
     return cell;
   }
 
-  const parts = [];
-  if (loves.length > 0) {
-    parts.push(
-      "大好き：" +
-        loves
-          .map(function(tag) {
-            return "「" + tag + "」";
-          })
-          .join("、")
-    );
-  }
-  if (hates.length > 0) {
-    parts.push(
-      "苦手：" +
-        hates
-          .map(function(tag) {
-            return "「" + tag + "」";
-          })
-          .join("、")
-    );
+  const bestLine = document.createElement("div");
+  bestValues.forEach(function(value, index) {
+    if (index > 0) bestLine.appendChild(document.createTextNode("・"));
+    const span = document.createElement("span");
+    span.className = getRatingClass(bestRating);
+    span.textContent = value + bestRating;
+    bestLine.appendChild(span);
+  });
+  cell.appendChild(bestLine);
+
+  // 最も評価の高い値として出したものは、嫌いな値の併記からは除く
+  const restHated = hated.filter(function(item) {
+    return !bestValues.includes(item.value);
+  });
+
+  if (restHated.length > 0) {
+    const hatedLine = document.createElement("div");
+    restHated.forEach(function(item, index) {
+      if (index > 0) hatedLine.appendChild(document.createTextNode("・"));
+      const span = document.createElement("span");
+      span.className = getRatingClass(item.rating);
+      span.textContent = item.value + item.rating;
+      hatedLine.appendChild(span);
+    });
+    cell.appendChild(hatedLine);
   }
 
-  cell.textContent = parts.join("　");
   return cell;
 }
