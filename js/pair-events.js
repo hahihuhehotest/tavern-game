@@ -333,82 +333,412 @@ function revealRandomUnknownPreference(adventurer) {
 // 抽選6項目から、良イベントなら一致した項目を1つ、険悪なら合わなかった
 // 項目を1つ選んで、その内容の会話を出す（能力批判だけは特例で、
 // 抽選に関係なく帯で優っている分野で批判する。buildAbilityCriticism）。
+// 各セリフは話者の性格の口調（getPersonalityTone：豪快／冷静／穏やか）で
+// 出し分け、口調ごとの候補からランダムに選ぶ（pickPairDialogueText）。
+// 豪快＝荒っぽく強気、冷静＝淡々・理屈っぽい、穏やか＝柔らかく受け流す。
+// 口調で変わるのは言い回しだけで、会話の意味と判明の対象は変わらない。
+// 「（苦虫を噛み潰した顔をしている）」のような括弧書きは、地の文・様子。
 // 文面は仮置き。直すときはこのテーブルだけ書き換えればよい。
 // {value} は話者の好みの値、{race} は種族名に置き換わる。
+
+// 口調ごとのセリフ候補（豪快／冷静／穏やかの順に渡す）
+function pairToneTexts(bold, calm, gentle) {
+  return { "豪快": bold, "冷静": calm, "穏やか": gentle };
+}
+
 const PAIR_DIALOGUE_TEXTS = {
   // 普通（挨拶のみ）
-  greeting: ["こんばんは", "ああ、こんばんは"],
+  greeting: [
+    pairToneTexts(
+      ["おう、こんばんは！", "よう、今夜も飲んでるな！"],
+      ["こんばんは", "どうも、こんばんは"],
+      ["こんばんは", "こんばんは、いい夜だね"],
+    ),
+    pairToneTexts(
+      ["おう！", "ああ、こんばんはだ！"],
+      ["ああ、こんばんは", "ええ、こんばんは"],
+      ["ああ、こんばんは", "うん、こんばんは"],
+    ),
+  ],
   // 能力が近似していて、どちらか一方でも中以上（褒め合い）
   abilityPraise: {
-    stamina: ["お前、強そうだな！", "お前こそ、よく鍛えられているな！"],
-    magic: ["よく見ているな。観察眼が鋭い", "お前もな。細かい所によく気づく"],
-    speed: ["身のこなしが軽いな", "お前も速そうだ。追いつく自信がないよ"],
-    experience: ["場数を踏んでる顔だな", "お前も修羅場をくぐってきた口だろ"],
+    stamina: [
+      pairToneTexts(
+        ["お前、強そうだな！", "その体格、なかなかやるな！"],
+        ["鍛えられた体つきですね", "体力には自信がありそうだ"],
+        ["いい体格してるね", "頼りになりそうな体だね"],
+      ),
+      pairToneTexts(
+        ["お前こそ、よく鍛えられているな！", "はは、お前も負けてないじゃないか！"],
+        ["あなたも十分に鍛えていますよ", "互いに、体力はある方でしょう"],
+        ["お前も強そうだよ", "ありがとう、君も頼もしそうだね"],
+      ),
+    ],
+    magic: [
+      pairToneTexts(
+        ["よく見てるな！観察眼が鋭い！", "その目、なかなか鋭いな！"],
+        ["よく見ていますね。観察眼が鋭い", "細部への気づきが的確ですね"],
+        ["よく見てるね、すごいなあ", "観察眼が鋭くて頼りになるね"],
+      ),
+      pairToneTexts(
+        ["お前もな！細かい所によく気づく！", "はは、目ざとさじゃ負けてないな！"],
+        ["あなたもです。細かい所によく気づく", "互いに、見落としは少なそうですね"],
+        ["君もよく気づくよね", "ありがとう、君も目が利くね"],
+      ),
+    ],
+    speed: [
+      pairToneTexts(
+        ["身のこなしが軽いな！", "その足さばき、速そうだな！"],
+        ["身のこなしが軽いですね", "無駄のない動きをしています"],
+        ["身のこなしが軽やかだね", "速そうで、見ていて気持ちいいな"],
+      ),
+      pairToneTexts(
+        ["お前も速そうだ！追いつく自信がねえよ！", "はは、お前の速さにも驚いたぜ！"],
+        ["あなたも速い。追いつくのは難しそうだ", "互いに、足の速さは互角でしょう"],
+        ["君も速そうだよ、追いつけないかも", "ありがとう、君の動きも軽やかだね"],
+      ),
+    ],
+    experience: [
+      pairToneTexts(
+        ["場数を踏んでる顔だな！", "修羅場をくぐってきた顔つきだな！"],
+        ["場数を踏んでいますね", "経験に裏打ちされた落ち着きがあります"],
+        ["経験豊富そうで頼りになるね", "場数を踏んでる感じがするなあ"],
+      ),
+      pairToneTexts(
+        ["お前も修羅場をくぐってきた口だろ！", "はは、お前もベテランの顔だぜ！"],
+        ["あなたも修羅場をくぐってきたのでしょう", "互いに、経験は積んでいるようですね"],
+        ["君も経験豊富だよね", "ありがとう、君も頼りになるよ"],
+      ),
+    ],
   },
   // 能力がどちらも低で一致（苦労の共有）
   abilityHardship: {
-    stamina: ["力仕事がどうにも苦手でさ……", "わかる。重い荷物でいつも苦労する"],
-    magic: [
-      "相手の動きを読むのが苦手でさ",
-      "わかるぞ。討伐の時に苦労する時あるよな",
+    stamina: [
+      pairToneTexts(
+        ["力仕事がどうにも苦手でな……", "重い荷物は勘弁してくれって感じだ"],
+        ["力仕事は、どうにも苦手でして", "体力勝負になると分が悪いんです"],
+        ["力仕事が苦手でさ……", "重いものを持つとすぐ疲れちゃうんだ"],
+      ),
+      pairToneTexts(
+        ["わかる！重い荷物でいつも苦労する！", "ああ、力任せは俺も苦手だ！"],
+        ["分かります。重い荷物には苦労します", "同じく、体力では苦労しています"],
+        ["わかるよ、重い荷物は大変だよね", "うん、無理しないのが一番だね"],
+      ),
     ],
-    speed: ["逃げ足には自信がなくてね", "わかる。追いつかれそうでいつも冷や冷やする"],
-    experience: ["まだまだ経験が足りなくて……", "わかるよ。知らないことばかりだ"],
+    magic: [
+      pairToneTexts(
+        ["相手の動きを読むのが苦手でな", "考えるより先に手が出ちまうんだ"],
+        ["相手の動きを読むのが苦手でして", "洞察というものが、どうにも働かない"],
+        ["相手の動きを読むのが苦手でさ", "どうしても読み違えちゃうんだ"],
+      ),
+      pairToneTexts(
+        ["わかるぞ！討伐の時に苦労する時あるよな！", "ああ、読み合いじゃいつも後手だ！"],
+        ["分かります。討伐では苦労しますね", "同じく、読み違えて痛い目を見ます"],
+        ["わかるよ、討伐の時に苦労するよね", "うん、そういう時あるよね"],
+      ),
+    ],
+    speed: [
+      pairToneTexts(
+        ["逃げ足には自信がなくてな", "速さ勝負はどうにも分が悪い"],
+        ["逃げ足には自信がありません", "速さでは、どうしても劣ってしまう"],
+        ["逃げ足には自信がなくてね", "走るのはあんまり得意じゃないんだ"],
+      ),
+      pairToneTexts(
+        ["わかる！追いつかれそうで冷や冷やする！", "ああ、逃げ切れる気がしねえ時がある！"],
+        ["分かります。追いつかれそうで冷や冷やします", "同じく、速さには苦労しています"],
+        ["わかるよ、追いつかれそうで冷や冷やするよね", "うん、無理に逃げない方がいい時もあるね"],
+      ),
+    ],
+    experience: [
+      pairToneTexts(
+        ["まだまだ経験が足りなくてな", "知らねえことばっかりだ"],
+        ["まだ経験が足りていません", "知らないことが多くて困ります"],
+        ["まだまだ経験が足りなくて……", "知らないことばかりで不安なんだ"],
+      ),
+      pairToneTexts(
+        ["わかる！知らないことばかりだ！", "ああ、経験の差はでかいよな！"],
+        ["分かります。知らないことばかりです", "同じく、経験不足を痛感します"],
+        ["わかるよ、知らないことばかりだよね", "うん、少しずつ覚えていこうね"],
+      ),
+    ],
   },
   // 能力批判：帯で優っている側が、劣っている側を批判する1行目
   abilityCriticism: {
-    stamina: "そんな貧相な体で大丈夫か？",
-    magic: "もう少し周りを見て動けよ",
-    speed: "そんなにのろくて、逃げ切れるのか？",
-    experience: "経験不足のひよっこが偉そうに",
+    stamina: pairToneTexts(
+      ["そんな貧相な体で大丈夫か？", "その細腕で何ができるんだ？"],
+      ["その体格では、体力面が心配ですね", "体力が不足しているように見えます"],
+      ["その体じゃ、ちょっと心配だなあ", "体力、もう少しつけた方がいいかもね"],
+    ),
+    magic: pairToneTexts(
+      ["もう少し周りを見て動けよ！", "てめえ、全然見えてねえじゃねえか！"],
+      ["もう少し周囲を見て動くべきです", "観察が足りていないようですね"],
+      ["もう少し周りを見た方がいいかも", "ちょっと見落としが多い気がするなあ"],
+    ),
+    speed: pairToneTexts(
+      ["そんなにのろくて、逃げ切れるのか？", "その足で追いつけるわけねえだろ！"],
+      ["その速さでは、逃げ切れないでしょう", "速度が不足しているように見えます"],
+      ["その速さだと、逃げる時が心配だね", "もう少し速く動けるといいかもね"],
+    ),
+    experience: pairToneTexts(
+      ["経験不足のひよっこが偉そうに！", "場数も踏んでねえくせに口だけは達者だな！"],
+      ["経験不足なのに、随分と自信がありますね", "実績に見合わない発言ですね"],
+      ["まだ経験が浅いのに、偉そうだなあ", "もう少し経験を積んでから言ってほしいな"],
+    ),
   },
   // 能力批判への言い返し：言い返す側が優っている分野で返す2行目
   abilityRetort: {
-    stamina: "そっちこそ、そんな貧相な体で大丈夫か？",
-    magic: "そっちこそ、ものがちゃんと見えていないんじゃないか？",
-    speed: "そっちこそ、そんなにのろくて大丈夫か？",
-    experience: "そっちこそ、経験不足のひよっこが偉そうに",
+    stamina: pairToneTexts(
+      ["そっちこそ、そんな貧相な体で大丈夫か？", "言ってくれるな。その細腕でか？"],
+      ["そちらこそ、体格に不安がありますね", "体力の面では、あなたの方が心配です"],
+      ["そっちこそ、その体で大丈夫？", "君の方こそ、体力が心配だなあ"],
+    ),
+    magic: pairToneTexts(
+      ["そっちこそ、ものがちゃんと見えていないんじゃないか？", "てめえこそ、目が節穴じゃねえか！"],
+      ["そちらこそ、見えていないのではありませんか", "観察眼では、あなたの方が劣っています"],
+      ["そっちこそ、ちゃんと見えてる？", "君の方こそ、見落としが多いんじゃないかな"],
+    ),
+    speed: pairToneTexts(
+      ["そっちこそ、そんなにのろくて大丈夫か？", "その足で俺に言えた義理かよ！"],
+      ["そちらこそ、速さに不安がありますね", "速度では、あなたの方が劣っています"],
+      ["そっちこそ、その速さで大丈夫？", "君の方こそ、のんびりしてる気がするなあ"],
+    ),
+    experience: pairToneTexts(
+      ["そっちこそ、経験不足のひよっこが偉そうに！", "場数を踏んでねえのはてめえの方だろ！"],
+      ["そちらこそ、経験不足ではないですか", "実績では、あなたの方が浅いでしょう"],
+      ["そっちこそ、経験が浅いんじゃないかな", "君の方こそ、まだひよっこだと思うなあ"],
+    ),
   },
   // 言い返せる分野が無いときの返し
-  noRetort: "ぐぬぬ……",
+  noRetort: pairToneTexts(
+    ["ちっ", "ぐぬぬ", "（苦虫を噛み潰した顔をしている）"],
+    ["……なるほど", "（黙って酒を飲んでいる）", "反論の材料がありませんね"],
+    ["はいはい", "考えが合わないな", "（…無視）"],
+  ),
   // 険悪だが、互いに帯で勝る分野が無い（ほぼ同じパラメータ）場合。
   // 能力批判の形にせず、なんとなく合わない苛立ちとして描く。能力の判明もしない
-  vagueIrritation: ["何見てるんだ", "そっちこそ"],
+  vagueIrritation: [
+    pairToneTexts(
+      ["何見てるんだ、こら", "何か文句あんのか？"],
+      ["何か、御用ですか", "何を見ているんですか"],
+      ["何見てるの？", "何か気になることでもあるのかな"],
+    ),
+    pairToneTexts(
+      ["そっちこそ何見てんだ", "てめえこそだろ"],
+      ["そちらこそ、何を", "あなたこそ見ていたでしょう"],
+      ["そっちこそ", "君こそ見てたじゃないか"],
+    ),
+  ],
   vagueIrritationResult: "2人はなんとなく合わず苛立っているようだ。",
   // 志向が一致（気が合う）
   orientationMatch: {
     bravery: {
-      brave: ["怖がってたら何も始まらないよな", "その通りだ！"],
-      cautious: ["まずは下調べからだよな", "ああ、油断は禁物だ"],
-      normal: ["無理はしないに限るよな", "うん、それが一番だ"],
+      brave: [
+        pairToneTexts(
+          ["怖がってたら何も始まらないよな！", "危険を恐れてちゃ冒険者失格だ！"],
+          ["怖がっていては、何も始まりません", "リスクを取る判断も必要ですね"],
+          ["怖がってたら何も始まらないよね", "勇気を出すのも大事だよね"],
+        ),
+        pairToneTexts(
+          ["その通りだ！", "ああ、突っ込むしかねえ！"],
+          ["その通りです", "同意します。踏み込むべき場面があります"],
+          ["その通りだね", "うん、勇気って大事だね"],
+        ),
+      ],
+      cautious: [
+        pairToneTexts(
+          ["まずは下調べからだよな！", "油断して突っ込むのは馬鹿のやることだ！"],
+          ["まずは下調べからですね", "事前の確認が何より重要です"],
+          ["まずは下調べからだよね", "慎重にいくのが安心だね"],
+        ),
+        pairToneTexts(
+          ["ああ、油断は禁物だ！", "その通り、命あっての物種だ！"],
+          ["ええ、油断は禁物です", "同意します。慎重さが身を守ります"],
+          ["うん、油断は禁物だね", "そうだね、安全第一だよ"],
+        ),
+      ],
+      normal: [
+        pairToneTexts(
+          ["無理はしないに限るよな！", "身の丈に合った冒険が一番だ！"],
+          ["無理はしないに限ります", "身の丈に合った判断が大切ですね"],
+          ["無理はしないに限るよね", "ほどほどが一番だよね"],
+        ),
+        pairToneTexts(
+          ["おう、それが一番だ！", "ああ、無茶は禁物だ！"],
+          ["ええ、それが一番です", "同意します。無理のない範囲が良い"],
+          ["うん、それが一番だね", "そうだね、無理はよくないよ"],
+        ),
+      ],
     },
     judgment: {
-      intuition: ["ごちゃごちゃ考えずに突っ込んだらいいんだよ", "その通りだ！"],
-      deliberation: ["よく考えてから動くべきだよな", "ああ、計画が大事だ"],
-      normal: ["考えすぎも考えなさすぎも良くないよな", "ほどほどが一番だ"],
+      intuition: [
+        pairToneTexts(
+          ["ごちゃごちゃ考えずに突っ込んだらいいんだよ！", "理屈より勘だ、勘！"],
+          ["考えすぎず、直感に従うべき場面もあります", "理屈より勘が当たることもありますね"],
+          ["あんまり考えずに突っ込んじゃえばいいんだよ", "勘を信じるのも大事だよね"],
+        ),
+        pairToneTexts(
+          ["その通りだ！", "ああ、迷ってる暇はねえ！"],
+          ["その通りです", "同意します。直感も判断材料です"],
+          ["その通りだね", "うん、勘って大事だね"],
+        ),
+      ],
+      deliberation: [
+        pairToneTexts(
+          ["よく考えてから動くべきだよな！", "頭を使わねえ奴から死んでいくんだ！"],
+          ["よく考えてから動くべきです", "計画を立ててから行動しましょう"],
+          ["よく考えてから動くのがいいよね", "落ち着いて考えるの、大事だね"],
+        ),
+        pairToneTexts(
+          ["ああ、計画が大事だ！", "その通り、段取り八分だ！"],
+          ["ええ、計画が大事です", "同意します。熟慮が結果を左右します"],
+          ["うん、計画って大事だね", "そうだね、よく考えるのが一番だよ"],
+        ),
+      ],
+      normal: [
+        pairToneTexts(
+          ["考えすぎも考えなさすぎも良くないよな！", "ほどほどに考えて、ほどほどに動くのが一番だ！"],
+          ["考えすぎも、考えなさすぎも良くありません", "バランスの取れた判断が大切ですね"],
+          ["考えすぎも考えなさすぎも良くないよね", "ほどほどが一番だよね"],
+        ),
+        pairToneTexts(
+          ["おう、ほどほどが一番だ！", "ああ、その加減が大事だ！"],
+          ["ええ、ほどほどが一番です", "同意します。加減が重要ですね"],
+          ["うん、ほどほどが一番だね", "そうだね、その加減だよね"],
+        ),
+      ],
     },
   },
   // 志向が正反対（批判）。1行目は brave／intuition の側、2行目は反対側
   orientationClash: {
-    bravery: ["怖がってばかりじゃ何もできないぞ", "無謀なだけだ"],
-    judgment: ["ごちゃごちゃ考えすぎだ", "考えなしが何を言う"],
+    bravery: [
+      pairToneTexts(
+        ["怖がってばかりじゃ何もできないぞ！", "びくびくしてんじゃねえよ！"],
+        ["怖がってばかりでは、何もできませんよ", "慎重すぎて機会を逃しています"],
+        ["怖がってばかりじゃ、何もできないよ", "もう少し勇気を出してもいいんじゃないかな"],
+      ),
+      pairToneTexts(
+        ["無謀なだけだ！", "死に急いでんじゃねえよ！"],
+        ["無謀なだけです", "勇気と無謀は違いますよ"],
+        ["それは無謀だと思うなあ", "もう少し慎重でもいいんじゃないかな"],
+      ),
+    ],
+    judgment: [
+      pairToneTexts(
+        ["ごちゃごちゃ考えすぎだ！", "理屈ばっかり並べてんじゃねえ！"],
+        ["考えすぎです。機を逸していますよ", "理屈に縛られすぎていますね"],
+        ["ちょっと考えすぎじゃないかな", "もう少し気楽にいこうよ"],
+      ),
+      pairToneTexts(
+        ["考えなしが何を言う！", "勘だけで生き残れるかよ！"],
+        ["考えなしですね。根拠がありません", "直感だけでは危険ですよ"],
+        ["考えなしなのは心配だなあ", "もう少し考えた方がいいと思うよ"],
+      ),
+    ],
   },
   // 志向が合わないが「普通」が絡む場合の、穏やかなすれ違い
-  orientationMismatchNormal: ["考え方が合わないな……", "……そうだな"],
+  orientationMismatchNormal: [
+    pairToneTexts(
+      ["考え方が合わないな……", "てめえとは話が合わねえ"],
+      ["考え方が合いませんね", "価値観が異なるようです"],
+      ["考えが合わないな", "ちょっと考え方が違うみたいだね"],
+    ),
+    pairToneTexts(
+      ["……そうだな", "ああ、合わねえな"],
+      ["……そうですね", "ええ、合わないようです"],
+      ["……そうだね", "うん、合わないかもね"],
+    ),
+  ],
   // 種族が一致
-  raceMatch: ["同じ{race}同士、気が楽だな", "ああ、話が通じやすいよ"],
+  raceMatch: [
+    pairToneTexts(
+      ["同じ{race}同士、気が楽だな！", "{race}同士だと話が早いぜ！"],
+      ["同じ{race}同士、気が楽ですね", "{race}同士だと、話が通じやすい"],
+      ["同じ{race}同士、気が楽だね", "{race}同士だとほっとするなあ"],
+    ),
+    pairToneTexts(
+      ["ああ、話が通じやすいよ！", "おう、同族は心強いぜ！"],
+      ["ええ、話が通じやすいです", "同族がいると心強いですね"],
+      ["うん、話が通じやすいよね", "そうだね、心強いよ"],
+    ),
+  ],
   // ランクが近似
-  rankMatch: ["同じくらいの腕前同士、気が楽だな", "ああ、背伸びしなくていい"],
+  rankMatch: [
+    pairToneTexts(
+      ["同じくらいの腕前同士、気が楽だな！", "互角の相手は話しやすいぜ！"],
+      ["同じくらいの腕前同士、気が楽ですね", "実力が近いと、話しやすいものです"],
+      ["同じくらいの腕前同士、気が楽だね", "腕前が近いとほっとするなあ"],
+    ),
+    pairToneTexts(
+      ["ああ、背伸びしなくていい！", "おう、対等に話せるのがいい！"],
+      ["ええ、背伸びしなくていい", "対等に話せるのは良いことです"],
+      ["うん、背伸びしなくていいね", "そうだね、対等なのが一番だよ"],
+    ),
+  ],
   // ランク差（1行目はランクが上の側）
-  rankMismatch: ["格下と同席か……", "見下すなよ"],
+  rankMismatch: [
+    pairToneTexts(
+      ["格下と同席か……", "ふん、格下が隣とはな"],
+      ["格下と同席ですか……", "実力差のある相手ですね"],
+      ["格下の子と同席かあ……", "ちょっと腕前に差があるなあ"],
+    ),
+    pairToneTexts(
+      ["見下すなよ！", "格上ぶってんじゃねえ！"],
+      ["見下さないでください", "格上ぶるのは感心しませんね"],
+      ["見下さないでほしいな", "格上ぶられると悲しいなあ"],
+    ),
+  ],
   // 好みが一致
-  prefMatch: ["{value}が一番好きなんだよな", "わかる！あれは外せない"],
+  prefMatch: [
+    pairToneTexts(
+      ["{value}が一番好きなんだよな！", "{value}こそ至高だぜ！"],
+      ["{value}が一番好きなんです", "{value}の良さは格別ですね"],
+      ["{value}が一番好きなんだよね", "{value}っておいしいよね"],
+    ),
+    pairToneTexts(
+      ["わかる！あれは外せない！", "おう、{value}は最高だ！"],
+      ["分かります。あれは外せません", "{value}は私も好みです"],
+      ["わかる、あれは外せないよね", "うん、{value}大好きだよ"],
+    ),
+  ],
   // 好みが違う（1行目は自分の好み、2行目は相手の好み）
-  prefMismatch: ["{value}の良さがわからないのか", "{value}の方がうまいだろ"],
+  prefMismatch: [
+    pairToneTexts(
+      ["{value}の良さがわからないのか！", "{value}こそ一番うまいだろ！"],
+      ["{value}の良さが分かりませんか", "{value}の方が優れていると思いますが"],
+      ["{value}の良さ、わからないのかな", "{value}っておいしいと思うんだけどな"],
+    ),
+    pairToneTexts(
+      ["{value}の方がうまいだろ！", "いや、{value}が一番だ！"],
+      ["{value}の方が美味しいでしょう", "いえ、{value}の方が好みです"],
+      ["{value}の方がおいしいと思うな", "ううん、{value}の方が好きだな"],
+    ),
+  ],
   // 一番好きな値は同じだが、片方の評価が低い場合
-  prefMismatchSameValue: ["{value}が一番うまいよな", "そこまで好きじゃないな"],
+  prefMismatchSameValue: [
+    pairToneTexts(
+      ["{value}が一番うまいよな！", "{value}こそ至高だぜ！"],
+      ["{value}が一番美味しいですよね", "{value}の良さは格別です"],
+      ["{value}が一番おいしいよね", "{value}って最高だよね"],
+    ),
+    pairToneTexts(
+      ["そこまで好きじゃねえな", "ふん、普通だろ"],
+      ["そこまで好きではありません", "評価するほどではないと思います"],
+      ["そこまで好きじゃないなあ", "うーん、普通かなあ"],
+    ),
+  ],
   // 好みの値が定まらない場合など、内容を特定しないすれ違い
-  prefMismatchGeneric: ["好みが合わないな……", "……ああ"],
+  prefMismatchGeneric: [
+    pairToneTexts(
+      ["好みが合わないな……", "てめえとは好みが合わねえ"],
+      ["好みが合いませんね", "嗜好が異なるようです"],
+      ["好みが合わないなあ", "ちょっと好みが違うみたいだね"],
+    ),
+    pairToneTexts(
+      ["……ああ", "合わねえな"],
+      ["……ええ", "合わないようですね"],
+      ["……うん", "そうだね、合わないかも"],
+    ),
+  ],
 };
 
 // 会話の1行を作る（話者と文面）
@@ -423,6 +753,37 @@ function fillPairTemplate(text, replacements) {
     result = result.split("{" + key + "}").join(replacements[key]);
   });
   return result;
+}
+
+// 話者の口調に合うセリフ候補から1つ選ぶ（{value} などの差し込みも行う）
+function pickPairDialogueText(adventurer, slot, replacements) {
+  const tone =
+    typeof getPersonalityTone === "function"
+      ? getPersonalityTone(adventurer)
+      : "穏やか";
+  const candidates = slot[tone] || slot["穏やか"];
+  const text = pickRandom(candidates);
+  return replacements ? fillPairTemplate(text, replacements) : text;
+}
+
+// 2行のやりとりを作る（各行は話者それぞれの口調で選ぶ）
+function pairDialoguePair(
+  texts,
+  adventurerA,
+  adventurerB,
+  replacementsA,
+  replacementsB,
+) {
+  return [
+    pairDialogueLine(
+      adventurerA,
+      pickPairDialogueText(adventurerA, texts[0], replacementsA),
+    ),
+    pairDialogueLine(
+      adventurerB,
+      pickPairDialogueText(adventurerB, texts[1], replacementsB),
+    ),
+  ];
 }
 
 // ===== 会話による判明 =====
@@ -600,14 +961,23 @@ function buildAbilityCriticism(score, adventurerA, adventurerB) {
   const lines = [
     pairDialogueLine(
       attack.attacker,
-      PAIR_DIALOGUE_TEXTS.abilityCriticism[attack.field.key],
+      pickPairDialogueText(
+        attack.attacker,
+        PAIR_DIALOGUE_TEXTS.abilityCriticism[attack.field.key],
+      ),
     ),
     retort
       ? pairDialogueLine(
           attack.defender,
-          PAIR_DIALOGUE_TEXTS.abilityRetort[retort.field.key],
+          pickPairDialogueText(
+            attack.defender,
+            PAIR_DIALOGUE_TEXTS.abilityRetort[retort.field.key],
+          ),
         )
-      : pairDialogueLine(attack.defender, PAIR_DIALOGUE_TEXTS.noRetort),
+      : pairDialogueLine(
+          attack.defender,
+          pickPairDialogueText(attack.defender, PAIR_DIALOGUE_TEXTS.noRetort),
+        ),
   ];
 
   const reveals = [revealPairAbilityBand(attack.attacker, attack.field)];
@@ -633,10 +1003,7 @@ function buildMatchedPairConversation(def, adventurerA, adventurerB) {
         ? PAIR_DIALOGUE_TEXTS.abilityHardship[def.abilityKey]
         : PAIR_DIALOGUE_TEXTS.abilityPraise[def.abilityKey];
     return {
-      lines: [
-        pairDialogueLine(adventurerA, texts[0]),
-        pairDialogueLine(adventurerB, texts[1]),
-      ],
+      lines: pairDialoguePair(texts, adventurerA, adventurerB),
       reveals: [
         revealPairAbilityBand(adventurerA, field),
         revealPairAbilityBand(adventurerB, field),
@@ -653,10 +1020,7 @@ function buildMatchedPairConversation(def, adventurerA, adventurerB) {
         adventurerA.personality[def.personalityKey]
       ];
     return {
-      lines: [
-        pairDialogueLine(adventurerA, texts[0]),
-        pairDialogueLine(adventurerB, texts[1]),
-      ],
+      lines: pairDialoguePair(texts, adventurerA, adventurerB),
       reveals: [
         revealPairOrientation(adventurerA, field),
         revealPairOrientation(adventurerB, field),
@@ -668,13 +1032,13 @@ function buildMatchedPairConversation(def, adventurerA, adventurerB) {
     const favorite = getFavoritePref(adventurerA, def.category, def.prefKey);
     const texts = PAIR_DIALOGUE_TEXTS.prefMatch;
     return {
-      lines: [
-        pairDialogueLine(
-          adventurerA,
-          fillPairTemplate(texts[0], { value: favorite.value }),
-        ),
-        pairDialogueLine(adventurerB, texts[1]),
-      ],
+      lines: pairDialoguePair(
+        texts,
+        adventurerA,
+        adventurerB,
+        { value: favorite.value },
+        { value: favorite.value },
+      ),
       reveals: [
         revealPairPreference(
           adventurerA,
@@ -695,13 +1059,13 @@ function buildMatchedPairConversation(def, adventurerA, adventurerB) {
   if (def.kind === "race") {
     const texts = PAIR_DIALOGUE_TEXTS.raceMatch;
     return {
-      lines: [
-        pairDialogueLine(
-          adventurerA,
-          fillPairTemplate(texts[0], { race: adventurerA.race }),
-        ),
-        pairDialogueLine(adventurerB, texts[1]),
-      ],
+      lines: pairDialoguePair(
+        texts,
+        adventurerA,
+        adventurerB,
+        { race: adventurerA.race },
+        { race: adventurerB.race },
+      ),
       reveals: [],
     };
   }
@@ -709,10 +1073,7 @@ function buildMatchedPairConversation(def, adventurerA, adventurerB) {
   // rank（ランク近似）
   const texts = PAIR_DIALOGUE_TEXTS.rankMatch;
   return {
-    lines: [
-      pairDialogueLine(adventurerA, texts[0]),
-      pairDialogueLine(adventurerB, texts[1]),
-    ],
+    lines: pairDialoguePair(texts, adventurerA, adventurerB),
     reveals: [],
   };
 }
@@ -738,16 +1099,10 @@ function buildMismatchedPairConversation(def, adventurerA, adventurerB) {
       const texts = PAIR_DIALOGUE_TEXTS.orientationClash[def.personalityKey];
       const first = valueA === positiveValue ? adventurerA : adventurerB;
       const second = valueA === positiveValue ? adventurerB : adventurerA;
-      lines = [
-        pairDialogueLine(first, texts[0]),
-        pairDialogueLine(second, texts[1]),
-      ];
+      lines = pairDialoguePair(texts, first, second);
     } else {
       const texts = PAIR_DIALOGUE_TEXTS.orientationMismatchNormal;
-      lines = [
-        pairDialogueLine(adventurerA, texts[0]),
-        pairDialogueLine(adventurerB, texts[1]),
-      ];
+      lines = pairDialoguePair(texts, adventurerA, adventurerB);
     }
 
     return {
@@ -766,10 +1121,7 @@ function buildMismatchedPairConversation(def, adventurerA, adventurerB) {
     if (!favoriteA || !favoriteB) {
       const texts = PAIR_DIALOGUE_TEXTS.prefMismatchGeneric;
       return {
-        lines: [
-          pairDialogueLine(adventurerA, texts[0]),
-          pairDialogueLine(adventurerB, texts[1]),
-        ],
+        lines: pairDialoguePair(texts, adventurerA, adventurerB),
         reveals: [],
       };
     }
@@ -779,16 +1131,13 @@ function buildMismatchedPairConversation(def, adventurerA, adventurerB) {
         ? PAIR_DIALOGUE_TEXTS.prefMismatchSameValue
         : PAIR_DIALOGUE_TEXTS.prefMismatch;
     return {
-      lines: [
-        pairDialogueLine(
-          adventurerA,
-          fillPairTemplate(texts[0], { value: favoriteA.value }),
-        ),
-        pairDialogueLine(
-          adventurerB,
-          fillPairTemplate(texts[1], { value: favoriteB.value }),
-        ),
-      ],
+      lines: pairDialoguePair(
+        texts,
+        adventurerA,
+        adventurerB,
+        { value: favoriteA.value },
+        { value: favoriteB.value },
+      ),
       reveals: [
         revealPairPreference(
           adventurerA,
@@ -813,10 +1162,7 @@ function buildMismatchedPairConversation(def, adventurerA, adventurerB) {
   const lower = rankIndexA < rankIndexB ? adventurerB : adventurerA;
   const texts = PAIR_DIALOGUE_TEXTS.rankMismatch;
   return {
-    lines: [
-      pairDialogueLine(higher, texts[0]),
-      pairDialogueLine(lower, texts[1]),
-    ],
+    lines: pairDialoguePair(texts, higher, lower),
     reveals: [],
   };
 }
@@ -844,10 +1190,7 @@ function buildPairConversation(score, adventurerA, adventurerB) {
     // 普通：短い挨拶だけ。判明はしない
     const texts = PAIR_DIALOGUE_TEXTS.greeting;
     conversation = {
-      lines: [
-        pairDialogueLine(adventurerA, texts[0]),
-        pairDialogueLine(adventurerB, texts[1]),
-      ],
+      lines: pairDialoguePair(texts, adventurerA, adventurerB),
       reveals: [],
     };
   } else {
@@ -873,16 +1216,11 @@ function buildPairConversation(score, adventurerA, adventurerB) {
       // なんとなく合わない苛立ちとして描く（能力の判明もしない）
       conversation =
         buildAbilityCriticism(score, adventurerA, adventurerB) || {
-          lines: [
-            pairDialogueLine(
-              adventurerA,
-              PAIR_DIALOGUE_TEXTS.vagueIrritation[0],
-            ),
-            pairDialogueLine(
-              adventurerB,
-              PAIR_DIALOGUE_TEXTS.vagueIrritation[1],
-            ),
-          ],
+          lines: pairDialoguePair(
+            PAIR_DIALOGUE_TEXTS.vagueIrritation,
+            adventurerA,
+            adventurerB,
+          ),
           reveals: [],
           vagueIrritation: true,
         };
