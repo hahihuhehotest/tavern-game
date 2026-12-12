@@ -320,6 +320,13 @@ label {
   color: #f5cf87;
 }
 .dialogue { margin-top: 10px; }
+/* 冒険者同士のイベント画面の会話（話者名＋セリフ） */
+#pairEventDialogue p { margin: 5px 0; }
+#pairEventDialogue .speaker {
+  font-weight: bold;
+  color: var(--heading);
+}
+#pairEventResult { margin-top: 10px; }
 .info-box p { margin: 5px 0; }
 .cook-box {
   border: 1px dashed #8a6134;
