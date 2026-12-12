@@ -349,9 +349,12 @@ function renderAdventurerInfo(adventurer, container) {
 // 来客は営業開始（openTavern）で決まるため、初期描画の時点では
 // ロスター全員の人数になってしまう。openTavern の抽選後にも呼ぶこと。
 function updateAllTalkedMessage() {
+  const visitorCount = getTodaysVisitorCount();
   document.getElementById("allTalkedMessage").textContent =
-    "今日の冒険者" + getTodaysVisitorCount() +
-    "人への対応が終わりました。営業を終了できます。";
+    visitorCount > 0
+      ? "今日の冒険者" + visitorCount +
+        "人への対応が終わりました。営業を終了できます。"
+      : "今日は冒険者の来店がありませんでした。営業を終了できます。";
 }
 
 function renderAdventurers() {
@@ -607,7 +610,7 @@ function syncTelopPhase() {
   renderTelop();
 }
 
-// 日が変わったら、アナウンスは貯め直す（endDay / skipDay から呼ばれる）
+// 日が変わったら、アナウンスは貯め直す（goToNextDay / skipDay から呼ばれる）
 function resetTelopForNewDay() {
   telopBuckets = {};
   telopIndex = 0;

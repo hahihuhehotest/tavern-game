@@ -1495,7 +1495,7 @@ function plazaAdvertise(concept) {
 // ===== 宣伝の効果の残り期間 =====
 
 // 1日が終わるときに、宣伝の効果の残り期間を1つ減らす
-// （tavern.js の endDay と skipDay から呼ばれる。当日を含む期間なので、
+// （tavern.js の showDayResult と skipDay から呼ばれる。当日を含む期間なので、
 //   その日の営業が終わったあとに減らす）
 function tickAdvertiseEffects() {
   if (!state || !state.advertising) return;

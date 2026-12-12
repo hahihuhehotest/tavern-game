@@ -9,7 +9,7 @@
 // 酒の利益は、マスターの profit を使う（getDrinkProfit）。
 // 原価・仕入れ値は無く、売れた分だけ所持金が増える（資金はマイナスにならない）。
 // 1人の注文は来店時に1回だけ数える（talkTo では数えない）。
-// その日の合計は openTavern() でリセットし、endDay() で精算ログを出す。
+// その日の合計は openTavern() でリセットし、リザルト画面（showDayResult）で精算ログを出す。
 var todaysSales = {
   dish: 0,
   drink: 0,
@@ -57,6 +57,19 @@ var todaysItemSales = {};
 
 // その日に来た一般客（冒険者以外）の人数
 var todaysGeneralCustomers = 0;
+
+// 営業の締めのステップ（保存しない）
+//   null    ：営業中（冒険者への対応）
+//   "pair"  ：冒険者同士のイベント画面
+//   "result"：リザルト画面（一般客の精算済み。「次の日へ」で翌朝へ）
+var tavernClosingStep = null;
+
+// その日の一般客の精算が済んでいるか（二重精算の防止）
+var dayResultSettled = false;
+
+// 精算した日の日数と売上合計（翌朝のテロップ用に、精算時点で控えておく）
+var settledDay = null;
+var settledDayTotal = 0;
 
 function resetTodaysItemSales() {
   todaysItemSales = {};
@@ -1118,6 +1131,13 @@ function openTavern() {
     // 冒険者同士の出来事の準備（来店者から2人を抽選し、一般客への影響を初期状態に戻す）
     setupTodaysPair();
 
+    // 営業の締めのステップを営業中に戻す
+    tavernClosingStep = null;
+    dayResultSettled = false;
+    settledDay = null;
+    settledDayTotal = 0;
+    setTavernClosingStep(null);
+
     // 全員のカードを初期状態に戻す
     adventurers.forEach(function (adventurer, index) {
       document.getElementById("adventurerCard" + index).hidden = true;
@@ -1159,8 +1179,8 @@ function openTavern() {
     });
 
     // 前日の営業結果の表示が、営業中にも残って見えないように消しておく
-    // （当日の結果は endDay で改めて表示する。翌朝の morningSummary も
-    //  endDay が描き直すので、ここで消しても翌朝の表示は壊れない）
+    // （当日の結果はリザルト画面で改めて表示する。翌朝の morningSummary も
+    //  翌朝へ進むときに描き直すので、ここで消しても翌朝の表示は壊れない）
     const daySummaryEl = document.getElementById("daySummary");
     if (daySummaryEl) {
       daySummaryEl.replaceChildren();
@@ -1182,7 +1202,7 @@ function openTavern() {
     document.getElementById("allTalkedMessage").hidden = true;
     document.getElementById("endDayButton").disabled = true;
     document.getElementById("endDayButton").textContent =
-      "1日を終える（全員の対応後）";
+      "営業結果を見る（全員の対応後）";
 
     addLog(
       day +
@@ -1216,10 +1236,11 @@ function openTavern() {
       currentAdventurerIndex = todaysVisitorIndexes[0];
       showAdventurer(currentAdventurerIndex);
     } else {
-      // 全員が冒険中で、今日は冒険者が来ない日。一般客だけで営業する
+      // 全員が冒険中で、今日は冒険者が来ない日。一般客だけで営業する。
+      // ペアが組めないので、ボタンで直接リザルトへ進む
       document.getElementById("allTalkedMessage").hidden = false;
       document.getElementById("endDayButton").disabled = false;
-      document.getElementById("endDayButton").textContent = "1日を終える";
+      document.getElementById("endDayButton").textContent = "営業結果を見る";
       addLog(
         day + "日目：本日は冒険者の来店がなかった。一般客のみの営業になる。",
       );
@@ -1344,18 +1365,19 @@ function nextAdventurer(index) {
   //   ボタンの文言が「全員の対応を終える」になっているときだけが、
   //   そのボタンにあたる。「次の冒険者へ」のときは発生させない）
   const pressedButton = document.getElementById("nextButton" + index);
-  if (pressedButton && pressedButton.textContent === "全員の対応を終える") {
-    tryFirePairEvent();
-  }
+  const finishingAll =
+    pressedButton && pressedButton.textContent === "全員の対応を終える";
 
   document.getElementById("adventurerCard" + index).hidden = true;
 
   if (handledCount >= visitors.length) {
-    document.getElementById("allTalkedMessage").hidden = false;
-    document.getElementById("endDayButton").disabled = false;
-    document.getElementById("endDayButton").textContent = "1日を終える";
-
     addLog(day + "日目：全員への対応が終了。");
+
+    // 全員の対応が終わったら、冒険者同士のイベント画面へ進む
+    // （ペアが組めない日は直接リザルトへ。finishTavernBusiness）
+    if (finishingAll) {
+      finishTavernBusiness();
+    }
     return;
   }
 
@@ -1909,54 +1931,126 @@ function renderDaySummary(container) {
   container.appendChild(table);
 }
 
-function endDay() {
-  if (phase !== "tavern") return;
-  if (handledCount < getTodaysVisitorCount()) return;
-  if (document.getElementById("endDayButton").disabled) return;
+// ===== 営業の締め（全員の対応終了→イベント→リザルト→翌朝） =====
 
-  // 保険：何らかの経路で「全員の対応を終える」ボタンを経ずに1日が終わる場合でも、
-  // 冒険者同士の出来事の一般客への影響が消えないよう、一般客の精算の直前に、
-  // まだ発生していなければ発生させる
-  // （通常はボタン押下で発生済みなので、todaysPairEventFired のガードで二重にはならない）
-  tryFirePairEvent();
+// 営業画面のステップ表示を切り替える
+// step：null（営業中）／"pair"（冒険者同士のイベント）／"result"（リザルト）
+function setTavernClosingStep(step) {
+  tavernClosingStep = step;
+  document.getElementById("tavernBusinessStep").hidden = step !== null;
+  document.getElementById("pairEventStep").hidden = step !== "pair";
+  document.getElementById("dayResultStep").hidden = step !== "result";
+}
 
-  // 冒険者の対応が終わったら、一般客のぶんを精算する
-  processGeneralCustomers();
+// 冒険者同士のイベント画面を表示する（pair-events.js の tryFirePairEvent から呼ばれる）
+// 状況→会話→結果の3部構成（番号は表示しない）
+function showPairEventStep(result) {
+  document.getElementById("pairEventSituation").textContent = result.situation;
 
-  // 宣伝の効果の残り期間を1日ぶん減らす（市場の宣伝は今日の一般客に
-  // 効かせたあと、広場の宣伝は今日の来客抽選に効かせたあと。morning.js）
-  tickAdvertiseEffects();
-
-  const summary = buildDaySummary();
-
-  addLog(
-    day +
-      "日目：営業を終了。本日の売上は、料理 +" +
-      todaysSales.dish +
-      " G（" +
-      todaysSales.dishOrders +
-      "件）、酒 +" +
-      todaysSales.drink +
-      " G（" +
-      todaysSales.drinkOrders +
-      "件）、合計 +" +
-      todaysSales.total +
-      " G。",
-  );
-  summary.split("\n").forEach(function (line) {
-    if (line) addLog(day + "日目：" + line);
+  const dialogue = document.getElementById("pairEventDialogue");
+  dialogue.replaceChildren();
+  result.dialogueLines.forEach(function (line) {
+    const p = document.createElement("p");
+    const speaker = document.createElement("span");
+    speaker.className = "speaker";
+    speaker.textContent = line.name;
+    p.appendChild(speaker);
+    p.appendChild(document.createTextNode("「" + line.text + "」"));
+    dialogue.appendChild(p);
   });
 
-  document.getElementById("tavernResult").textContent = summary;
-  renderDaySummary(document.getElementById("daySummary"));
+  document.getElementById("pairEventResult").textContent =
+    result.resultLines.join("\n");
 
-  const finishedDay = day;
-  const finishedTotal = todaysSales.total;
+  setTavernClosingStep("pair");
+}
+
+// 全員の対応が終わったときの入り口（「全員の対応を終える」ボタン、
+// 来客0人の日の「営業結果を見る」ボタン）。
+// ペアが組める日は冒険者同士のイベント画面へ、組めない日は直接リザルトへ進む
+function finishTavernBusiness() {
+  if (phase !== "tavern") return;
+  if (tavernClosingStep !== null) return;
+  if (handledCount < getTodaysVisitorCount()) return;
+
+  if (hasPendingPairEvent()) {
+    tryFirePairEvent();
+    return;
+  }
+
+  showDayResult();
+}
+
+// リザルト画面へ進む。一般客の精算はこの時点で行う
+// （冒険者同士の出来事の一般客への影響は、精算の前に確定している）
+function showDayResult() {
+  if (phase !== "tavern") return;
+  if (handledCount < getTodaysVisitorCount()) return;
+
+  // 保険：何らかの経路でイベント画面を経ずにここへ来ても、
+  // 出来事の一般客への影響が消えないよう、先にイベント画面を表示する
+  if (hasPendingPairEvent()) {
+    tryFirePairEvent();
+    return;
+  }
+
+  if (!dayResultSettled) {
+    dayResultSettled = true;
+
+    // 冒険者の対応が終わったら、一般客のぶんを精算する
+    processGeneralCustomers();
+
+    // 宣伝の効果の残り期間を1日ぶん減らす（市場の宣伝は今日の一般客に
+    // 効かせたあと、広場の宣伝は今日の来客抽選に効かせたあと。morning.js）
+    tickAdvertiseEffects();
+
+    const summary = buildDaySummary();
+
+    addLog(
+      day +
+        "日目：営業を終了。本日の売上は、料理 +" +
+        todaysSales.dish +
+        " G（" +
+        todaysSales.dishOrders +
+        "件）、酒 +" +
+        todaysSales.drink +
+        " G（" +
+        todaysSales.drinkOrders +
+        "件）、合計 +" +
+        todaysSales.total +
+        " G。",
+    );
+    summary.split("\n").forEach(function (line) {
+      if (line) addLog(day + "日目：" + line);
+    });
+
+    settledDay = day;
+    settledDayTotal = todaysSales.total;
+
+    renderDaySummary(document.getElementById("daySummary"));
+  }
+
+  setTavernClosingStep("result");
+  updateStatus();
+}
+
+// リザルト画面の「次の日へ」。日にちが進むのはこの時点
+function goToNextDay() {
+  if (phase !== "tavern") return;
+  if (tavernClosingStep !== "result" || !dayResultSettled) return;
+
+  const finishedDay = settledDay;
+  const finishedTotal = settledDayTotal;
 
   day++;
   phase = "morning";
   handledCount = 0;
   currentAdventurerIndex = 0;
+  tavernClosingStep = null;
+  dayResultSettled = false;
+  settledDay = null;
+  settledDayTotal = 0;
+  setTavernClosingStep(null);
 
   // 新しい朝は、朝の行動をまだ実行していない状態に戻す（morning.js）
   morningActed = false;
@@ -1974,3 +2068,16 @@ function endDay() {
   updateStatus();
 }
 
+// 営業の締めを1ステップ進める（旧 endDay の互換用。
+// 画面のボタンは finishTavernBusiness／showDayResult／goToNextDay を直接呼ぶ）
+function endDay() {
+  if (phase !== "tavern") return;
+
+  if (tavernClosingStep === "result") {
+    goToNextDay();
+  } else if (tavernClosingStep === "pair") {
+    showDayResult();
+  } else {
+    finishTavernBusiness();
+  }
+}

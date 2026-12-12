@@ -6,10 +6,10 @@
 // 流れ：
 //   1. 営業開始（openTavern）で、その日の来店者から2人を抽選する（setupTodaysPair）
 //   2. その日の来客全員の対応が終わり、プレイヤーが「全員の対応を終える」
-//      ボタンを押した時点で、1日1回だけ発生する（tryFirePairEvent。
-//      tavern.js の nextAdventurer から呼ばれる。やりとりを消費した時点や、
-//      表示しただけでは発生しない。保険として、ボタン経由で発生しないまま
-//      1日が終わる場合は endDay の一般客精算の直前にも呼ばれる）
+//      ボタンを押した時点で、1日1回だけ発生し、専用画面で
+//      状況→会話→結果の順に表示する（tryFirePairEvent → tavern.js の
+//      showPairEventStep。そのあと「営業結果を見る」でリザルトへ進む。
+//      来客1人以下でペアが組めない日は、イベント画面を飛ばして直接リザルト）
 //   3. 判定：2人の「16項目」（種族・ランク・能力4種・志向2種・料理の好み4種・
 //      酒の好み4種）から PAIR_DRAW_COUNT 項目（現在6項目）を抽選し、
 //      一致した項目数＋機嫌の補正で合計点を出す
@@ -328,6 +328,577 @@ function revealRandomUnknownPreference(adventurer) {
   );
 }
 
+// ===== 会話文（仮置き） =====
+// 状況→会話→結果のうち、会話（2行のやりとり）の文面テーブル。
+// 抽選6項目から、良イベントなら一致した項目を1つ、険悪なら合わなかった
+// 項目を1つ選んで、その内容の会話を出す（能力批判だけは特例で、
+// 抽選に関係なく帯で優っている分野で批判する。buildAbilityCriticism）。
+// 文面は仮置き。直すときはこのテーブルだけ書き換えればよい。
+// {value} は話者の好みの値、{race} は種族名に置き換わる。
+const PAIR_DIALOGUE_TEXTS = {
+  // 普通（挨拶のみ）
+  greeting: ["こんばんは", "ああ、こんばんは"],
+  // 能力が近似していて、どちらか一方でも中以上（褒め合い）
+  abilityPraise: {
+    stamina: ["お前、強そうだな！", "お前こそ、よく鍛えられているな！"],
+    magic: ["よく見ているな。観察眼が鋭い", "お前もな。細かい所によく気づく"],
+    speed: ["身のこなしが軽いな", "お前も速そうだ。追いつく自信がないよ"],
+    experience: ["場数を踏んでる顔だな", "お前も修羅場をくぐってきた口だろ"],
+  },
+  // 能力がどちらも低で一致（苦労の共有）
+  abilityHardship: {
+    stamina: ["力仕事がどうにも苦手でさ……", "わかる。重い荷物でいつも苦労する"],
+    magic: [
+      "相手の動きを読むのが苦手でさ",
+      "わかるぞ。討伐の時に苦労する時あるよな",
+    ],
+    speed: ["逃げ足には自信がなくてね", "わかる。追いつかれそうでいつも冷や冷やする"],
+    experience: ["まだまだ経験が足りなくて……", "わかるよ。知らないことばかりだ"],
+  },
+  // 能力批判：帯で優っている側が、劣っている側を批判する1行目
+  abilityCriticism: {
+    stamina: "そんな貧相な体で大丈夫か？",
+    magic: "もう少し周りを見て動けよ",
+    speed: "そんなにのろくて、逃げ切れるのか？",
+    experience: "経験不足のひよっこが偉そうに",
+  },
+  // 能力批判への言い返し：言い返す側が優っている分野で返す2行目
+  abilityRetort: {
+    stamina: "そっちこそ、そんな貧相な体で大丈夫か？",
+    magic: "そっちこそ、ものがちゃんと見えていないんじゃないか？",
+    speed: "そっちこそ、そんなにのろくて大丈夫か？",
+    experience: "そっちこそ、経験不足のひよっこが偉そうに",
+  },
+  // 言い返せる分野が無いときの返し
+  noRetort: "ぐぬぬ……",
+  // 険悪だが、互いに帯で勝る分野が無い（ほぼ同じパラメータ）場合。
+  // 能力批判の形にせず、なんとなく合わない苛立ちとして描く。能力の判明もしない
+  vagueIrritation: ["何見てるんだ", "そっちこそ"],
+  vagueIrritationResult: "2人はなんとなく合わず苛立っているようだ。",
+  // 志向が一致（気が合う）
+  orientationMatch: {
+    bravery: {
+      brave: ["怖がってたら何も始まらないよな", "その通りだ！"],
+      cautious: ["まずは下調べからだよな", "ああ、油断は禁物だ"],
+      normal: ["無理はしないに限るよな", "うん、それが一番だ"],
+    },
+    judgment: {
+      intuition: ["ごちゃごちゃ考えずに突っ込んだらいいんだよ", "その通りだ！"],
+      deliberation: ["よく考えてから動くべきだよな", "ああ、計画が大事だ"],
+      normal: ["考えすぎも考えなさすぎも良くないよな", "ほどほどが一番だ"],
+    },
+  },
+  // 志向が正反対（批判）。1行目は brave／intuition の側、2行目は反対側
+  orientationClash: {
+    bravery: ["怖がってばかりじゃ何もできないぞ", "無謀なだけだ"],
+    judgment: ["ごちゃごちゃ考えすぎだ", "考えなしが何を言う"],
+  },
+  // 志向が合わないが「普通」が絡む場合の、穏やかなすれ違い
+  orientationMismatchNormal: ["考え方が合わないな……", "……そうだな"],
+  // 種族が一致
+  raceMatch: ["同じ{race}同士、気が楽だな", "ああ、話が通じやすいよ"],
+  // ランクが近似
+  rankMatch: ["同じくらいの腕前同士、気が楽だな", "ああ、背伸びしなくていい"],
+  // ランク差（1行目はランクが上の側）
+  rankMismatch: ["格下と同席か……", "見下すなよ"],
+  // 好みが一致
+  prefMatch: ["{value}が一番好きなんだよな", "わかる！あれは外せない"],
+  // 好みが違う（1行目は自分の好み、2行目は相手の好み）
+  prefMismatch: ["{value}の良さがわからないのか", "{value}の方がうまいだろ"],
+  // 一番好きな値は同じだが、片方の評価が低い場合
+  prefMismatchSameValue: ["{value}が一番うまいよな", "そこまで好きじゃないな"],
+  // 好みの値が定まらない場合など、内容を特定しないすれ違い
+  prefMismatchGeneric: ["好みが合わないな……", "……ああ"],
+};
+
+// 会話の1行を作る（話者と文面）
+function pairDialogueLine(adventurer, text) {
+  return { name: adventurer.name, text: text };
+}
+
+// テンプレートの {value} などを置き換える
+function fillPairTemplate(text, replacements) {
+  let result = text;
+  Object.keys(replacements).forEach(function (key) {
+    result = result.split("{" + key + "}").join(replacements[key]);
+  });
+  return result;
+}
+
+// ===== 会話による判明 =====
+// 会話の内容になった項目がまだ「？」（未判明）なら、その分だけ判明させる。
+// 能力は帯（低/中/高）までで、正確な数値までは判明しない。
+// 志向は確定、好みはその値の評価が判明する。すでに分かっていれば何もしない。
+// 判明した分は、結果文に出す「〜と分かった」の材料（clause）として返す。
+
+// 能力値の帯の番号（低0／中1／高2）
+function getAbilityBandIndex(value) {
+  return ABILITY_TIERS.indexOf(getAbilityTier(value));
+}
+
+// 能力の帯を判明させる（未判明のときだけ段階1にする）
+function revealPairAbilityBand(adventurer, field) {
+  const store = knowledge[adventurer.id];
+  if (!store || store[field.key] !== 0) return null;
+
+  store[field.key] = 1;
+  const display = getAbilityRevealDisplay(adventurer.abilities[field.key], 1);
+  return {
+    kind: "ability",
+    fieldKey: field.key,
+    display: display,
+    clause: adventurer.name + "の" + field.label + "は" + display,
+  };
+}
+
+// 志向を判明させる（未判明のときだけ確定させる）
+function revealPairOrientation(adventurer, field) {
+  const store = knowledge[adventurer.id];
+  if (!store || store[field.key] !== 0) return null;
+
+  store[field.key] = 3;
+  const valueName = field.values[adventurer.personality[field.key]];
+  return {
+    kind: "orientation",
+    fieldKey: field.key,
+    display: valueName,
+    clause: adventurer.name + "の" + field.label + "は「" + valueName + "」",
+  };
+}
+
+// 好みの値を判明させる（未判明のときだけ評価を入れる）
+function revealPairPreference(adventurer, category, key, value) {
+  const info = PREF_CATEGORIES[category];
+  const store = knowledge[adventurer.id];
+  if (!store || !isPlainObject(store[info.storeKey])) return null;
+  if (!isPlainObject(store[info.storeKey][key])) return null;
+  if (store[info.storeKey][key][value] !== null) return null;
+
+  const rating = adventurer.preferences[category][key][value];
+  store[info.storeKey][key][value] = rating;
+  return {
+    kind: "pref",
+    fieldKey: category + ":" + key,
+    display: value,
+    clause:
+      adventurer.name +
+      "の" +
+      info.prefix +
+      info.labels[key] +
+      "「" +
+      value +
+      "」は" +
+      getRatingLabel(rating) +
+      "（" +
+      rating +
+      "）",
+  };
+}
+
+// 判明した材料から、結果文の1行を作る（判明が無ければ null）
+// 2人とも同じ能力で同じ帯なら「2人は体力が中（4〜6）だと分かった」の形にまとめる
+function buildPairRevealNote(reveals) {
+  const entries = reveals.filter(function (entry) {
+    return entry !== null;
+  });
+  if (entries.length === 0) return null;
+
+  if (
+    entries.length === 2 &&
+    entries[0].kind === entries[1].kind &&
+    entries[0].fieldKey === entries[1].fieldKey &&
+    entries[0].display === entries[1].display &&
+    entries[0].kind !== "pref"
+  ) {
+    const field =
+      entries[0].kind === "ability"
+        ? abilityFields.find(function (f) {
+            return f.key === entries[0].fieldKey;
+          })
+        : personalityFields.find(function (f) {
+            return f.key === entries[0].fieldKey;
+          });
+    const subject =
+      entries[0].kind === "ability"
+        ? "2人は" + field.label + "が" + entries[0].display
+        : "2人の" + field.label + "は「" + entries[0].display + "」";
+    return subject + "だと分かった。";
+  }
+
+  return (
+    entries
+      .map(function (entry) {
+        return entry.clause;
+      })
+      .join("、") + "と分かった。"
+  );
+}
+
+// ===== 会話の組み立て =====
+
+// 能力で帯の差がある分野の一覧（優っている側つき）を返す
+function getPairAbilityBandGaps(adventurerA, adventurerB) {
+  const gaps = [];
+  abilityFields.forEach(function (field) {
+    const bandA = getAbilityBandIndex(adventurerA.abilities[field.key]);
+    const bandB = getAbilityBandIndex(adventurerB.abilities[field.key]);
+    if (bandA === bandB) return;
+    gaps.push({
+      field: field,
+      attacker: bandA > bandB ? adventurerA : adventurerB,
+      defender: bandA > bandB ? adventurerB : adventurerA,
+      diff: Math.abs(bandA - bandB),
+    });
+  });
+  return gaps;
+}
+
+// 帯差の候補から1つ選ぶ。抽選に含まれた能力を優先し、帯差が大きいものを優先する
+function pickPairAbilityGap(gaps, drawnAbilityKeys) {
+  if (gaps.length === 0) return null;
+  const drawn = gaps.filter(function (gap) {
+    return drawnAbilityKeys.includes(gap.field.key);
+  });
+  const pool = drawn.length > 0 ? drawn : gaps;
+  const maxDiff = Math.max.apply(
+    null,
+    pool.map(function (gap) {
+      return gap.diff;
+    }),
+  );
+  return pickRandom(
+    pool.filter(function (gap) {
+      return gap.diff === maxDiff;
+    }),
+  );
+}
+
+// 能力批判の会話を作る（ユーザー指定の特例）
+// 抽選項目に関係なく、帯で相手に優っている分野で批判し、批判された側は
+// 自分が優っている分野で言い返す。言い返せる分野が無ければ「ぐぬぬ……」。
+// 帯差のある分野が1つも無ければ null（呼び出し側で「なんとなく合わない」形に替える）
+function buildAbilityCriticism(score, adventurerA, adventurerB) {
+  const gaps = getPairAbilityBandGaps(adventurerA, adventurerB);
+  if (gaps.length === 0) return null;
+
+  const drawnAbilityKeys = score.drawn
+    .filter(function (entry) {
+      return entry.def.kind === "ability";
+    })
+    .map(function (entry) {
+      return entry.def.abilityKey;
+    });
+
+  const attack = pickPairAbilityGap(gaps, drawnAbilityKeys);
+  const retort = pickPairAbilityGap(
+    gaps.filter(function (gap) {
+      return gap.attacker === attack.defender;
+    }),
+    drawnAbilityKeys,
+  );
+
+  const lines = [
+    pairDialogueLine(
+      attack.attacker,
+      PAIR_DIALOGUE_TEXTS.abilityCriticism[attack.field.key],
+    ),
+    retort
+      ? pairDialogueLine(
+          attack.defender,
+          PAIR_DIALOGUE_TEXTS.abilityRetort[retort.field.key],
+        )
+      : pairDialogueLine(attack.defender, PAIR_DIALOGUE_TEXTS.noRetort),
+  ];
+
+  const reveals = [revealPairAbilityBand(attack.attacker, attack.field)];
+  if (retort) {
+    reveals.push(revealPairAbilityBand(attack.defender, retort.field));
+  }
+
+  return { lines: lines, reveals: reveals };
+}
+
+// 選ばれた項目から会話を作る（良イベント用）
+function buildMatchedPairConversation(def, adventurerA, adventurerB) {
+  if (def.kind === "ability") {
+    const field = abilityFields.find(function (f) {
+      return f.key === def.abilityKey;
+    });
+    const valueA = adventurerA.abilities[def.abilityKey];
+    const valueB = adventurerB.abilities[def.abilityKey];
+    // 両方とも低なら苦労の共有、どちらか一方でも中以上なら褒め合い
+    // （低と中の混在＝3と4の近似は、褒め合いに寄せる）
+    const texts =
+      Math.max(valueA, valueB) <= ABILITY_TIERS[0].max
+        ? PAIR_DIALOGUE_TEXTS.abilityHardship[def.abilityKey]
+        : PAIR_DIALOGUE_TEXTS.abilityPraise[def.abilityKey];
+    return {
+      lines: [
+        pairDialogueLine(adventurerA, texts[0]),
+        pairDialogueLine(adventurerB, texts[1]),
+      ],
+      reveals: [
+        revealPairAbilityBand(adventurerA, field),
+        revealPairAbilityBand(adventurerB, field),
+      ],
+    };
+  }
+
+  if (def.kind === "orientation") {
+    const field = personalityFields.find(function (f) {
+      return f.key === def.personalityKey;
+    });
+    const texts =
+      PAIR_DIALOGUE_TEXTS.orientationMatch[def.personalityKey][
+        adventurerA.personality[def.personalityKey]
+      ];
+    return {
+      lines: [
+        pairDialogueLine(adventurerA, texts[0]),
+        pairDialogueLine(adventurerB, texts[1]),
+      ],
+      reveals: [
+        revealPairOrientation(adventurerA, field),
+        revealPairOrientation(adventurerB, field),
+      ],
+    };
+  }
+
+  if (def.kind === "pref") {
+    const favorite = getFavoritePref(adventurerA, def.category, def.prefKey);
+    const texts = PAIR_DIALOGUE_TEXTS.prefMatch;
+    return {
+      lines: [
+        pairDialogueLine(
+          adventurerA,
+          fillPairTemplate(texts[0], { value: favorite.value }),
+        ),
+        pairDialogueLine(adventurerB, texts[1]),
+      ],
+      reveals: [
+        revealPairPreference(
+          adventurerA,
+          def.category,
+          def.prefKey,
+          favorite.value,
+        ),
+        revealPairPreference(
+          adventurerB,
+          def.category,
+          def.prefKey,
+          favorite.value,
+        ),
+      ],
+    };
+  }
+
+  if (def.kind === "race") {
+    const texts = PAIR_DIALOGUE_TEXTS.raceMatch;
+    return {
+      lines: [
+        pairDialogueLine(
+          adventurerA,
+          fillPairTemplate(texts[0], { race: adventurerA.race }),
+        ),
+        pairDialogueLine(adventurerB, texts[1]),
+      ],
+      reveals: [],
+    };
+  }
+
+  // rank（ランク近似）
+  const texts = PAIR_DIALOGUE_TEXTS.rankMatch;
+  return {
+    lines: [
+      pairDialogueLine(adventurerA, texts[0]),
+      pairDialogueLine(adventurerB, texts[1]),
+    ],
+    reveals: [],
+  };
+}
+
+// 選ばれた項目から会話を作る（険悪用。能力は buildAbilityCriticism が担当）
+function buildMismatchedPairConversation(def, adventurerA, adventurerB) {
+  if (def.kind === "orientation") {
+    const field = personalityFields.find(function (f) {
+      return f.key === def.personalityKey;
+    });
+    const valueA = adventurerA.personality[def.personalityKey];
+    const valueB = adventurerB.personality[def.personalityKey];
+    const positiveValue =
+      def.personalityKey === "bravery" ? "brave" : "intuition";
+    const negativeValue =
+      def.personalityKey === "bravery" ? "cautious" : "deliberation";
+
+    let lines;
+    if (
+      (valueA === positiveValue && valueB === negativeValue) ||
+      (valueA === negativeValue && valueB === positiveValue)
+    ) {
+      const texts = PAIR_DIALOGUE_TEXTS.orientationClash[def.personalityKey];
+      const first = valueA === positiveValue ? adventurerA : adventurerB;
+      const second = valueA === positiveValue ? adventurerB : adventurerA;
+      lines = [
+        pairDialogueLine(first, texts[0]),
+        pairDialogueLine(second, texts[1]),
+      ];
+    } else {
+      const texts = PAIR_DIALOGUE_TEXTS.orientationMismatchNormal;
+      lines = [
+        pairDialogueLine(adventurerA, texts[0]),
+        pairDialogueLine(adventurerB, texts[1]),
+      ];
+    }
+
+    return {
+      lines: lines,
+      reveals: [
+        revealPairOrientation(adventurerA, field),
+        revealPairOrientation(adventurerB, field),
+      ],
+    };
+  }
+
+  if (def.kind === "pref") {
+    const favoriteA = getFavoritePref(adventurerA, def.category, def.prefKey);
+    const favoriteB = getFavoritePref(adventurerB, def.category, def.prefKey);
+
+    if (!favoriteA || !favoriteB) {
+      const texts = PAIR_DIALOGUE_TEXTS.prefMismatchGeneric;
+      return {
+        lines: [
+          pairDialogueLine(adventurerA, texts[0]),
+          pairDialogueLine(adventurerB, texts[1]),
+        ],
+        reveals: [],
+      };
+    }
+
+    const texts =
+      favoriteA.value === favoriteB.value
+        ? PAIR_DIALOGUE_TEXTS.prefMismatchSameValue
+        : PAIR_DIALOGUE_TEXTS.prefMismatch;
+    return {
+      lines: [
+        pairDialogueLine(
+          adventurerA,
+          fillPairTemplate(texts[0], { value: favoriteA.value }),
+        ),
+        pairDialogueLine(
+          adventurerB,
+          fillPairTemplate(texts[1], { value: favoriteB.value }),
+        ),
+      ],
+      reveals: [
+        revealPairPreference(
+          adventurerA,
+          def.category,
+          def.prefKey,
+          favoriteA.value,
+        ),
+        revealPairPreference(
+          adventurerB,
+          def.category,
+          def.prefKey,
+          favoriteB.value,
+        ),
+      ],
+    };
+  }
+
+  // rank（ランク差）。ランクが上の側が先に言う
+  const rankIndexA = QUEST_RANKS.indexOf(getAdventurerRank(adventurerA));
+  const rankIndexB = QUEST_RANKS.indexOf(getAdventurerRank(adventurerB));
+  const higher = rankIndexA < rankIndexB ? adventurerA : adventurerB;
+  const lower = rankIndexA < rankIndexB ? adventurerB : adventurerA;
+  const texts = PAIR_DIALOGUE_TEXTS.rankMismatch;
+  return {
+    lines: [
+      pairDialogueLine(higher, texts[0]),
+      pairDialogueLine(lower, texts[1]),
+    ],
+    reveals: [],
+  };
+}
+
+// 判定結果から会話を組み立て、判明も適用する
+// 戻り値：{ lines: [{name, text} ×2], revealNote: string|null,
+//           vagueIrritation: boolean（帯差が無く、なんとなく合わない形か） }
+function buildPairConversation(score, adventurerA, adventurerB) {
+  let conversation;
+
+  if (score.total >= 4) {
+    const matchedDefs = score.drawn
+      .filter(function (entry) {
+        return entry.matched;
+      })
+      .map(function (entry) {
+        return entry.def;
+      });
+    conversation = buildMatchedPairConversation(
+      pickRandom(matchedDefs),
+      adventurerA,
+      adventurerB,
+    );
+  } else if (score.total >= 2) {
+    // 普通：短い挨拶だけ。判明はしない
+    const texts = PAIR_DIALOGUE_TEXTS.greeting;
+    conversation = {
+      lines: [
+        pairDialogueLine(adventurerA, texts[0]),
+        pairDialogueLine(adventurerB, texts[1]),
+      ],
+      reveals: [],
+    };
+  } else {
+    // 険悪：合わなかった項目から1つ選ぶ。種族の違いは批判の材料にしない
+    const candidateDefs = score.drawn
+      .filter(function (entry) {
+        return !entry.matched && entry.def.kind !== "race";
+      })
+      .map(function (entry) {
+        return entry.def;
+      });
+
+    const def = candidateDefs.length > 0 ? pickRandom(candidateDefs) : null;
+    if (def && def.kind !== "ability") {
+      conversation = buildMismatchedPairConversation(
+        def,
+        adventurerA,
+        adventurerB,
+      );
+    } else {
+      // 能力批判の形になる場合。ただし互いに帯で勝る分野が無い
+      // （ほぼ同じパラメータ）ときは能力批判にせず、
+      // なんとなく合わない苛立ちとして描く（能力の判明もしない）
+      conversation =
+        buildAbilityCriticism(score, adventurerA, adventurerB) || {
+          lines: [
+            pairDialogueLine(
+              adventurerA,
+              PAIR_DIALOGUE_TEXTS.vagueIrritation[0],
+            ),
+            pairDialogueLine(
+              adventurerB,
+              PAIR_DIALOGUE_TEXTS.vagueIrritation[1],
+            ),
+          ],
+          reveals: [],
+          vagueIrritation: true,
+        };
+    }
+  }
+
+  const revealNote = buildPairRevealNote(conversation.reveals);
+  if (revealNote && typeof saveGame === "function") saveGame();
+
+  return {
+    lines: conversation.lines,
+    revealNote: revealNote,
+    vagueIrritation: !!conversation.vagueIrritation,
+  };
+}
+
 // ===== 出来事の実行 =====
 
 // 良イベントの追加イベント（一致した項目ごとに内容が変わる）
@@ -417,7 +988,10 @@ function applyPairBadEvent(adventurerA, adventurerB, lines) {
 
 // 出来事を判定して、効果を適用し、表示用の文を返す
 // drawnDefs を渡すと、その項目で判定する（テスト用）
-// 戻り値：{ text, total, score, softened }（softened は装飾品で険悪が緩和されたとき true）
+// 戻り値：{ text, situation, dialogueLines, resultLines, total, score, softened }
+//   text：記録用の全文（相性の内訳を含む）
+//   situation／dialogueLines／resultLines：専用画面の3部構成
+//   （相性の内訳は画面に出さず、記録にだけ残す）
 function runPairEvent(indexA, indexB, drawnDefs) {
   const adventurerA = adventurers[indexA];
   const adventurerB = adventurers[indexB];
@@ -426,32 +1000,13 @@ function runPairEvent(indexA, indexB, drawnDefs) {
   const total = score.total;
 
   let softened = false;
-  const lines = [];
+  const effectLines = [];
 
-  lines.push(
-    "【冒険者同士の出来事】" +
-      adventurerA.name +
-      "と" +
-      adventurerB.name +
-      "が顔を合わせた。",
-  );
+  const situation =
+    adventurerA.name + "と" + adventurerB.name + "が隣同士で座っている。";
 
-  const itemsText = score.drawn
-    .map(function (entry) {
-      return entry.def.label + (entry.matched ? "○" : "×");
-    })
-    .join("・");
-
-  lines.push(
-    "2人の相性：" +
-      itemsText +
-      (score.moodModifier !== 0
-        ? "　機嫌" + (score.moodModifier > 0 ? "+" : "") + score.moodModifier
-        : "") +
-      "　合計" +
-      total +
-      "点",
-  );
+  // 会話を組み立てる（会話の内容になった項目の判明もここで適用される）
+  const conversation = buildPairConversation(score, adventurerA, adventurerB);
 
   if (total >= 4) {
     // 良イベント：主な効果を1つ抽選する
@@ -460,19 +1015,19 @@ function runPairEvent(indexA, indexB, drawnDefs) {
     if (main === "friendship") {
       addFriendship(adventurerA.id, PAIR_FRIENDSHIP_GAIN);
       addFriendship(adventurerB.id, PAIR_FRIENDSHIP_GAIN);
-      lines.push(
+      effectLines.push(
         "店主も加わり、3人で楽しく飲んだ。2人と店主の仲が深まった。（2人の友好度 +" +
           PAIR_FRIENDSHIP_GAIN +
           "）",
       );
     } else if (main === "sales") {
       todaysGeneralOrderEffect = "double";
-      lines.push(
+      effectLines.push(
         "楽しげな2人に釣られて、他の客も楽しんでいる。一般客がよく注文しそうだ。",
       );
     } else {
       reputation += 1;
-      lines.push("明るい雰囲気が噂になり、店の評判が上がった。（評判 +1）");
+      effectLines.push("明るい雰囲気が噂になり、店の評判が上がった。（評判 +1）");
     }
 
     // 追加イベント：合計点が高いほど起きやすい
@@ -500,11 +1055,11 @@ function runPairEvent(indexA, indexB, drawnDefs) {
         pickRandom(matchedDefs),
         adventurerA,
         adventurerB,
-        lines,
+        effectLines,
       );
     }
   } else if (total >= 2) {
-    lines.push("2人は軽く挨拶を交わしただけで、静かに飲んでいる。");
+    effectLines.push("2人は軽く挨拶を交わしただけで、静かに飲んでいる。");
   } else {
     // 装飾品の softenBad：険悪になるはずが、確率で「普通（挨拶のみ）」に
     // 緩和される【仮置き】。緩和したら、その日の客足への悪影響も無くなる
@@ -515,14 +1070,16 @@ function runPairEvent(indexA, indexB, drawnDefs) {
 
     if (softenChance > 0 && Math.random() < softenChance) {
       softened = true;
-      lines.push(
-        "2人の間に険悪な空気が流れかけたが、店の雰囲気が場を和ませた。" +
-          "2人は軽く挨拶を交わしただけで、静かに飲んでいる。",
+      effectLines.push(
+        "2人の間に険悪な空気が流れかけたが、店の雰囲気が場を和ませた。",
       );
     } else {
       todaysGeneralOrderEffect = "down";
-      lines.push(
-        "2人の間には険悪な雰囲気が漂っている。一般客の注文も減ってしまいそうだ。",
+      effectLines.push(
+        conversation.vagueIrritation
+          ? PAIR_DIALOGUE_TEXTS.vagueIrritationResult +
+              "一般客の注文も減ってしまいそうだ。"
+          : "2人の間には険悪な雰囲気が漂っている。一般客の注文も減ってしまいそうだ。",
       );
 
       // 悪い追加イベント：合計点が低いほど起きやすい（100%でキャップ）
@@ -532,28 +1089,67 @@ function runPairEvent(indexA, indexB, drawnDefs) {
       );
 
       if (Math.random() < chance) {
-        applyPairBadEvent(adventurerA, adventurerB, lines);
+        applyPairBadEvent(adventurerA, adventurerB, effectLines);
       }
     }
   }
 
+  // 結果文：判明の旨を先に、効果の文をあとに並べる
+  const resultLines = conversation.revealNote
+    ? [conversation.revealNote].concat(effectLines)
+    : effectLines;
+
   if (typeof saveGame === "function") saveGame();
 
-  return { text: lines.join("\n"), total: total, score: score, softened: softened };
+  // 記録用の全文（相性の内訳は画面に出さず、ここにだけ残す）
+  const itemsText = score.drawn
+    .map(function (entry) {
+      return entry.def.label + (entry.matched ? "○" : "×");
+    })
+    .join("・");
+  const logLines = ["【冒険者同士の出来事】" + situation]
+    .concat(
+      conversation.lines.map(function (line) {
+        return line.name + "「" + line.text + "」";
+      }),
+    )
+    .concat([
+      "2人の相性：" +
+        itemsText +
+        (score.moodModifier !== 0
+          ? "　機嫌" + (score.moodModifier > 0 ? "+" : "") + score.moodModifier
+          : "") +
+        "　合計" +
+        total +
+        "点",
+    ])
+    .concat(resultLines);
+
+  return {
+    text: logLines.join("\n"),
+    situation: situation,
+    dialogueLines: conversation.lines,
+    resultLines: resultLines,
+    total: total,
+    score: score,
+    softened: softened,
+  };
 }
 
-// 「全員の対応を終える」ボタンを押したときに呼ぶ
-// （tavern.js の nextAdventurer が、その文言のボタンのときだけ呼ぶ。
-//   やりとりの消費時点（consumeAdventurerAction）や表示時点（showAdventurer）
-//   では呼ばない。保険として、ボタン経由で発生しないまま1日が終わる場合は、
-//   endDay が一般客の精算の直前にも呼ぶ）
-// 全員の対応が終わっていることを確認して、出来事を1日1回だけ発生させる
-// （注文しなかった冒険者は会話がないので、来店時の対応が終わった時点で数える。
-//   一般客への影響は、その日の終わりの一般客処理に間に合う）
-// 結果は、今見せている冒険者の反応欄に追記し、記録にも出す
+// 今日の出来事が、まだ発生していないペアとして残っているか
+// （来客1人以下でペアが組めない日は false）
+function hasPendingPairEvent() {
+  return Array.isArray(todaysPairIndexes) && !todaysPairEventFired;
+}
+
+// 「全員の対応を終える」を押したときに呼ぶ（tavern.js の nextAdventurer）。
+// 全員の対応が終わっていることを確認して、出来事を1日1回だけ発生させ、
+// 専用画面（状況→会話→結果）に表示する。発生させたら結果を、
+// ペアが無い・発生済み・対応が終わっていない場合は null を返す。
+// 一般客への影響は、その日の終わりの一般客処理（リザルトへ進む時点）に間に合う
 function tryFirePairEvent() {
-  if (!Array.isArray(todaysPairIndexes) || todaysPairEventFired) return;
-  if (handledCount < getTodaysVisitorCount()) return;
+  if (!hasPendingPairEvent()) return null;
+  if (handledCount < getTodaysVisitorCount()) return null;
 
   todaysPairEventFired = true;
 
@@ -561,12 +1157,6 @@ function tryFirePairEvent() {
   const indexB = todaysPairIndexes[1];
 
   const result = runPairEvent(indexA, indexB);
-
-  const reaction = document.getElementById("reaction" + currentAdventurerIndex);
-  if (reaction) {
-    reaction.textContent += "\n\n" + result.text;
-    reaction.hidden = false;
-  }
 
   addLog(day + "日目：" + result.text.split("\n").join(" "));
 
@@ -586,7 +1176,7 @@ function tryFirePairEvent() {
       pairTone,
   );
 
-  // 情報交換で好みが判明した場合に備えて、2人の情報を描き直す
+  // 会話や情報交換で判明した場合に備えて、2人の情報を描き直す
   [indexA, indexB].forEach(function (i) {
     const info = document.getElementById("info" + i);
     if (info) {
@@ -594,5 +1184,12 @@ function tryFirePairEvent() {
     }
   });
 
+  // 専用画面に表示する（tavern.js）
+  if (typeof showPairEventStep === "function") {
+    showPairEventStep(result);
+  }
+
   updateStatus();
+
+  return result;
 }

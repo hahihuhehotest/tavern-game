@@ -10,6 +10,18 @@ function setupEventListeners() {
     .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
 
+  // 営業の締め：全員の対応終了→冒険者同士のイベント→営業結果→次の日
+  // （endDayButton は来客0人の日だけ押せる。その日は直接営業結果へ）
+  document
+    .getElementById("endDayButton")
+    .addEventListener("click", finishTavernBusiness);
+  document
+    .getElementById("showDayResultButton")
+    .addEventListener("click", showDayResult);
+  document
+    .getElementById("nextDayButton")
+    .addEventListener("click", goToNextDay);
+
   // 営業準備のステップ送り（料理の決定→酒の選択→酒の決定→営業開始）
   document
     .getElementById("confirmDishButton")
