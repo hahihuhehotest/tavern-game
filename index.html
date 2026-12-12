@@ -300,24 +300,45 @@
     </section>
 
     <section id="tavernSection" hidden>
-      <h2>酒場の営業</h2>
-      <p id="tavernResult"></p>
-      <div id="daySummary" class="info-box" hidden></div>
+      <!-- ステップ1：営業中（冒険者への対応）。
+           全員の対応を終えると、冒険者同士のイベント画面（ペアが組めない日は
+           直接リザルト画面）へ進む。ステップの切り替えは tavern.js の
+           setTavernClosingStep が行う -->
+      <div id="tavernBusinessStep">
+        <h2>酒場の営業</h2>
+        <p id="tavernResult"></p>
 
-      <h3>本日のメニュー</h3>
-      <div id="activeMenu" class="menu-box"></div>
+        <h3>本日のメニュー</h3>
+        <div id="activeMenu" class="menu-box"></div>
 
-      <h3>冒険者との会話</h3>
-      <p id="talkCount" class="progress">対応済み：0人</p>
-      <div id="adventurerList"></div>
+        <h3>冒険者との会話</h3>
+        <p id="talkCount" class="progress">対応済み：0人</p>
+        <div id="adventurerList"></div>
 
-      <p id="allTalkedMessage" hidden>
-        今日の冒険者全員への対応が終わりました。営業を終了できます。
-      </p>
+        <p id="allTalkedMessage" hidden>
+          今日の冒険者全員への対応が終わりました。営業を終了できます。
+        </p>
 
-      <button id="endDayButton" onclick="endDay()" disabled>
-        1日を終える（全員の対応後）
-      </button>
+        <button id="endDayButton" type="button" disabled>
+          営業結果を見る（全員の対応後）
+        </button>
+      </div>
+
+      <!-- ステップ2：冒険者同士のイベント（状況→会話→結果） -->
+      <div id="pairEventStep" hidden>
+        <h2>冒険者同士の出来事</h2>
+        <p id="pairEventSituation"></p>
+        <div id="pairEventDialogue" class="dialogue"></div>
+        <div id="pairEventResult" class="menu-box"></div>
+        <button id="showDayResultButton" type="button">営業結果を見る</button>
+      </div>
+
+      <!-- ステップ3：リザルト（今日の売上） -->
+      <div id="dayResultStep" hidden>
+        <h2>営業結果</h2>
+        <div id="daySummary" class="info-box" hidden></div>
+        <button id="nextDayButton" type="button">次の日へ</button>
+      </div>
     </section>
 
     <section id="logSection">
