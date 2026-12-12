@@ -45,7 +45,7 @@
     "name": "潮風ハーブ",
     "rarity": 3,
     "food_text": "潮風ハーブ",
-    "description": "南東の浜辺に群生する、爽やかな香りの葉。地域限定イベントでのみ手に入る【仮置き】",
+    "description": "浜辺に群生する、潮風の香りをまとった爽やかな葉",
     "acquisition": {
       "route": "event"
     }
@@ -55,7 +55,7 @@
     "name": "畑の青菜",
     "rarity": 1,
     "food_text": "畑の青菜",
-    "description": "市場で買える野菜。",
+    "description": "畑で採れたての青菜。素朴で飽きのこない味",
     "acquisition": {
       "route": "market"
     }
@@ -65,7 +65,7 @@
     "name": "温泉菜",
     "rarity": 3,
     "food_text": "温泉菜",
-    "description": "北東の地方の品が市場に出回るようになると買える野菜。",
+    "description": "温泉の熱で育つ菜。柔らかく、ほのかに硫黄の香りがする",
     "acquisition": {
       "route": "market",
       "area": "北東",
@@ -77,7 +77,7 @@
     "name": "山きのこ",
     "rarity": 2,
     "food_text": "山きのこ",
-    "description": "東の地方の品が市場に出回るようになると買える野菜。",
+    "description": "東の森で採れる山きのこ。香り高く、汁物によく合う",
     "acquisition": {
       "route": "market",
       "area": "東",
@@ -89,7 +89,7 @@
     "name": "赤人参",
     "rarity": 2,
     "food_text": "赤人参",
-    "description": "南東の地方の品が市場に出回るようになると買える野菜。",
+    "description": "南東の畑で育つ赤い人参。甘みが強い",
     "acquisition": {
       "route": "market",
       "area": "南東",

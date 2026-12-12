@@ -24,7 +24,7 @@
     "name": "大麦",
     "rarity": 1,
     "food_text": "大麦",
-    "description": "市場で買える穀物。",
+    "description": "素朴な味わいの大麦。煮ても焼いても腹にたまる",
     "acquisition": {
       "route": "market"
     }
@@ -34,7 +34,7 @@
     "name": "雪原小麦",
     "rarity": 3,
     "food_text": "雪原小麦",
-    "description": "北の地方の品が市場に出回るようになると買える穀物。",
+    "description": "雪原で育つ小麦。寒さに耐えた分、甘みが強い",
     "acquisition": {
       "route": "market",
       "area": "北",
@@ -46,7 +46,7 @@
     "name": "丘陵の青麦",
     "rarity": 2,
     "food_text": "丘陵の青麦",
-    "description": "中央の地方の品が市場に出回るようになると買える穀物。",
+    "description": "丘陵の畑で育つ青麦。爽やかな香りがする",
     "acquisition": {
       "route": "market",
       "area": "中央",
@@ -58,7 +58,7 @@
     "name": "火山灰の麦",
     "rarity": 4,
     "food_text": "火山灰の麦",
-    "description": "商会で扱う少しレアな穀物。条件を満たすと買える。",
+    "description": "火山灰の土で育つ麦。力強い風味を持つ",
     "acquisition": {
       "route": "commerce"
     }

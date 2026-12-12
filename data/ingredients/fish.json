@@ -34,7 +34,7 @@
     "name": "浜の小魚",
     "rarity": 1,
     "food_text": "浜の小魚",
-    "description": "市場で買える魚。",
+    "description": "浜辺で獲れる小魚。丸ごと揚げると香ばしい",
     "acquisition": {
       "route": "market"
     }
@@ -44,7 +44,7 @@
     "name": "氷河鱒",
     "rarity": 3,
     "food_text": "氷河鱒",
-    "description": "北西の地方の品が市場に出回るようになると買える魚。",
+    "description": "氷河の冷たい水で育った鱒。身が締まって脂がのっている",
     "acquisition": {
       "route": "market",
       "area": "北西",
@@ -56,7 +56,7 @@
     "name": "湿地の泥鰻",
     "rarity": 3,
     "food_text": "湿地の泥鰻",
-    "description": "西の地方の品が市場に出回るようになると買える魚。",
+    "description": "湿地の泥の中で育つ泥鰻。濃厚な旨みがある",
     "acquisition": {
       "route": "market",
       "area": "西",
@@ -68,7 +68,7 @@
     "name": "浜辺の貝",
     "rarity": 2,
     "food_text": "浜辺の貝",
-    "description": "南の地方の品が市場に出回るようになると買える魚。",
+    "description": "白砂の浜で採れる貝。磯の香りが強い",
     "acquisition": {
       "route": "market",
       "area": "南",
@@ -80,7 +80,7 @@
     "name": "氷瀑の岩魚",
     "rarity": 4,
     "food_text": "氷瀑の岩魚",
-    "description": "商会で扱う少しレアな魚。条件を満たすと買える。",
+    "description": "凍てつく滝つぼに棲む岩魚。清らかな味わい",
     "acquisition": {
       "route": "commerce"
     }
@@ -90,7 +90,7 @@
     "name": "潮騒の貝",
     "rarity": 3,
     "food_text": "潮騒の貝",
-    "description": "商会で扱う少しレアな魚。条件を満たすと買える。",
+    "description": "潮騒の聞こえる浜で採れる貝。甘みのある身が詰まっている",
     "acquisition": {
       "route": "commerce"
     }

@@ -34,7 +34,7 @@
     "name": "丸鶏",
     "rarity": 1,
     "food_text": "丸鶏",
-    "description": "市場で買える肉。",
+    "description": "丸ごと一羽の鶏。煮込みにも焼き物にも使える",
     "acquisition": {
       "route": "market"
     }
@@ -44,7 +44,7 @@
     "name": "密林の野豚肉",
     "rarity": 3,
     "food_text": "密林の野豚肉",
-    "description": "南西の地方の品が市場に出回るようになると買える肉。",
+    "description": "密林に棲む野豚の肉。脂に独特の甘みがある",
     "acquisition": {
       "route": "market",
       "area": "南西",
@@ -56,7 +56,7 @@
     "name": "丘陵牛の肉",
     "rarity": 3,
     "food_text": "丘陵牛の肉",
-    "description": "商会で扱う少しレアな肉。",
+    "description": "丘陵で放牧された牛の肉。赤身の旨みが濃い",
     "acquisition": {
       "route": "commerce"
     }
@@ -66,7 +66,7 @@
     "name": "丘陵の巨角獣肉",
     "rarity": 4,
     "food_text": "丘陵の巨角獣肉",
-    "description": "商会で扱う少しレアな肉。条件を満たすと買える。",
+    "description": "丘陵に棲む巨角獣の肉。歯ごたえがあり、煮込むほど味が出る",
     "acquisition": {
       "route": "commerce"
     }
@@ -76,7 +76,7 @@
     "name": "密林の巨蜘蛛肉",
     "rarity": 4,
     "food_text": "密林の巨蜘蛛肉",
-    "description": "商会で扱う少しレアな肉。条件を満たすと買える。",
+    "description": "密林の巨蜘蛛の肉。見た目に反して淡白で上品な味",
     "acquisition": {
       "route": "commerce"
     }
