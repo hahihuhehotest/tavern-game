@@ -51,7 +51,7 @@
     "rarity": 4,
     "value": "normal",
     "food_text": "天然海塩の",
-    "description": "南の入り江で採れる、まろやかな甘みのある塩。地域限定イベントでのみ手に入る【仮置き】",
+    "description": "南の入り江で採れる塩。まろやかな甘みがある",
     "acquisition": {
       "route": "event"
     }
@@ -62,7 +62,7 @@
     "rarity": 2,
     "value": "normal",
     "food_text": "浜塩の",
-    "description": "南の地方の品が市場に出回るようになると買えるtaste。",
+    "description": "浜で天日干しした塩。海のミネラルで味わい深い",
     "acquisition": {
       "route": "market",
       "area": "南",
@@ -75,7 +75,7 @@
     "rarity": 4,
     "value": "strong",
     "food_text": "黒蜜だれの",
-    "description": "商会で扱う少しレアなtaste。条件を満たすと買える。",
+    "description": "黒蜜を煮詰めたたれ。濃厚な甘みで料理を重厚に仕上げる",
     "acquisition": {
       "route": "commerce"
     }
@@ -86,7 +86,7 @@
     "rarity": 3,
     "value": "normal",
     "food_text": "珊瑚塩の",
-    "description": "商会で扱う少しレアなtaste。条件を満たすと買える。",
+    "description": "珊瑚の海で採れる塩。ほのかな甘みと清らかな塩味",
     "acquisition": {
       "route": "commerce"
     }

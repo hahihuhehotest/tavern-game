@@ -49,7 +49,7 @@
     "rarity": 2,
     "value": "bold",
     "food_text": "荒塩胡椒の",
-    "description": "市場で買えるstyle。",
+    "description": "粗く砕いた塩と胡椒。豪快な味付けに仕上がる",
     "acquisition": {
       "route": "market"
     }
@@ -60,7 +60,7 @@
     "rarity": 3,
     "value": "bold",
     "food_text": "燻製スパイスの",
-    "description": "北東の地方の品が市場に出回るようになると買えるstyle。",
+    "description": "燻した香辛料のブレンド。燻香が料理に力強さを与える",
     "acquisition": {
       "route": "market",
       "area": "北東",
@@ -73,7 +73,7 @@
     "rarity": 3,
     "value": "refined",
     "food_text": "雪山の香草塩の",
-    "description": "商会で扱う少しレアなstyle。条件を満たすと買える。",
+    "description": "雪山の香草を混ぜた塩。清らかな香りで素材の味を引き立てる",
     "acquisition": {
       "route": "commerce"
     }
@@ -84,7 +84,7 @@
     "rarity": 5,
     "value": "avant_garde",
     "food_text": "毒花のエキスの",
-    "description": "西の毒花の湿原で見つかるstyle。",
+    "description": "毒花から抽出したエキス。少量で料理に妖しい深みを与える",
     "acquisition": {
       "route": "event"
     }

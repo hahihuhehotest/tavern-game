@@ -49,7 +49,7 @@
     "rarity": 1,
     "value": "soup",
     "food_text": "昆布出汁の",
-    "description": "市場で買えるcooking。",
+    "description": "昆布の旨みを引いた出汁。煮物や汁物をまろやかに仕上げる",
     "acquisition": {
       "route": "market"
     }
@@ -60,7 +60,7 @@
     "rarity": 3,
     "value": "raw",
     "food_text": "氷河ハーブの",
-    "description": "北西の地方の品が市場に出回るようになると買えるcooking。",
+    "description": "氷河のほとりで採れるハーブ。清涼感のある香りで料理を引き締める",
     "acquisition": {
       "route": "market",
       "area": "北西",
@@ -73,7 +73,7 @@
     "rarity": 3,
     "value": "soup",
     "food_text": "潮風出汁の",
-    "description": "商会で扱う少しレアなcooking。条件を満たすと買える。",
+    "description": "海の幸を煮出した出汁。潮の香りが料理に深みを与える",
     "acquisition": {
       "route": "commerce"
     }
@@ -84,7 +84,7 @@
     "rarity": 4,
     "value": "raw",
     "food_text": "氷河の雫ハーブの",
-    "description": "北西の氷河の谷で見つかるcooking。",
+    "description": "氷河の雫を受けて育つハーブ。澄んだ香りが料理を清らかに仕上げる",
     "acquisition": {
       "route": "event"
     }
