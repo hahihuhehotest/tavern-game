@@ -241,22 +241,45 @@ function renderMarketOptions() {
 
 // ===== 市場：噂話 =====
 
+// 商会品の解放条件が指す地域が解放済みかを返す。
+// 現在の条件種別（areaInfo／placeSurvey／development）はすべて地域を
+// 持つ。地域を特定できない条件は、未開拓地域の名前や品名を先に
+// 明かさないよう、噂の候補から外す。
+function isMarketRumorCommerceConditionAreaUnlocked(condition) {
+  if (
+    !condition ||
+    !["areaInfo", "placeSurvey", "development"].includes(condition.type) ||
+    typeof condition.area !== "string" ||
+    condition.area === ""
+  ) {
+    return false;
+  }
+
+  return isAreaUnlocked(condition.area);
+}
+
 // 噂話のヒント文を作る。候補は2種類：
 // ①商会の少しレアな食材・調味料・酒のうち、解放条件があり、まだ持っていないもの
 //   （条件なしの基本品は最初から買えるので、ヒントの対象にしない）。
+//   条件が指す地域が未開拓のものも、名前や品名を先に明かさないよう外す。
 //   解放条件の種類ごとに、config の MARKET_RUMOR_TEXTS のテンプレートへ、
 //   品物の名前・地方名・場所名を差し込む（条件の数値そのものは言わない）。
-// ②地域限定イベント（region-events.js）のうち、未入手のもの。
+//   場所条件でも、その場所が未発見の間は場所名を伏せて地域名だけ言う。
+// ②地域限定イベント（region-events.js）のうち、解放済み地域の未入手のもの。
 //   地域・場所のヒントだけを言い、発生条件の数字は出さない。
 // 両方の候補があるときは MARKET_RUMOR_REGION_EVENT_CHANCE の確率で②、
 // それ以外は①。対象が無ければ null
 function buildMarketRumorText() {
   const unowned = getCommerceEntries().filter(function (entry) {
-    return entry.condition && !isItemOwned(commerceStateKind(entry), entry.id);
+    return (
+      entry.condition &&
+      isMarketRumorCommerceConditionAreaUnlocked(entry.condition) &&
+      !isItemOwned(commerceStateKind(entry), entry.id)
+    );
   });
   const regionEvents =
-    typeof getUnobtainedRegionEvents === "function"
-      ? getUnobtainedRegionEvents()
+    typeof getMarketRumorRegionEvents === "function"
+      ? getMarketRumorRegionEvents()
       : [];
 
   if (unowned.length === 0 && regionEvents.length === 0) return null;
@@ -276,18 +299,26 @@ function buildMarketRumorText() {
   const name = master ? master.name : entry.name;
   const condition = entry.condition || {};
 
+  const placeDiscovered =
+    condition.type === "placeSurvey" &&
+    Number.isInteger(condition.placeIndex) &&
+    getRegionPlace(condition.area, condition.placeIndex) !== null &&
+    isPlaceUnlocked(condition.area, condition.placeIndex);
+
   let texts = MARKET_RUMOR_TEXTS[condition.type];
 
-  if (condition.type === "placeSurvey" && entry.kind === "ingredient") {
+  if (condition.type === "placeSurvey" && !placeDiscovered) {
+    // 未発見の場所名は伏せ、地域名だけのヒントにする
+    texts = MARKET_RUMOR_TEXTS.areaInfo;
+  } else if (condition.type === "placeSurvey" && entry.kind === "ingredient") {
     texts = MARKET_RUMOR_TEXTS.placeSurveyIngredient;
   }
 
   if (!texts) texts = MARKET_RUMOR_TEXTS.areaInfo;
 
-  const place =
-    condition.type === "placeSurvey"
-      ? getRegionPlaceName(condition.area, condition.placeIndex)
-      : "";
+  const place = placeDiscovered
+    ? getRegionPlaceName(condition.area, condition.placeIndex)
+    : "";
 
   const text = pickRandom(texts)
     .split("{name}")

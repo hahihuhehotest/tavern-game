@@ -170,15 +170,26 @@ function formatRegionEventRewardText(event) {
 
 // ===== 市場の噂用ヒント =====
 
-// 未入手の限定イベント一覧（市場の噂の候補。条件未達でもヒントは出る）
+// 未入手の限定イベント一覧
 function getUnobtainedRegionEvents() {
   return getRegionEvents().filter(function (event) {
     return !isRegionEventObtained(event);
   });
 }
 
+// 市場の噂の候補になる限定イベント一覧。
+// 未開拓地域の名前や品名を先に明かさないよう、解放済み地域の
+// 未入手イベントだけに絞る（発生条件未達でもヒントは出る）。
+function getMarketRumorRegionEvents() {
+  return getUnobtainedRegionEvents().filter(function (event) {
+    return isAreaUnlocked(event.area);
+  });
+}
+
 // 限定イベントの噂ヒント文を作る（地域・場所だけ。条件の数字は出さない）
-// マスターに rumorText があればそれを使い、無ければ汎用文に差し込む。
+// 場所が未発見の間は場所名を伏せ、地域名と品名だけのヒントにする。
+// マスターに rumorText があり、場所名を出してよい場合だけそれを使い、
+// 無ければ汎用文に差し込む。
 // 酒の報酬は、酒そのものではなく酒原料の名前で噂する
 function buildRegionEventRumor(event) {
   const master = getRegionEventRewardMaster(event);
@@ -188,15 +199,23 @@ function buildRegionEventRumor(event) {
       : master
         ? master.name
         : event.reward.id;
+  const hasPlace = Number.isInteger(event.placeIndex);
+  const placeDiscovered =
+    hasPlace &&
+    getRegionPlace(event.area, event.placeIndex) !== null &&
+    isPlaceUnlocked(event.area, event.placeIndex);
 
-  if (typeof event.rumorText === "string" && event.rumorText !== "") {
+  if (
+    typeof event.rumorText === "string" &&
+    event.rumorText !== "" &&
+    (!hasPlace || placeDiscovered)
+  ) {
     return { event: event, name: name, text: event.rumorText };
   }
 
-  const place =
-    Number.isInteger(event.placeIndex)
-      ? getRegionPlaceName(event.area, event.placeIndex)
-      : "";
+  const place = placeDiscovered
+    ? getRegionPlaceName(event.area, event.placeIndex)
+    : "";
   const texts = place
     ? MARKET_RUMOR_REGION_EVENT_TEXTS.place
     : MARKET_RUMOR_REGION_EVENT_TEXTS.area;
