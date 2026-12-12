@@ -22,6 +22,9 @@
 //                  導出する。regions.js の checkRegionUnlocks が更新する）
 //   regionEventRewards：入手済みの地域限定イベントIDの一覧
 //                  （region-events.js が管理する。再発生・再購入を防ぐ）
+//   unlockedRanks：来店解禁済みのランク帯の一覧（評判がしきい値に
+//                  達したランク帯。一度解禁したら評判が下がっても維持。
+//                  adventurer.js の checkRankUnlocks が更新する）
 //   knownUnlockedPlaces：見つけたとして把握している「条件つき場所」の一覧
 //                  （"地方:番号" の文字列。発見の通知に使う。発見自体は
 //                  regionProgress から導出する。regions.js の
@@ -146,6 +149,9 @@ function createNewState() {
     knownUnlockedPlaces: [],
     // 入手済みの地域限定イベント（region-events.js が管理する）
     regionEventRewards: [],
+    // 来店解禁済みのランク帯（adventurer.js の checkRankUnlocks が更新する。
+    // 新しいゲームでは初期評判で解禁される E・F・G のみ）
+    unlockedRanks: computeUnlockedRanks(INITIAL_REPUTATION),
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
     // （この関数は data-loader.js より先に読み込まれるので、ここでは生成しない）
@@ -414,6 +420,23 @@ function normalizeState(saved) {
         result.regionEventRewards.push(id);
       }
     });
+  }
+
+  // 来店解禁済みのランク帯（adventurer.js の checkRankUnlocks が更新する）
+  // 旧セーブに無い場合は、今の評判から導出した解禁状態で初期化する
+  // （既にしきい値を超えているランク帯は、解禁済みとして扱う）
+  if (Array.isArray(s.unlockedRanks)) {
+    result.unlockedRanks = s.unlockedRanks.filter(function (rank) {
+      return ["B", "C", "D", "E", "F", "G"].includes(rank);
+    });
+    // E・F・G は最初から解禁なので、記録から漏れていても補う
+    computeUnlockedRanks(0).forEach(function (rank) {
+      if (!result.unlockedRanks.includes(rank)) {
+        result.unlockedRanks.push(rank);
+      }
+    });
+  } else {
+    result.unlockedRanks = computeUnlockedRanks(result.player.reputation);
   }
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};

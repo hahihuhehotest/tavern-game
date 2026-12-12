@@ -1067,11 +1067,15 @@ function openTavern() {
     resetTodaysInfoExchanges();
     resetTodaysActions();
 
-    // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない）
+    // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない。
+    // 評判がしきい値に達していないランク帯の人も、まだ来店しない）
     // 来られる冒険者の中から、1日 VISITORS_PER_DAY 人までを抽選する
+    checkRankUnlocks();
     const availableIndexes = [];
     adventurers.forEach(function (adventurer, index) {
-      if (isAdventurerAway(adventurer.id)) {
+      if (!isAdventurerUnlocked(adventurer)) {
+        // 未解禁のランク帯。静かに候補から外すだけ（記録には出さない）
+      } else if (isAdventurerAway(adventurer.id)) {
         addLog(
           day +
             "日目：" +

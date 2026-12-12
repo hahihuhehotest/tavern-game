@@ -865,13 +865,14 @@ function resetPlazaScreen() {
   renderPlazaOptions();
 }
 
-// その場にいる冒険者を引く：依頼に出ていない冒険者からランダムに3人
-// （候補が3人未満なら全員）
+// その場にいる冒険者を引く：依頼に出ておらず、来店解禁済みの
+// 冒険者からランダムに3人（候補が3人未満なら全員）
 function drawPlazaCandidateIndexes() {
+  checkRankUnlocks();
   const available = [];
 
   adventurers.forEach(function (adventurer, index) {
-    if (!isAdventurerOnQuest(adventurer.id)) {
+    if (!isAdventurerOnQuest(adventurer.id) && isAdventurerUnlocked(adventurer)) {
       available.push(index);
     }
   });
@@ -1029,13 +1030,18 @@ function listGossipCandidates(adventurer) {
 }
 
 // 噂話の相手と話題を、ランダムに1つ選ぶ
-// まだ分かっていない情報が残っている冒険者の中から選び、
+// 来店解禁済みで、まだ分かっていない情報が残っている冒険者の中から選び、
 // 情報の種類（能力・性格・好み）を先に選んでから、その中の1つを選ぶ
 // どの冒険者にも話題が残っていなければ null
 function pickGossip() {
-  const shuffled = adventurers.slice().sort(function () {
-    return Math.random() - 0.5;
-  });
+  checkRankUnlocks();
+  const shuffled = adventurers
+    .filter(function (adventurer) {
+      return isAdventurerUnlocked(adventurer);
+    })
+    .sort(function () {
+      return Math.random() - 0.5;
+    });
 
   for (const adventurer of shuffled) {
     const candidates = listGossipCandidates(adventurer);

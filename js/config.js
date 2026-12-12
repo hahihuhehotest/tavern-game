@@ -50,6 +50,35 @@ const GENERAL_CUSTOMER_CAPACITY_LEVELS = EXPANSION_STAGES.map(function (stage) {
 // 一般客の最低人数：評判が低くても、毎日0〜この人数の範囲で最低限は来る（序盤の賑わい用）
 const GENERAL_CUSTOMER_MIN_FLOOR = 3;
 
+// ===== 冒険者の来店解禁 =====
+// 評判がしきい値に達すると、そのランク帯の冒険者が来店・広場の候補・
+// 広場の噂話の対象に加わる（2026-12-12 ユーザー決定）。
+// E・F・G は最初から対象。固定コア3人（マスターの冒険者）は
+// ランクによらず最初から対象（adventurer.js の isAdventurerUnlocked）。
+// ランク判定はマスターの初期ランクで行う（ランクアップで対象から
+// 外れることはない）。一度解禁したランク帯は、評判が下がっても
+// 解禁のまま（state.unlockedRanks に記録する）。
+// 解禁の通知（テロップ・ログ）は出さない（2026-12-12 ユーザー指示）。
+const RANK_UNLOCK_REPUTATION = { D: 20, C: 50, B: 100 };
+
+// ランク帯の来店解禁に必要な評判を返す
+// E以下は0（最初から）。A・Sは生成されずランクアップ到達枠なので、
+// Bと同じ扱いにする
+function requiredReputationForRank(rank) {
+  if (Object.prototype.hasOwnProperty.call(RANK_UNLOCK_REPUTATION, rank)) {
+    return RANK_UNLOCK_REPUTATION[rank];
+  }
+  if (rank === "A" || rank === "S") return RANK_UNLOCK_REPUTATION.B;
+  return 0;
+}
+
+// 評判から導出される解禁済みランク帯の一覧を返す
+function computeUnlockedRanks(rep) {
+  return ["B", "C", "D", "E", "F", "G"].filter(function (rank) {
+    return rep >= requiredReputationForRank(rank);
+  });
+}
+
 // 最初から持っている料理（"all" で全部、または ID の一覧）
 let INITIAL_OWNED_DISHES = "all";
 

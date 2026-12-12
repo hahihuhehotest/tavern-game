@@ -34,6 +34,71 @@ function getSpecialPrefs(adventurer) {
   };
 }
 
+// ===== 来店解禁 =====
+// 評判がしきい値（config.js の RANK_UNLOCK_REPUTATION）に達した
+// ランク帯の冒険者だけが、来店・広場の候補・広場の噂話の対象になる。
+// ランク判定はマスターの初期ランク（adventurer.rank）で行うので、
+// ランクアップで対象から外れることはない。
+// 一度解禁したランク帯は state.unlockedRanks に記録し、評判が
+// 下がっても解禁のままにする。解禁の通知は出さない。
+
+// 固定コア（マスターの冒険者）かどうか。コアはランクによらず
+// 最初から来店できる
+function isCoreAdventurer(adventurer) {
+  if (!adventurer) return false;
+  const master = typeof adventurerMaster !== "undefined" ? adventurerMaster : [];
+  return master.some(function (a) {
+    return a.id === adventurer.id;
+  });
+}
+
+// その冒険者が来店などの対象として解禁されているか
+function isAdventurerUnlocked(adventurer) {
+  if (!adventurer) return false;
+  if (isCoreAdventurer(adventurer)) return true;
+
+  // 一度解禁したランク帯は、評判が下がっても解禁のまま
+  if (
+    state &&
+    Array.isArray(state.unlockedRanks) &&
+    state.unlockedRanks.includes(adventurer.rank)
+  ) {
+    return true;
+  }
+
+  // 記録がまだ更新されていなくても、今の評判がしきい値に
+  // 達していれば解禁として扱う（記録は checkRankUnlocks が追いつく）
+  return reputation >= requiredReputationForRank(adventurer.rank);
+}
+
+// 今の評判で新しく解禁されたランク帯があれば、記録に加える
+// （通知は出さない）。来店・広場・噂話の抽選前に呼ばれる。
+// 戻り値は新しく解禁されたランク帯の一覧
+function checkRankUnlocks() {
+  if (!state) return [];
+
+  const current = computeUnlockedRanks(reputation);
+
+  // 記録が無い（想定外の経路で作られた state など）ときは、
+  // 現在の解禁状態で初期化するだけにする
+  if (!Array.isArray(state.unlockedRanks)) {
+    state.unlockedRanks = current;
+    return [];
+  }
+
+  const newly = current.filter(function (rank) {
+    return !state.unlockedRanks.includes(rank);
+  });
+
+  if (newly.length === 0) return [];
+
+  state.unlockedRanks = state.unlockedRanks.concat(newly);
+
+  if (typeof saveGame === "function") saveGame();
+
+  return newly;
+}
+
 // ===== 性格の種類・口調・一人称 =====
 
 // 勇敢さ×判断傾向の組み合わせに対する、性格の候補（性格マスターの matrix）
