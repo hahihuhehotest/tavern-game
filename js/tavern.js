@@ -1330,22 +1330,6 @@ function talkTo(index) {
       "」",
   );
 
-  // 店主への依頼：仲良くなった冒険者は、会話のあとに
-  // 「〇〇という料理を作ってほしい」と頼んでくることがある
-  const shopRequest = maybeCreateAdventurerRequest(adventurer);
-  if (shopRequest) {
-    dialogue.textContent +=
-      "\n\n【店主への依頼】\n" +
-      adventurer.name +
-      "「実は、" +
-      buildRequestSpecText(shopRequest.spec) +
-      "を作ってほしいんだ。作ってくれたら、" +
-      shopRequest.reward +
-      "G以上は払うよ。（期限：あと" +
-      shopRequest.deadlineTurns +
-      "日）」";
-  }
-
   // 冒険者同士の出来事は、ここでは発生させない
   // （「全員の対応を終える」ボタンを押した時点で発生させる）
 }

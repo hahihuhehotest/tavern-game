@@ -1080,13 +1080,10 @@ const SPECIAL_TAGS = [
 // ===== 店主への依頼の設定 =====
 // 斡旋する依頼（quests.js）とは別枠で、店主（プレイヤー）に
 // 「〇〇という料理を作ってほしい」と頼まれる依頼。仕組みは requests.js。
-// 出どころは2つある：
-//   (a) 仲良くなった冒険者が、酒場での会話のあとに頼む
-//   (b) 朝の行動のあと（営業準備へ進むとき）に、町の人や偉い人などが頼む
-// どちらの場合も、条件に合う料理を「今日出す料理」として選んで営業を始めると、
+// 毎ターン、所持している高レアの食材・調味料の中からランダムに1つ選んで、
+// 「その品を使った料理」を求める依頼が確率で届く（新しい食材を使う動機づけ）。
+// 条件に合う料理を「今日出す料理」として選んで営業を始めると、
 // 営業開始時に依頼人が来て食べて、依頼達成になる（出した料理そのものは消費されない）。
-// 依頼した冒険者が斡旋依頼で冒険中のときは、戻って動けるようになるまで
-// 達成は先送りされる（町の人は常時対応できる）。
 // 数値はどれも【仮置き】で、あとから調整する前提。
 
 // 同時に抱えられる店主への依頼の上限【仮置き】
@@ -1095,34 +1092,29 @@ const REQUEST_MAX_ACTIVE = 3;
 // 依頼の期限（届いてから何日ぶん残るか）【仮置き】
 const REQUEST_DEADLINE_DAYS = 5;
 
-// 条件に、特殊タグの指定が付く確率／レア度の下限が付く確率【仮置き】
-// （タグ指定は、fixedTag 持ちの食材・調味料を所持しているときだけ付き、
-//   指定されるタグは所持している fixedTag の中から選ばれる。requests.js）
-// 達成は4項目の完全一致ではなく、主材必須で3項目以上一致すればよい
-const REQUEST_TAG_CHANCE = 0.3;
-const REQUEST_MIN_RARITY_CHANCE = 0.3;
+// 依頼が発生する確率（1日に1回だけ、営業準備へ進むときに判定）【仮置き】
+const REQUEST_CHANCE = 0.15;
 
-// レア度の下限が付くときの範囲【仮置き】
-const REQUEST_MIN_RARITY_MIN = 2;
-const REQUEST_MIN_RARITY_MAX = 4;
+// 依頼の対象になる品のレア度の下限（所持している食材・調味料から選ぶ）【仮置き】
+const REQUEST_TARGET_MIN_RARITY = 3;
 
-// 報酬【仮置き】：
-//   基本 ＋（達成した料理のレア度 × PER_RARITY）
-//       ＋（特殊タグの条件があれば TAG_BONUS）
-//       ＋（レア度の下限 × PER_MIN_RARITY）
+// 条件に付く指定項目の数（評判が高いほど増える）【仮置き】
+// 評判が minReputation 以上なら count 項目（上から順に判定する）
+const REQUEST_FIELD_COUNT_BY_REPUTATION = [
+  { minReputation: 150, count: 3 },
+  { minReputation: 50, count: 2 },
+  { minReputation: 0, count: 1 }
+];
+
+// 報酬【仮置き】：基本 ＋（対象品のレア度 × PER_RARITY）
+//                  ＋（指定項目の数 × PER_FIELD）
 // 達成すると、評判も REPUTATION だけ上がる。
-// 報酬は達成した料理のレア度で決まるので、依頼に保存する reward は
-// 「最低額（レア度＝max(1, 下限) で計算）」で、一覧表示の目安にする。
-const REQUEST_REWARD_BASE = 150;
+const REQUEST_REWARD_BASE = 100;
 const REQUEST_REWARD_PER_RARITY = 50;
-const REQUEST_REWARD_TAG_BONUS = 150;
-const REQUEST_REWARD_PER_MIN_RARITY = 50;
+const REQUEST_REWARD_PER_FIELD = 50;
 const REQUEST_REWARD_REPUTATION = 1;
 
-// (b) 町の人などから依頼が届く確率（1日に1回だけ、営業準備へ進むときに判定）【仮置き】
-const REQUEST_NPC_CHANCE = 0.35;
-
-// (b) 依頼人の名前の候補【仮置き】
+// 依頼人の名前の候補【仮置き】
 const REQUEST_NPC_NAMES = [
   "村の長老",
   "町のお針子",
@@ -1131,13 +1123,6 @@ const REQUEST_NPC_NAMES = [
   "宿屋の主人",
   "市場のおばさん"
 ];
-
-// (a) 冒険者が頼んでくる条件【仮置き】：
-//   その冒険者との関係性（友好度と好みの判明率の平均。getRelationshipScore）が
-//   MIN_RELATIONSHIP 以上で、会話のたびに CHANCE の確率で頼んでくる
-//   （上限未満で、その冒険者の依頼がまだ無いときだけ）
-const REQUEST_FRIEND_MIN_RELATIONSHIP = 25;
-const REQUEST_FRIEND_CHANCE = 0.25;
 
 // ===== 来店の抽選と、冒険者同士の出来事の設定 =====
 // 来店は1日 VISITORS_PER_DAY 人までの抽選（来られる冒険者が少ない日は全員来る）。
@@ -1197,8 +1182,8 @@ const PAIR_BREAKAGE_GOLD = 100;
 // 料理・酒が好物だったとき、会話したとき、依頼を成功させたときに上がる。
 // 下がることはない。
 // もう1つの軸「好みの判明率」（その冒険者の好みがどれだけ判明しているか、
-// 0〜100％）との平均が「関係性」で、情報交換のボーナスや、
-// 店主への依頼を頼んでくる条件に使う（getRelationshipScore。requests.js）。
+// 0〜100％）との平均が「関係性」で、情報交換のボーナスに使う
+// （getRelationshipScore。requests.js）。
 
 // 友好度の上限
 const FRIENDSHIP_MAX = 100;

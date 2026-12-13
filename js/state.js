@@ -30,8 +30,8 @@
 //                  regionProgress から導出する。regions.js の
 //                  checkPlaceUnlocks が更新する）
 //   shopRequests：店主への依頼の一覧（斡旋する依頼とは別枠。shopRequestCounter は
-//                  依頼IDの連番、requestProcessedDay は、その日に町の人からの
-//                  依頼の追加・期限処理をしたかの記録）
+//                  依頼IDの連番、requestProcessedDay は、その日に依頼の
+//                  発生判定・期限処理をしたかの記録）
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
 //   advertising ：宣伝の効果の残り期間（市場の宣伝の残り日数、広場の宣伝の
 //                  コンセプトと残りターン。morning.js が管理する）
@@ -287,14 +287,29 @@ function normalizeState(saved) {
   });
 
   // 店主への依頼（無い古いセーブでは空にする）
-  // 条件（spec）の4項目が正しい依頼だけを残す（一覧表示で壊れないように）
+  // 現行の条件（spec：対象品＋指定項目）の形の依頼だけを残す。
+  // 旧形式（4項目条件）の依頼は、仕組みの作り替えに伴い読み込み時に消す
   result.shopRequests = Array.isArray(s.shopRequests)
     ? s.shopRequests.filter(function (request) {
         if (!isPlainObject(request) || !isPlainObject(request.spec)) {
           return false;
         }
-        return Object.keys(validDishValues).every(function (field) {
-          return validDishValues[field].includes(request.spec[field]);
+        const spec = request.spec;
+        if (spec.kind !== "ingredient" && spec.kind !== "seasoning") {
+          return false;
+        }
+        if (typeof spec.itemId !== "string" || spec.itemId === "") {
+          return false;
+        }
+        if (typeof spec.itemName !== "string" || spec.itemName === "") {
+          return false;
+        }
+        if (!isPlainObject(spec.fields)) return false;
+        return Object.keys(spec.fields).every(function (field) {
+          return (
+            Array.isArray(validDishValues[field]) &&
+            validDishValues[field].includes(spec.fields[field])
+          );
         });
       })
     : [];
@@ -309,7 +324,7 @@ function normalizeState(saved) {
     }, 0);
   }
 
-  // 町の人からの依頼の追加・期限処理をした日の記録
+  // 依頼の発生判定・期限処理をした日の記録
   result.requestProcessedDay =
     Number.isInteger(s.requestProcessedDay) && s.requestProcessedDay >= 0
       ? s.requestProcessedDay
@@ -943,18 +958,6 @@ function loadGame() {
       ) {
         delete state.adventurerFriendship[id];
       }
-    });
-  }
-
-  // 店主への依頼のうち、データから消えた冒険者が出したものは外す
-  if (Array.isArray(state.shopRequests)) {
-    state.shopRequests = state.shopRequests.filter(function (request) {
-      return (
-        request.requesterType !== "adventurer" ||
-        adventurers.some(function (a) {
-          return a.id === request.requesterId;
-        })
-      );
     });
   }
 

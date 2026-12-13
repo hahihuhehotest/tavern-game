@@ -1340,22 +1340,6 @@ function plazaTalkToAdventurer() {
       "」",
   );
 
-  // 店主への依頼：仲良くなった冒険者は、会話のあとに頼んでくることがある
-  // （営業中の会話と同じ。requests.js）
-  const shopRequest = maybeCreateAdventurerRequest(adventurer);
-  if (shopRequest) {
-    text +=
-      "\n\n【店主への依頼】\n" +
-      adventurer.name +
-      "「実は、" +
-      buildRequestSpecText(shopRequest.spec) +
-      "を作ってほしいんだ。作ってくれたら、" +
-      shopRequest.reward +
-      "G以上は払うよ。（期限：あと" +
-      shopRequest.deadlineTurns +
-      "日）」";
-  }
-
   finishPlazaTalk(text);
 }
 
