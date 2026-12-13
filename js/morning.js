@@ -478,6 +478,9 @@ function chooseMarketOption(option) {
   resultBox.hidden = false;
 
   document.getElementById("finishMarketButton").hidden = false;
+
+  // 選択肢から結果の表示に切り替わったら先頭に戻す
+  scrollToTop();
 }
 
 // 「営業準備へ進む」ボタンの処理（市場から営業準備へ）
@@ -574,6 +577,9 @@ function chooseCommerceOption(option) {
   // 情報を買うと地域の情報・調査が進み、候補の解放条件を新たに満たすことが
   // あるので、リストを最新の状態に描き直す（リスト自体は隠さない）
   renderCommerceLists();
+
+  // 選択肢から結果の表示に切り替わったら先頭に戻す
+  scrollToTop();
 }
 
 // 「営業準備へ進む」ボタンの処理（商会から営業準備へ）
@@ -667,6 +673,9 @@ function chooseBackAlleyOption(option) {
   renderBackAlleyList();
 
   document.getElementById("backAlleyListBox").hidden = false;
+
+  // 品一覧の表示に切り替わったら先頭に戻す
+  scrollToTop();
 }
 
 // 品一覧を閉じて、選択肢だけの状態に戻る
@@ -676,6 +685,9 @@ function closeBackAlleyList() {
   backAlleySelectedKind = null;
   renderBackAlleyOptions();
   document.getElementById("backAlleyListBox").hidden = true;
+
+  // 選択肢だけの表示に戻ったら先頭に戻す
+  scrollToTop();
 }
 
 // 品物の属性を1行で表す
@@ -1236,6 +1248,9 @@ function selectPlazaCandidate(index) {
 
   refreshPlazaTalkPanel();
   renderPlazaOptions();
+
+  // やりとりのパネル表示に切り替わったら先頭に戻す
+  scrollToTop();
 }
 
 // やりとりのパネルを閉じて、選択肢の一覧に戻る
@@ -1247,6 +1262,9 @@ function closePlazaTalkPanel() {
   document.getElementById("plazaTalkPanel").hidden = true;
 
   renderPlazaOptions();
+
+  // 選択肢の一覧に戻ったら先頭に戻す
+  scrollToTop();
 }
 
 // 広場のやりとりパネルのボタンの有効／無効をそろえる
@@ -1377,6 +1395,9 @@ function openPlazaAdvertiseBox() {
   document.getElementById("plazaAdvertiseBox").hidden = false;
 
   renderPlazaAdvertiseConcepts();
+
+  // 宣伝のコンセプト選択欄に切り替わったら先頭に戻す
+  scrollToTop();
 }
 
 // 宣伝のコンセプト選択欄を閉じて、選択肢の一覧に戻る
@@ -1385,6 +1406,9 @@ function closePlazaAdvertiseBox() {
 
   document.getElementById("plazaAdvertiseBox").hidden = true;
   document.getElementById("plazaOptions").hidden = false;
+
+  // 選択肢の一覧に戻ったら先頭に戻す
+  scrollToTop();
 }
 
 // コンセプトのボタンを並べる（今の効果中のコンセプトも分かるようにする）

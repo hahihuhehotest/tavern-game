@@ -1096,6 +1096,9 @@ const REQUEST_MAX_ACTIVE = 3;
 const REQUEST_DEADLINE_DAYS = 5;
 
 // 条件に、特殊タグの指定が付く確率／レア度の下限が付く確率【仮置き】
+// （タグ指定は、fixedTag 持ちの食材・調味料を所持しているときだけ付き、
+//   指定されるタグは所持している fixedTag の中から選ばれる。requests.js）
+// 達成は4項目の完全一致ではなく、主材必須で3項目以上一致すればよい
 const REQUEST_TAG_CHANCE = 0.3;
 const REQUEST_MIN_RARITY_CHANCE = 0.3;
 

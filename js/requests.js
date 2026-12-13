@@ -33,7 +33,8 @@ function getShopRequests() {
 }
 
 // 依頼の条件を、文章にする
-// 例：「肉・こってり・焼き物・豪快な料理（特殊タグ「激辛」つき、レア度3以上）」
+// 例：「肉・こってり・焼き物・豪快な料理（主材を含む3項目一致で達成、特殊タグ「激辛」つき、レア度3以上）」
+// 達成は4項目の完全一致ではなく、主材必須で3項目以上一致すればよい
 function buildRequestSpecText(spec) {
   if (!spec) return "（条件不明の料理）";
 
@@ -47,7 +48,7 @@ function buildRequestSpecText(spec) {
     spec.style +
     "な料理";
 
-  const conditions = [];
+  const conditions = ["主材を含む3項目一致で達成"];
   if (spec.requiredTag) {
     conditions.push("特殊タグ「" + spec.requiredTag + "」つき");
   }
@@ -55,9 +56,7 @@ function buildRequestSpecText(spec) {
     conditions.push("レア度" + spec.minRarity + "以上");
   }
 
-  if (conditions.length > 0) {
-    text += "（" + conditions.join("、") + "）";
-  }
+  text += "（" + conditions.join("、") + "）";
 
   return text;
 }
@@ -101,8 +100,38 @@ function calculateRequestReward(spec, dishRarity) {
   return reward;
 }
 
+// 所持している食材・調味料の fixedTag の一覧を返す（重複なし）
+// 依頼のタグ指定は、ここにあるタグだけから選ぶ
+// （fixedTag 持ちを入手するまでは、タグ指定の依頼は来ない）
+function getOwnedFixedTags() {
+  const tags = [];
+
+  function collect(kind, list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (item) {
+      if (
+        item &&
+        typeof item.fixedTag === "string" &&
+        item.fixedTag &&
+        typeof isItemOwned === "function" &&
+        isItemOwned(kind, item.id) &&
+        !tags.includes(item.fixedTag)
+      ) {
+        tags.push(item.fixedTag);
+      }
+    });
+  }
+
+  collect("ingredients", typeof ingredients !== "undefined" ? ingredients : []);
+  collect("seasonings", typeof seasonings !== "undefined" ? seasonings : []);
+
+  return tags;
+}
+
 // 依頼の条件（4項目＋任意の追加条件）をランダムに作る
-// 特殊タグの指定とレア度の下限は、それぞれ独立に確率で付く
+// 特殊タグの指定とレア度の下限は、それぞれ独立に確率で付く。
+// ただしタグ指定は、fixedTag 持ちの食材・調味料を所持しているときだけ付き、
+// 指定されるタグは所持している fixedTag の中から選ぶ
 function generateRequestSpec() {
   const spec = {
     main: pickRandom(validDishValues.main),
@@ -113,8 +142,9 @@ function generateRequestSpec() {
     minRarity: 0,
   };
 
-  if (Math.random() < REQUEST_TAG_CHANCE) {
-    spec.requiredTag = pickRandom(SPECIAL_TAGS);
+  const ownedFixedTags = getOwnedFixedTags();
+  if (ownedFixedTags.length > 0 && Math.random() < REQUEST_TAG_CHANCE) {
+    spec.requiredTag = pickRandom(ownedFixedTags);
   }
 
   if (Math.random() < REQUEST_MIN_RARITY_CHANCE) {
@@ -357,21 +387,22 @@ function processDailyShopRequests() {
 // ===== 達成の判定と処理 =====
 
 // 生成した料理が、依頼の条件に合うか
-// 4項目がすべて一致し、特殊タグの指定があればそのタグが付いていて、
+// 4項目のうち主材は必須で、合わせて3項目以上が一致すること。
+// 特殊タグの指定があればそのタグが付いていて、
 // レア度の下限があれば、料理のレア度がそれ以上であること
 function shopRequestMatchesDish(request, dish) {
   if (!request || !request.spec || !dish) return false;
 
   const spec = request.spec;
 
-  if (
-    dish.main !== spec.main ||
-    dish.richness !== spec.richness ||
-    dish.cooking !== spec.cooking ||
-    dish.style !== spec.style
-  ) {
-    return false;
-  }
+  if (dish.main !== spec.main) return false;
+
+  const matchedCount = ["main", "richness", "cooking", "style"].filter(
+    function (key) {
+      return dish[key] === spec[key];
+    },
+  ).length;
+  if (matchedCount < 3) return false;
 
   if (spec.requiredTag) {
     if (!Array.isArray(dish.tags) || !dish.tags.includes(spec.requiredTag)) {

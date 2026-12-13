@@ -674,6 +674,7 @@ var prepStep = "dish";
 
 // 営業準備のステップを切り替える（"dish" / "drink" / "confirm"）
 function setPrepStep(step) {
+  const changed = prepStep !== step;
   prepStep = step;
 
   const dishEl = document.getElementById("prepStepDish");
@@ -682,6 +683,9 @@ function setPrepStep(step) {
   if (dishEl) dishEl.hidden = step !== "dish";
   if (drinkEl) drinkEl.hidden = step !== "drink";
   if (confirmEl) confirmEl.hidden = step !== "confirm";
+
+  // 営業準備のステップが切り替わったら先頭に戻す
+  if (changed) scrollToTop();
 }
 
 // 「料理を決定」：酒の選択へ進む
@@ -1383,6 +1387,9 @@ function nextAdventurer(index) {
 
   currentAdventurerIndex = visitors[position + 1];
   showAdventurer(currentAdventurerIndex);
+
+  // 次の冒険者の画面に切り替わったら先頭に戻す
+  scrollToTop();
 }
 
 // 依頼の紹介エリアを表示する
@@ -1936,10 +1943,15 @@ function renderDaySummary(container) {
 // 営業画面のステップ表示を切り替える
 // step：null（営業中）／"pair"（冒険者同士のイベント）／"result"（リザルト）
 function setTavernClosingStep(step) {
+  const changed = tavernClosingStep !== step;
   tavernClosingStep = step;
   document.getElementById("tavernBusinessStep").hidden = step !== null;
   document.getElementById("pairEventStep").hidden = step !== "pair";
   document.getElementById("dayResultStep").hidden = step !== "result";
+
+  // 締めのステップ（イベント画面／リザルト）へ進んだら先頭に戻す
+  // （null へのリセットは翌朝のフェーズ遷移側で戻す）
+  if (changed && step !== null) scrollToTop();
 }
 
 // 冒険者同士のイベント画面を表示する（pair-events.js の tryFirePairEvent から呼ばれる）

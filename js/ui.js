@@ -1,6 +1,17 @@
 // ===== このファイルについて =====
 // 画面の表示まわり（記録、状態、冒険者の情報など）。
 
+// 画面の内容が切り替わる遷移（フェーズ遷移・締めのステップ遷移など）で、
+// 先頭に戻す。情報ビュー内のタブ切り替えやページ送りでは呼ばない
+function scrollToTop() {
+  if (typeof window !== "undefined" && window.scrollTo) {
+    window.scrollTo(0, 0);
+  }
+}
+
+// updateStatus でフェーズの変化を検知して先頭に戻すための、前回のフェーズ
+var lastPhaseForScroll = null;
+
 function addLog(message) {
   const log = document.getElementById("log");
   log.textContent += "\n" + message;
@@ -55,6 +66,13 @@ function updateStatus() {
   document.getElementById("preparationSection").hidden =
     phase !== "preparation";
   document.getElementById("tavernSection").hidden = phase !== "tavern";
+
+  // フェーズが変わったら（朝の行動→行き先→営業準備→営業→翌朝など）、
+  // 画面の先頭に戻す。同じフェーズ内の更新では位置を保つ
+  if (phase !== lastPhaseForScroll) {
+    lastPhaseForScroll = phase;
+    scrollToTop();
+  }
 
   if (phase === "morning") {
     renderMorningActions();
@@ -686,7 +704,7 @@ function showView(viewName) {
     renderRegionInfo(document.getElementById("regionInfoView"));
   }
 
-  window.scrollTo(0, 0);
+  scrollToTop();
 }
 
 // ===== 依頼状況ビューのタブ切り替え =====
