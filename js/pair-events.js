@@ -339,7 +339,76 @@ function revealRandomUnknownPreference(adventurer) {
 // 口調で変わるのは言い回しだけで、会話の意味と判明の対象は変わらない。
 // 「（苦虫を噛み潰した顔をしている）」のような括弧書きは、地の文・様子。
 // 文面は仮置き。直すときはこのテーブルだけ書き換えればよい。
-// {value} は話者の好みの値、{race} は種族名に置き換わる。
+// {value} は話者の好みの値を会話向けの言い回しに変換したもの
+// （PAIR_PREF_VALUE_PHRASES。例：度数「なし」→「水」）、
+// {race} は種族名に置き換わる。
+
+// 好みの値を会話に入る名詞句へ変換する対応表【仮置き】
+// 値そのまま（「なし」「その他」「普通」など）では名詞として成立しないため、
+// 軸ごとに「〜が一番好き」「〜っておいしいよね」の形に収まる言い回しにする。
+// 度数「なし」は、酒を飲まない好みとして「水」と言う
+// （注文しない場合にただの水を飲む既存の扱いに合わせた）。
+const PAIR_PREF_VALUE_PHRASES = {
+  dish: {
+    main: {
+      "肉": "肉料理",
+      "魚": "魚料理",
+      "穀物": "穀物の料理",
+      "野菜": "野菜料理",
+    },
+    richness: {
+      "こってり": "こってりした料理",
+      "濃いめ": "濃いめの味付け",
+      "普通": "普通の味付け",
+      "あっさり": "あっさりした料理",
+    },
+    cooking: {
+      "焼き物": "焼き物",
+      "汁物": "汁物",
+      "煮込み": "煮込み料理",
+      "生": "生もの",
+    },
+    style: {
+      "豪快": "豪快な料理",
+      "精緻": "精緻な料理",
+      "素朴": "素朴な料理",
+      "前衛的": "前衛的な料理",
+    },
+  },
+  drink: {
+    type: {
+      "麦": "麦の酒",
+      "米": "米の酒",
+      "果実": "果実の酒",
+      "その他": "変わった酒",
+    },
+    alcohol: {
+      "高": "強い酒",
+      "普通": "普通の強さの酒",
+      "低": "弱い酒",
+      "なし": "水",
+    },
+    smell: {
+      "芳醇": "芳醇な香りの酒",
+      "穏やか": "穏やかな香りの酒",
+      "軽快": "軽快な香りの酒",
+      "繊細": "繊細な香りの酒",
+    },
+    mouthfeel: {
+      "キレ": "キレのある酒",
+      "コク": "コクのある酒",
+      "ツヤ": "ツヤのある酒",
+      "ピュア": "ピュアな味わいの酒",
+    },
+  },
+};
+
+// 好みの値を会話向けの言い回しにする（表に無ければ値そのまま）
+function getPairPrefValuePhrase(category, prefKey, value) {
+  const byCategory = PAIR_PREF_VALUE_PHRASES[category];
+  const byKey = byCategory && byCategory[prefKey];
+  return (byKey && byKey[value]) || value;
+}
 
 // 口調ごとのセリフ候補（豪快／冷静／穏やかの順に渡す）
 function pairToneTexts(bold, calm, gentle) {
@@ -1036,8 +1105,8 @@ function buildMatchedPairConversation(def, adventurerA, adventurerB) {
         texts,
         adventurerA,
         adventurerB,
-        { value: favorite.value },
-        { value: favorite.value },
+        { value: getPairPrefValuePhrase(def.category, def.prefKey, favorite.value) },
+        { value: getPairPrefValuePhrase(def.category, def.prefKey, favorite.value) },
       ),
       reveals: [
         revealPairPreference(
@@ -1135,8 +1204,8 @@ function buildMismatchedPairConversation(def, adventurerA, adventurerB) {
         texts,
         adventurerA,
         adventurerB,
-        { value: favoriteA.value },
-        { value: favoriteB.value },
+        { value: getPairPrefValuePhrase(def.category, def.prefKey, favoriteA.value) },
+        { value: getPairPrefValuePhrase(def.category, def.prefKey, favoriteB.value) },
       ),
       reveals: [
         revealPairPreference(
