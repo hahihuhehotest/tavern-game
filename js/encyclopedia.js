@@ -310,7 +310,7 @@ const groupRow = document.createElement("tr");
 groupRow.className = "encyclopedia-group";
 const groupCell = document.createElement("td");
 groupCell.colSpan = 4;
-groupCell.textContent = "";
+groupCell.textContent = group.label;
 groupRow.appendChild(groupCell);
 tbody.appendChild(groupRow);
 
