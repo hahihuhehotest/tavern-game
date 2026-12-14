@@ -417,6 +417,56 @@ label {
   text-align: right;
 }
 
+/* 図鑑（世界の情報の食材・調味料・酒タブ） */
+.encyclopedia-legend {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0 8px;
+}
+.encyclopedia-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.encyclopedia-table th,
+.encyclopedia-table td {
+  border: 1px solid #5a3d1e;
+  padding: 4px 6px;
+  text-align: left;
+  line-height: 1.4;
+  vertical-align: top;
+}
+.encyclopedia-table th {
+  background: #3a2410;
+  color: var(--heading);
+  white-space: nowrap;
+}
+.encyclopedia-table td.encyclopedia-name {
+  font-weight: bold;
+}
+.encyclopedia-table td.encyclopedia-rarity {
+  text-align: center;
+  white-space: nowrap;
+}
+.encyclopedia-table tr.encyclopedia-group td {
+  background: rgba(232, 163, 61, 0.12);
+  color: var(--heading);
+  font-weight: bold;
+}
+/* 所持済みは白字（通常色）のまま。名前だけ判明は灰色、未発見はさらに薄く */
+.encyclopedia-table tr.encyclopedia-known td {
+  color: #9a8d76;
+}
+.encyclopedia-table tr.encyclopedia-unknown td {
+  color: #6e6152;
+}
+.encyclopedia-description {
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--muted);
+}
+
 /* 好みの表 */
 .pref-table {
   width: 100%;
@@ -689,6 +739,13 @@ label {
   .summary-table th,
   .summary-table td {
     padding: 3px 6px;
+  }
+  .encyclopedia-table {
+    font-size: 12px;
+  }
+  .encyclopedia-table th,
+  .encyclopedia-table td {
+    padding: 3px 4px;
   }
   .roster-table {
     font-size: 12px;
