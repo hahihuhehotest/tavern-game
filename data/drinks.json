@@ -9,6 +9,7 @@
     "rarity": 2,
     "cost": 100,
     "profit": 15,
+    "description": "泡立ちよく、すっと喉を通る定番の麦酒。料理の味を邪魔しない",
     "acquisition": {
       "route": "initial"
     }
@@ -23,6 +24,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "森で摘んだ木苺の甘酸っぱさが広がる、つややかな果実酒",
     "acquisition": {
       "route": "commerce"
     }
@@ -37,6 +39,7 @@
     "rarity": 1,
     "cost": 30,
     "profit": 5,
+    "description": "山の岩間から汲んだ澄んだ水。ほのかな甘みで喉を潤す",
     "acquisition": {
       "route": "initial"
     }
@@ -51,6 +54,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "米の旨みを穏やかに引き出した清酒。後味に深いコクが残る",
     "acquisition": {
       "route": "market",
       "area": "中央",
@@ -67,6 +71,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "太陽を浴びた果実と蜜の甘さが重なる、明るく芳醇な酒",
     "acquisition": {
       "route": "commerce"
     }
@@ -81,6 +86,7 @@
     "rarity": 5,
     "cost": 500,
     "profit": 75,
+    "description": "星明かりを閉じ込めたような煌めきと、重厚なコクを持つ蒸留酒",
     "acquisition": {
       "route": "commerce"
     }
@@ -95,6 +101,7 @@
     "rarity": 5,
     "cost": 500,
     "profit": 75,
+    "description": "長年蔵で眠っていた秘蔵の米酒。穏やかな香りの奥に深いコクがある",
     "acquisition": {
       "route": "commerce"
     }
@@ -109,6 +116,7 @@
     "rarity": 2,
     "cost": 100,
     "profit": 15,
+    "description": "林檎の爽やかな酸味と軽い甘さが楽しめる、飲みやすい酒",
     "acquisition": {
       "route": "initial"
     }
@@ -123,6 +131,7 @@
     "rarity": 1,
     "cost": 30,
     "profit": 5,
+    "description": "水のように軽く飲める薄い麦酒。喉の渇きにちょうどいい",
     "acquisition": {
       "route": "market"
     }
@@ -137,6 +146,7 @@
     "rarity": 2,
     "cost": 100,
     "profit": 15,
+    "description": "米の甘みがとろりと残る濁り酒。穏やかでつやのある口当たり",
     "acquisition": {
       "route": "market"
     }
@@ -151,6 +161,7 @@
     "rarity": 1,
     "cost": 30,
     "profit": 5,
+    "description": "木の実を浸した香ばしい水。酒が苦手な客にも出しやすい",
     "acquisition": {
       "route": "market"
     }
@@ -165,6 +176,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "雪解け水で仕込んだ清酒。繊細な香りと澄んだ後味が涼やか",
     "acquisition": {
       "route": "market",
       "area": "北",
@@ -181,6 +193,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "湿地の米で醸した濁り酒。穏やかな香りの下にどっしりしたコク",
     "acquisition": {
       "route": "market",
       "area": "西",
@@ -197,6 +210,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "林の果実をたっぷり使った酒。芳醇な甘さがつややかに広がる",
     "acquisition": {
       "route": "market",
       "area": "東",
@@ -213,6 +227,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "密林の香草が香る濃い麦酒。芳醇でコクのある飲み口",
     "acquisition": {
       "route": "market",
       "area": "南西",
@@ -229,6 +244,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "火山の熱を思わせる強いエール。芳醇な香りと重いコクが迫る",
     "acquisition": {
       "route": "commerce"
     }
@@ -243,6 +259,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "雪稜の冷たい風のような麦酒。軽快な香りと鋭いキレがある",
     "acquisition": {
       "route": "event"
     }
@@ -257,6 +274,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "氷河湖の水で仕込んだ清酒。繊細で澄み切った味わい",
     "acquisition": {
       "route": "event"
     }
@@ -271,6 +289,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "雪原の麦で醸した穏やかな麦酒。低めの度数でもコクはしっかり",
     "acquisition": {
       "route": "event"
     }
@@ -285,6 +304,7 @@
     "rarity": 5,
     "cost": 500,
     "profit": 75,
+    "description": "霜の降りる夜に蒸留した酒。繊細な香りとは裏腹に度数は高い",
     "acquisition": {
       "route": "event"
     }
@@ -299,6 +319,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "灰で燻した麦の香ばしさが立つ麦酒。芳醇でコク深い",
     "acquisition": {
       "route": "event"
     }
@@ -313,6 +334,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "温泉地の米で醸した酒。穏やかな甘みとつやのある口当たり",
     "acquisition": {
       "route": "event"
     }
@@ -327,6 +349,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "毒霧の名に反して澄んだ蒸留酒。繊細な香りの後に鋭いキレ",
     "acquisition": {
       "route": "event"
     }
@@ -341,6 +364,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "葦原の水辺で実る果実の酒。芳醇な甘さがつややかに残る",
     "acquisition": {
       "route": "event"
     }
@@ -355,6 +379,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "花畑の蜜で醸した蜂蜜酒。花の香りとつややかな甘さがある",
     "acquisition": {
       "route": "event"
     }
@@ -369,6 +394,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "朝露を集めたように瑞々しい果実酒。軽快な甘酸っぱさ",
     "acquisition": {
       "route": "event"
     }
@@ -383,6 +409,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "源流の清らかな水で仕込んだ清酒。繊細な香りと鋭いキレ",
     "acquisition": {
       "route": "event"
     }
@@ -397,6 +424,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "常夏の果実と蜜を醸した酒。濃厚な甘さとコクが長く残る",
     "acquisition": {
       "route": "event"
     }
@@ -411,6 +439,7 @@
     "rarity": 5,
     "cost": 500,
     "profit": 75,
+    "description": "大空洞の奥で熟成した蒸留酒。芳醇で重厚なコクが深く沈む",
     "acquisition": {
       "route": "event"
     }
@@ -425,6 +454,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "白砂の浜で実る果実の酒。軽快な酸味とつやのある甘さ",
     "acquisition": {
       "route": "event"
     }
@@ -439,6 +469,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "離れ小島の米で醸した清酒。穏やかで澄んだ味わい",
     "acquisition": {
       "route": "event"
     }
@@ -453,6 +484,7 @@
     "rarity": 3,
     "cost": 200,
     "profit": 30,
+    "description": "白波のように泡立つ麦酒。軽快な香りとすっきりしたキレ",
     "acquisition": {
       "route": "event"
     }
@@ -467,6 +499,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "珊瑚礁の島の果実で醸した酒。芳醇な甘さがつややかに広がる",
     "acquisition": {
       "route": "event"
     }
@@ -481,6 +514,7 @@
     "rarity": 4,
     "cost": 300,
     "profit": 50,
+    "description": "風の平野の草の香りを移した蒸留酒。軽快で澄んだ飲み口",
     "acquisition": {
       "route": "event"
     }
