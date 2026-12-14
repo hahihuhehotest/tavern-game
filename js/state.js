@@ -22,6 +22,8 @@
 //                  導出する。regions.js の checkRegionUnlocks が更新する）
 //   regionEventRewards：入手済みの地域限定イベントIDの一覧
 //                  （region-events.js が管理する。再発生・再購入を防ぐ）
+//   rumoredItems：市場の噂で名前を聞いた品の一覧（"kind:id" の文字列。
+//                  encyclopedia.js の図鑑で「名前だけ判明」として出す）
 //   unlockedRanks：来店解禁済みのランク帯の一覧（評判がしきい値に
 //                  達したランク帯。一度解禁したら評判が下がっても維持。
 //                  adventurer.js の checkRankUnlocks が更新する）
@@ -149,6 +151,8 @@ function createNewState() {
     knownUnlockedPlaces: [],
     // 入手済みの地域限定イベント（region-events.js が管理する）
     regionEventRewards: [],
+    // 市場の噂で名前を聞いた品（encyclopedia.js の図鑑が管理する）
+    rumoredItems: [],
     // 来店解禁済みのランク帯（adventurer.js の checkRankUnlocks が更新する。
     // 新しいゲームでは初期評判で解禁される E・F・G のみ）
     unlockedRanks: computeUnlockedRanks(INITIAL_REPUTATION),
@@ -433,6 +437,38 @@ function normalizeState(saved) {
         !result.regionEventRewards.includes(id)
       ) {
         result.regionEventRewards.push(id);
+      }
+    });
+  }
+
+  // 市場の噂で名前を聞いた品（encyclopedia.js の図鑑用。"kind:id" の
+  // 文字列で保存する。無い古いセーブでは空にする＝過去の噂は復元できない。
+  // マスターに実在する品だけを、重複なしで引き継ぐ）
+  result.rumoredItems = [];
+  if (Array.isArray(s.rumoredItems)) {
+    const masterByKind = {
+      ingredients: ingredients,
+      seasonings: seasonings,
+      drinks: drinks,
+    };
+    s.rumoredItems.forEach(function (key) {
+      if (typeof key !== "string") return;
+
+      const separator = key.indexOf(":");
+      if (separator < 0) return;
+
+      const kind = key.slice(0, separator);
+      const id = key.slice(separator + 1);
+      const master = masterByKind[kind];
+
+      if (
+        master &&
+        master.some(function (item) {
+          return item.id === id;
+        }) &&
+        !result.rumoredItems.includes(key)
+      ) {
+        result.rumoredItems.push(key);
       }
     });
   }

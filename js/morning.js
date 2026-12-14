@@ -341,6 +341,16 @@ function listenToMarketRumor() {
     return "市場で噂話を聞いたが、目新しい噂は聞けなかった。（手がかりのある品は、もうすべて持っている）";
   }
 
+  // 聞いた品の名前を図鑑（世界の情報）に記録する（encyclopedia.js）
+  if (rumor.entry) {
+    recordRumoredItem(commerceStateKind(rumor.entry), rumor.entry.id);
+  } else if (rumor.event && rumor.event.reward) {
+    recordRumoredItem(
+      regionEventStateKind(rumor.event.reward.kind),
+      rumor.event.reward.id
+    );
+  }
+
   pushTelop("噂話で「" + rumor.name + "」の手がかりを聞いた");
 
   // ヒントが得られたら実行したことにする（朝の行動は確定し、戻れなくなる）

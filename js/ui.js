@@ -701,7 +701,7 @@ function showView(viewName) {
   } else if (viewName === "adventurers") {
     renderAdventurerRoster();
   } else if (viewName === "world") {
-    renderRegionInfo(document.getElementById("regionInfoView"));
+    renderWorldInfo();
   }
 
   scrollToTop();
