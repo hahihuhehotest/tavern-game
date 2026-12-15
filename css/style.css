@@ -629,6 +629,78 @@ label {
   border-radius: 2px;
 }
 
+/* ---------- 料理の一覧表（営業準備の選択UI） ---------- */
+.dish-select-count {
+  font-weight: bold;
+  color: var(--accent-bright);
+  margin: 8px 0 4px;
+}
+.dish-table-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 4px 0 8px;
+}
+.dish-table-filter-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0;
+  font-size: 13px;
+}
+.dish-table-filter-item select {
+  width: auto;
+  padding: 4px 6px;
+  font-size: 14px;
+}
+/* 列が多いので、狭い画面では表だけ横スクロールさせる */
+.dish-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.dish-select-table {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.dish-select-table th,
+.dish-select-table td {
+  border: 1px solid #5a3d1e;
+  padding: 4px 5px;
+  text-align: center;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.dish-select-table th {
+  background: #3a2410;
+  color: var(--heading);
+}
+.dish-select-table th.dish-sortable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dish-select-table th.dish-sort-active {
+  color: var(--accent, #e8a33d);
+}
+.dish-select-table td.dish-name {
+  text-align: left;
+  font-weight: bold;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dish-select-table tr.dish-selected td {
+  background: rgba(232, 163, 61, 0.22);
+}
+.dish-select-table .dish-check {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  vertical-align: middle;
+}
+
 /* ---------- 記録（ログ）：夜の手帳 ---------- */
 #logSection {
   background: linear-gradient(180deg, #170e06, #120b06);
@@ -764,5 +836,13 @@ label {
   }
   .roster-pref-value {
     padding: 1px 2px;
+  }
+  .dish-select-table {
+    font-size: 12px;
+    min-width: 600px;
+  }
+  .dish-select-table th,
+  .dish-select-table td {
+    padding: 3px 4px;
   }
 }
