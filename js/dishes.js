@@ -565,7 +565,11 @@ function getSelectedDish() {
 // 列見出しタップでソート（降順▼→昇順▲→解除。冒険者の情報の表と同じ作り）、
 // 食材とパラメータ条件で絞り込みができる。
 // 絞り込み・ソートの状態は画面表示だけのもので、保存しない。
-// 絞り込みで隠れた料理のチェックは外れない（選択は selectedDishIds が持つ）。
+// チェック済みの料理は絞り込みの対象外でも常に表示する
+// （比較とチェック外しをしやすくするため）。
+// 営業準備画面では普段は選択済み料理と「料理を入れ替える」ボタンだけを出し、
+// ボタンを押したときだけ一覧表を開く（dishTableOpen）。
+var dishTableOpen = false;
 var dishTableSort = null; // { key, direction: "desc" | "asc" } または null（既定の並び）
 var dishTableFilter = {
   main: "", // "" はすべて
@@ -606,9 +610,11 @@ function dishMatchesParamFilter(value, filter) {
   return true;
 }
 
-// 絞り込み条件に合う料理だけを返す（チェック状態には触れない）
+// 絞り込み条件に合う料理を返す。チェック済みの料理は対象外でも常に含める
+// （比較とチェック外しをしやすくするため）
 function filterDishesForTable(owned) {
   return owned.filter(function (dish) {
+    if (selectedDishIds.includes(dish.id)) return true;
     if (dishTableFilter.main && dish.main !== dishTableFilter.main) {
       return false;
     }
@@ -727,7 +733,85 @@ function createDishTableFilterBar() {
   return bar;
 }
 
-// 手持ちの料理の選択UI（一覧表＋複数チェック）を作り直す
+// 一覧表を開く／閉じる（選択は即時反映されるので、閉じるのは表示だけ）
+function openDishTable() {
+  dishTableOpen = true;
+  renderDishSelect();
+}
+
+function closeDishTable() {
+  dishTableOpen = false;
+  renderDishSelect();
+}
+
+// 営業準備画面の普段の表示：選択済み料理の一覧（名前と主要パラメータ）と
+// 「料理を入れ替える」ボタン
+function createSelectedDishSummary(owned, slots) {
+  const fragment = document.createElement("div");
+  fragment.className = "dish-selected-summary";
+
+  const countLine = document.createElement("p");
+  countLine.className = "dish-select-count";
+  countLine.textContent =
+    "選択中 " + selectedDishIds.length + " / " + slots + "品";
+  fragment.appendChild(countLine);
+
+  const selected = owned.filter(function (dish) {
+    return selectedDishIds.includes(dish.id);
+  });
+
+  if (selected.length === 0) {
+    const none = document.createElement("p");
+    none.className = "dish-selected-none";
+    none.textContent = "料理を出さない（選択なし）";
+    fragment.appendChild(none);
+  } else {
+    const list = document.createElement("ul");
+    list.className = "dish-selected-list";
+    selected.forEach(function (dish) {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "dish-selected-name";
+      name.textContent = dish.name;
+      item.appendChild(name);
+      const detail = document.createElement("span");
+      detail.className = "dish-selected-detail";
+      detail.textContent =
+        dish.main +
+        "・" +
+        dish.richness +
+        "・" +
+        dish.cooking +
+        "・" +
+        dish.style +
+        "／レア度" +
+        getDishRarity(dish) +
+        "・利益" +
+        getDishProfit(dish) +
+        " G／" +
+        dishParamsToText(dish) +
+        (Array.isArray(dish.tags) && dish.tags.length > 0
+          ? "／" + dish.tags.join("、")
+          : "");
+      item.appendChild(detail);
+      list.appendChild(item);
+    });
+    fragment.appendChild(list);
+  }
+
+  const swapButton = document.createElement("button");
+  swapButton.type = "button";
+  swapButton.className = "dish-swap-button";
+  swapButton.textContent = "料理を入れ替える";
+  swapButton.addEventListener("click", openDishTable);
+  fragment.appendChild(swapButton);
+
+  return fragment;
+}
+
+// 手持ちの料理の選択UIを作り直す。
+// 普段は選択済み表示＋入替ボタン、「料理を入れ替える」を押すと
+// 一覧表（複数チェック）が開く
 // チェックできるのはメニュー枠数までで、上限に達したら未チェックの行は
 // チェックできない。選び直すたびにメニュー表示を更新する
 function renderDishSelect() {
@@ -778,26 +862,20 @@ function renderDishSelect() {
     return;
   }
 
+  // 一覧表が閉じているあいだは、選択済み料理と入替ボタンだけを出す
+  if (!dishTableOpen) {
+    box.appendChild(createSelectedDishSummary(owned, slots));
+    return;
+  }
+
   const rows = getDishTableRows(owned);
   const atCap = selectedDishIds.length >= slots;
 
-  // 選択数／枠数の表示。絞り込みで隠れている選択中料理があればその数も出す
-  const hiddenSelected = selectedDishIds.filter(function (id) {
-    return !rows.some(function (dish) {
-      return dish.id === id;
-    });
-  }).length;
+  // 選択数／枠数の表示（チェック済みは絞り込み対象外でも表示される）
   const countLine = document.createElement("p");
   countLine.className = "dish-select-count";
   countLine.textContent =
-    "選択中 " +
-    selectedDishIds.length +
-    " / " +
-    slots +
-    "品" +
-    (hiddenSelected > 0
-      ? "（うち" + hiddenSelected + "品は絞り込みで非表示）"
-      : "");
+    "選択中 " + selectedDishIds.length + " / " + slots + "品";
   box.appendChild(countLine);
 
   box.appendChild(createDishTableFilterBar());
@@ -898,6 +976,13 @@ function renderDishSelect() {
 
   wrap.appendChild(table);
   box.appendChild(wrap);
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "dish-table-close-button";
+  closeButton.textContent = "決定して戻る";
+  closeButton.addEventListener("click", closeDishTable);
+  box.appendChild(closeButton);
 }
 
 function dishToText(dish) {

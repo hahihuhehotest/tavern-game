@@ -921,6 +921,11 @@ function backToDrinkStep() {
 function updatePreparationState() {
   const hasDish = getOwnedDishes().length > 0;
 
+  // 準備に入るたび、料理一覧表は閉じた状態（選択済み表示）から始める
+  if (typeof closeDishTable === "function") {
+    closeDishTable();
+  }
+
   document.getElementById("openTavernButton").disabled = !hasDish;
   document.getElementById("skipDayButton").hidden = hasDish;
 
