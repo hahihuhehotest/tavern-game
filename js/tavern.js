@@ -2063,10 +2063,11 @@ function evaluateDailyReputation() {
     );
   }
 
-  // ② 一般客の注文件数が来客数の過半数を超えた（一般客0人は不成立）
+  // ② 一般客の注文件数が来客数の1.5倍を超えた（一般客0人は不成立）
   if (
     todaysGeneralCustomers > 0 &&
-    todaysGeneralOrderCount > todaysGeneralCustomers / 2
+    todaysGeneralOrderCount >
+      todaysGeneralCustomers * DAILY_REPUTATION_ORDER_RATIO
   ) {
     reasons.push(
       "一般客がよく注文した（" +

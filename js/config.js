@@ -1261,7 +1261,9 @@ const DISH_PRICE_CUTOFF_CHEAP_CHANCE_BY_RANK = {
 //    （足切りで料理を食べなかった冒険者は料理分0、飲み物を出していない場合は飲み物分0）
 const DAILY_REPUTATION_SATISFACTION_THRESHOLD = 3.5;
 
-// ② 一般客の注文件数（料理＋飲み物の品目数）が、一般客の来客数の過半数を超えた
+// ② 一般客の注文件数（料理＋飲み物の品目数）が、一般客の来客数のこの倍率を超えた【仮置き】
+const DAILY_REPUTATION_ORDER_RATIO = 1.5;
+
 // ③ 冒険者同士イベントが良イベント（合計4以上）だった
 //    （装飾品で険悪→通常に和らいだ日は不成立）
 
