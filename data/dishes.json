@@ -8,10 +8,10 @@
     "style": "素朴",
     "rarity": 5,
     "profit": 300,
-    "speed": 1,
     "quantity": 3,
     "temperature": 3,
-    "popularity": 1
+    "popularity": 1,
+    "priceBand": 2
   },
   {
     "id": "grilled_fish",
@@ -22,10 +22,10 @@
     "style": "精緻",
     "rarity": 2,
     "profit": 100,
-    "speed": 2,
     "quantity": 2,
     "temperature": 2,
-    "popularity": 3
+    "popularity": 3,
+    "priceBand": 2
   },
   {
     "id": "grain_stew",
@@ -36,10 +36,10 @@
     "style": "豪快",
     "rarity": 1,
     "profit": 45,
-    "speed": 2,
     "quantity": 3,
     "temperature": 3,
-    "popularity": 3
+    "popularity": 3,
+    "priceBand": 1
   },
   {
     "id": "veggie_salad",
@@ -50,9 +50,9 @@
     "style": "前衛的",
     "rarity": 3,
     "profit": 175,
-    "speed": 3,
     "quantity": 1,
     "temperature": 1,
-    "popularity": 2
+    "popularity": 2,
+    "priceBand": 3
   }
 ]
