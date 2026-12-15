@@ -1,9 +1,9 @@
 // ===== このファイルについて =====
 // 商会の新しい役割（2026-12-07 のユーザー決定）のうち、
-// 「少しレアな食材・酒が手に入る」部分。
+// 「少しレアな食材・飲み物が手に入る」部分。
 //
 // 仕組み：
-// 商会には候補リスト（data/commerce.json）があって、少しレアな食材・調味料・酒
+// 商会には候補リスト（data/commerce.json）があって、少しレアな食材・調味料・飲み物
 // 27件が「見えて」いる（2026-12-12 に増量。基本品9件は最初から購入可能、
 // 地域連動品18件は解放条件を満たすと購入可能になる）。
 // お金を払って買うと、所持に加わる（1回買えば所持済みで、以後はリストに
@@ -30,10 +30,10 @@ return "drinks";
 function commerceKindLabel(entry) {
 if (entry.kind === "ingredient") return "食材";
 if (entry.kind === "seasoning") return "調味料";
-return "酒";
+return "飲み物";
 }
 
-// 候補に対応するマスター（食材・調味料・酒）を返す（なければ null）
+// 候補に対応するマスター（食材・調味料・飲み物）を返す（なければ null）
 function getCommerceMasterItem(entry) {
 const list =
 entry.kind === "ingredient"
@@ -163,7 +163,7 @@ name +
 "）を買った（" +
 entry.price +
 " G）。" +
-(entry.kind === "drink"? "出せる酒の種類が増えた。": "") +
+(entry.kind === "drink"? "出せる飲み物の種類が増えた。": "") +
 (master && master.description? "\n" + master.description: "");
 
 addLog(day + "日目：" + message.replace(/\n/g, " "));
@@ -215,7 +215,7 @@ wrapper.appendChild(status);
 return wrapper;
 }
 
-// 候補リスト（食材・調味料・酒）を描き直す（商会画面を開いたときと、購入のあとに呼ぶ）
+// 候補リスト（食材・調味料・飲み物）を描き直す（商会画面を開いたときと、購入のあとに呼ぶ）
 function renderCommerceLists() {
 const kinds = [
 { kind: "ingredient", containerId: "commerceRareIngredients"},

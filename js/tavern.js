@@ -1,15 +1,15 @@
 // ===== このファイルについて =====
-// 営業準備（本日のおすすめ料理と、出す酒を選ぶ）と、酒場の営業（冒険者の来店、会話、1日の終わり）。
+// 営業準備（本日のおすすめ料理と、出す飲み物を選ぶ）と、酒場の営業（冒険者の来店、会話、1日の終わり）。
 // 冒険者は注文条件を出し、条件に合う所持料理からプレイヤーが選んで出す
 // （2026-12-15 注文方式）。料理は無制限に出せ、売れた分だけ利益が入る
 // （仕込みコスト・在庫は廃止）。
 // 営業準備で選ぶ料理は「本日のおすすめ」で、一般客向け。
-// 酒は所持している種類から選んで出し、冒険者がその中から好みのものを自分で頼む。
+// 飲み物は所持している種類から選んで出し、冒険者がその中から好みのものを自分で頼む。
 
 // ===== 売上・利益 =====
 // 利益のルール：注文されたものだけ、そのまま利益になる（好物かどうかは金額に影響しない）。
 // 料理の利益は dishes.js の getDishProfit(dish)（レア度から計算済み）。
-// 酒の利益は、マスターの profit を使う（getDrinkProfit）。
+// 飲み物の利益は、マスターの profit を使う（getDrinkProfit）。
 // 原価・仕入れ値は無く、売れた分だけ所持金が増える（資金はマイナスにならない）。
 // 1人の注文は来店時に1回だけ数える（talkTo では数えない）。
 // その日の合計は openTavern() でリセットし、リザルト画面（showDayResult）で精算ログを出す。
@@ -25,8 +25,8 @@ function resetTodaysSales() {
   todaysSales = { dish: 0, drink: 0, total: 0, dishOrders: 0, drinkOrders: 0 };
 }
 
-// 酒1人分あたりの利益。マスターの profit をそのまま使う（金額はマスターで決める）
-// profit が無い酒は 0
+// 飲み物1人分あたりの利益。マスターの profit をそのまま使う（金額はマスターで決める）
+// profit が無い飲み物は 0
 function getDrinkProfit(drink) {
   return drink && typeof drink.profit === "number" ? drink.profit : 0;
 }
@@ -49,7 +49,7 @@ function formatSales(sales) {
   if (!sales || sales.total === 0) return "注文なし（売上 0 G）";
   const parts = [];
   if (sales.dishOrdered) parts.push("料理 +" + sales.dishProfit + " G");
-  if (sales.drinkOrdered) parts.push("酒 +" + sales.drinkProfit + " G");
+  if (sales.drinkOrdered) parts.push("飲み物 +" + sales.drinkProfit + " G");
   return parts.join(" / ") + " ＝ 合計 +" + sales.total + " G";
 }
 
@@ -61,7 +61,7 @@ var todaysItemSales = {};
 // その日に来た一般客（冒険者以外）の人数
 var todaysGeneralCustomers = 0;
 
-// その日の一般客の注文件数（料理＋酒の品目数。日次評判②の判定用）
+// その日の一般客の注文件数（料理＋飲み物の品目数。日次評判②の判定用）
 var todaysGeneralOrderCount = 0;
 
 // その日の日次評判の精算結果（営業結果の表示用。保存しない）
@@ -109,28 +109,28 @@ function recordItemSale(kind, item, unitProfit, amount) {
   todaysItemSales[key].total += effectiveUnitProfit;
 }
 
-// ===== 酒 =====
-// 酒は「所持している種類」の中から、営業準備で今の増築段階で出せる種類数
+// ===== 飲み物 =====
+// 飲み物は「所持している種類」の中から、営業準備で今の増築段階で出せる種類数
 // （getDrinkServeSlots()）までを選んで出す。
-// 在庫・瓶・仕入れは廃止した（2026-12-07 の簡素化）。出した酒は減らない。
-// 冒険者は、出ている酒の中から好みのものを自分で頼む。
+// 在庫・瓶・仕入れは廃止した（2026-12-07 の簡素化）。出した飲み物は減らない。
+// 冒険者は、出ている飲み物の中から好みのものを自分で頼む。
 
-// 選択中の酒のID（営業準備の選択UIと連動する。保存はしない）
+// 選択中の飲み物のID（営業準備の選択UIと連動する。保存はしない）
 // drinkSelectionInitialized が false のあいだは「まだ何も選んでいない」扱いで、
-// 先頭の所持酒を既定として出す。プレイヤーが明示的に全部外したら、
-// その日は酒を出さない（冒険者は代わりの飲み物を飲む）
+// 先頭の所持飲み物を既定として出す。プレイヤーが明示的に全部外したら、
+// その日は飲み物を出さない（冒険者は代わりの飲み物を飲む）
 var selectedDrinkIds = [];
 var drinkSelectionInitialized = false;
 
-// 所持している酒の一覧
+// 所持している飲み物の一覧
 function getOwnedDrinks() {
   return drinks.filter(function (d) {
     return ownedDrinkIds.includes(d.id);
   });
 }
 
-// 今日出す酒の一覧（営業中は営業開始時に決めた todaysMenu.drinks、
-// 営業前は選択中の酒）
+// 今日出す飲み物の一覧（営業中は営業開始時に決めた todaysMenu.drinks、
+// 営業前は選択中の飲み物）
 function getServedDrinks() {
   if (todaysMenu && Array.isArray(todaysMenu.drinks)) {
     return todaysMenu.drinks;
@@ -148,10 +148,10 @@ function getServedDishes() {
   return getSelectedDishes();
 }
 
-// 酒の原料（マスターの type）の表示順は、米・麦・果実・その他の順で固定
+// 飲み物の原料（マスターの type）の表示順は、米・麦・果実・その他の順で固定
 const DRINK_TYPE_DISPLAY_ORDER = ["米", "麦", "果実", "その他"];
 
-// 酒の原料の種類を、表示順（米・麦・果実・その他）で返す
+// 飲み物の原料の種類を、表示順（米・麦・果実・その他）で返す
 // この順に無い原料は、マスターに出てくる順で後ろに付ける
 function getDrinkTypes() {
   const types = [];
@@ -178,10 +178,10 @@ function getDrinkTypes() {
     });
 }
 
-// 選択中の酒を返す（所持していない・重複は除き、
+// 選択中の飲み物を返す（所持していない・重複は除き、
 // 今の増築段階で出せる種類数＝getDrinkServeSlots() まで）。
-// まだ何も選んでいない（初期化前）ときは、先頭の所持酒を既定として返す。
-// プレイヤーが明示的に全部外したときは、空の一覧（酒を出さない）になる
+// まだ何も選んでいない（初期化前）ときは、先頭の所持飲み物を既定として返す。
+// プレイヤーが明示的に全部外したときは、空の一覧（飲み物を出さない）になる
 function getSelectedDrinks() {
   const owned = getOwnedDrinks();
   const slots = getDrinkServeSlots();
@@ -204,14 +204,14 @@ function getSelectedDrinks() {
   return selected.slice(0, slots);
 }
 
-// 選択中の酒のうち、先頭の1つを返す（互換用）
+// 選択中の飲み物のうち、先頭の1つを返す（互換用）
 function getSelectedDrink() {
   const selected = getSelectedDrinks();
   return selected.length > 0 ? selected[0] : null;
 }
 
-// 原料ごとに、所持している酒のまとめを返す
-// その原料で一番レア度の高い酒だけ名前を出し、あとは「他○種類」にまとめる
+// 原料ごとに、所持している飲み物のまとめを返す
+// その原料で一番レア度の高い飲み物だけ名前を出し、あとは「他○種類」にまとめる
 function getOwnedDrinkSummaryByType() {
   const ownedDrinks = getOwnedDrinks();
 
@@ -234,7 +234,7 @@ function getOwnedDrinkSummaryByType() {
   });
 }
 
-// 所持している酒の表示の例：
+// 所持している飲み物の表示の例：
 //   米　　米の清酒
 //   麦　　麦のエール
 //   果実　（持っていない）
@@ -242,7 +242,7 @@ function formatOwnedDrinkSummary() {
   const lines = getOwnedDrinkSummaryByType();
 
   if (lines.length === 0) {
-    return "酒のデータがありません。";
+    return "飲み物のデータがありません。";
   }
 
   return lines
@@ -261,22 +261,22 @@ function formatOwnedDrinkSummary() {
     .join("\n");
 }
 
-// 酒の選択UI（プルダウン）を、出せる種類数ぶん並べて作り直す
+// 飲み物の選択UI（プルダウン）を、出せる種類数ぶん並べて作り直す
 // 各プルダウンの選択肢は「（出さない）」＋所持している種類すべて。
-// 他の枠で選択中の酒は、その枠では選べない（無効化する）ので、重複は起きない。
+// 他の枠で選択中の飲み物は、その枠では選べない（無効化する）ので、重複は起きない。
 // 選び直すたびにメニュー表示を更新する
 function renderDrinkSelect() {
   const owned = getOwnedDrinks();
   const slots = getDrinkServeSlots();
 
-  // 所持していない酒の選択は外す
+  // 所持していない飲み物の選択は外す
   selectedDrinkIds = selectedDrinkIds.filter(function (id) {
     return owned.some(function (d) {
       return d.id === id;
     });
   });
-  // 初回だけ、先頭の所持酒を既定で選んでおく
-  // （このあとプレイヤーが全部「出さない」にしたら、その日は酒を出さない扱いになる）
+  // 初回だけ、先頭の所持飲み物を既定で選んでおく
+  // （このあとプレイヤーが全部「出さない」にしたら、その日は飲み物を出さない扱いになる）
   if (!drinkSelectionInitialized) {
     drinkSelectionInitialized = true;
     if (selectedDrinkIds.length === 0 && owned.length > 0) {
@@ -290,7 +290,7 @@ function renderDrinkSelect() {
   const note = document.getElementById("drinkSelectNote");
   if (note) {
     note.textContent =
-      "出す酒は、持っている種類から最大で" + slots + "種類まで選べます。";
+      "出す飲み物は、持っている種類から最大で" + slots + "種類まで選べます。";
   }
 
   const box = document.getElementById("drinkSelectBox");
@@ -299,7 +299,7 @@ function renderDrinkSelect() {
 
     if (owned.length === 0) {
       const empty = document.createElement("p");
-      empty.textContent = "持っている酒がありません。";
+      empty.textContent = "持っている飲み物がありません。";
       box.appendChild(empty);
     } else {
       for (let slot = 0; slot < slots; slot++) {
@@ -316,7 +316,7 @@ function renderDrinkSelect() {
           option.value = drink.id;
           option.textContent =
             drink.name + "（利益 " + getDrinkProfit(drink) + "G）";
-          // 他の枠で選択中の酒は選べないようにする（この枠で選択中のものは除く）
+          // 他の枠で選択中の飲み物は選べないようにする（この枠で選択中のものは除く）
           if (
             selectedDrinkIds.includes(drink.id) &&
             selectedDrinkIds[slot] !== drink.id
@@ -342,7 +342,7 @@ function renderDrinkSelect() {
   }
 }
 
-// 酒の選択枠（slotIndex 番目）の選択を、drinkId（"" は「出さない」）に変える
+// 飲み物の選択枠（slotIndex 番目）の選択を、drinkId（"" は「出さない」）に変える
 // 枠の並びは選択リストの並びに対応させる。空いた枠は詰める
 function setDrinkSlotSelection(slotIndex, drinkId) {
   const next = selectedDrinkIds.slice();
@@ -384,7 +384,7 @@ function drinkToText(drink) {
 
 // ===== 営業準備 =====
 
-// その日に各冒険者が頼んだ料理・酒と、そのときの評価（来店時に決める。talkTo では決め直さない）
+// その日に各冒険者が頼んだ料理・飲み物と、そのときの評価（来店時に決める。talkTo では決め直さない）
 var todaysDrinkOrders = {};
 
 // ===== 冒険者とのやりとり（1人につき1日1アクションだけ）=====
@@ -757,12 +757,12 @@ function orderConditionsToText(conditions) {
     .join("／");
 }
 
-// 冒険者が自分で頼む酒を決める
-// 今日出ている酒を1つずつ評価してみて（evaluateMenu をその酒で呼ぶ）、
-// 酒の平均がいちばん高いものを、その人の「一番の好み」とする
+// 冒険者が自分で頼む飲み物を決める
+// 今日出ている飲み物を1つずつ評価してみて（evaluateMenu をその飲み物で呼ぶ）、
+// 飲み物の平均がいちばん高いものを、その人の「一番の好み」とする
 // dish は、その人に出した料理（注文条件に合うものからプレイヤーが選んだもの。
 // 条件に合う料理が無ければ null）
-// 出ている酒が無ければ null。評価でエラーになる酒は飛ばす
+// 出ている飲み物が無ければ null。評価でエラーになる飲み物は飛ばす
 function pickDrinkForAdventurer(adventurer, dish) {
   let best = null;
 
@@ -786,7 +786,7 @@ function pickDrinkForAdventurer(adventurer, dish) {
   return best;
 }
 
-// 出ている酒が飲めなかったときの、代わりの飲み物
+// 出ている飲み物が飲めなかったときの、代わりの飲み物
 // 利益は0（いつでも出せる）
 // アルコールで一番好みなのが「なし」（ノンアルコール）の冒険者は、ただの水にする
 function getFallbackDrinkName(adventurer) {
@@ -811,8 +811,8 @@ function getFallbackDrinkName(adventurer) {
   return "ただのビール";
 }
 
-// 出ている酒が無い日のための、料理だけの評価
-// 酒なしで評価できない場合は、適当な酒で評価してから酒の注文だけ無しにする
+// 出ている飲み物が無い日のための、料理だけの評価
+// 飲み物なしで評価できない場合は、適当な飲み物で評価してから飲み物の注文だけ無しにする
 function evaluateWithoutDrink(adventurer, dish) {
   try {
     return evaluateMenu(adventurer, { dish: dish, drink: null });
@@ -853,16 +853,16 @@ function menuToText(menu) {
             return d.name;
           })
           .join("、")
-      : "（酒が未選択）";
+      : "（飲み物が未選択）";
 
   return (
     "本日のおすすめ（一般客向け）\n" +
     dishText +
     "\n\n" +
-    "出す酒\n" +
+    "出す飲み物\n" +
     drinkText +
     "\n（冒険者は注文条件を出し、合う料理を出してもらいます。" +
-    "酒はこの中から、好みのものを自分で頼みます）"
+    "飲み物はこの中から、好みのものを自分で頼みます）"
   );
 }
 
@@ -878,13 +878,13 @@ function updateMenuPreview() {
           .join("\n\n")
       : "手持ちの料理がありません。";
 
-  // 酒の選択UIと、所持している酒の表示を更新する
+  // 飲み物の選択UIと、所持している飲み物の表示を更新する
   renderDrinkSelect();
 
   document.getElementById("menuPreview").textContent = menuToText(getMenu());
 }
 
-// ===== 営業準備のステップ（料理→酒→営業開始） =====
+// ===== 営業準備のステップ（料理→飲み物→営業開始） =====
 // 営業準備の画面はスクロールなしで収まるよう、選択を2ステップに分け、
 // 一度に1ステップだけ出す。ステップは保存しない（その日の準備だけの話）。
 // 選択そのものは selectedDishIds / selectedDrinkIds にその場で反映されるので、
@@ -908,26 +908,26 @@ function setPrepStep(step) {
   if (changed) scrollToTop();
 }
 
-// 「おすすめ料理を決定」：酒の選択へ進む
+// 「おすすめ料理を決定」：飲み物の選択へ進む
 function confirmDishSelection() {
   if (phase !== "preparation") return;
   setPrepStep("drink");
 }
 
-// 「おすすめ料理の選択に戻る」：酒の選択からおすすめ料理の選択へ戻る（選び直せる）
+// 「おすすめ料理の選択に戻る」：飲み物の選択からおすすめ料理の選択へ戻る（選び直せる）
 function backToDishStep() {
   if (phase !== "preparation") return;
   setPrepStep("dish");
 }
 
-// 「酒を決定」：本日のメニューの確認と営業開始の表示へ進む
+// 「飲み物を決定」：本日のメニューの確認と営業開始の表示へ進む
 function confirmDrinkSelection() {
   if (phase !== "preparation") return;
   updateMenuPreview();
   setPrepStep("confirm");
 }
 
-// 「酒の選択に戻る」：確認の表示から酒の選択へ戻る（選び直せる）
+// 「飲み物の選択に戻る」：確認の表示から飲み物の選択へ戻る（選び直せる）
 function backToDrinkStep() {
   if (phase !== "preparation") return;
   setPrepStep("drink");
@@ -1061,7 +1061,7 @@ function getVisitorDrawWeight(adventurer) {
 // 冒険者が来店したときの処理（2026-12-15 注文方式）
 // 1. 注文条件を生成して表示し、条件に合う所持料理だけを選べるようにする
 // 2. プレイヤーが料理を選んで出す（合う料理が無ければ「対応できない」）
-// 3. 出した料理と酒を評価し、反応・売上・やりとりへ進む（serveDishDecision）
+// 3. 出した料理と飲み物を評価し、反応・売上・やりとりへ進む（serveDishDecision）
 function showAdventurer(index) {
   const adventurer = adventurers[index];
 
@@ -1177,7 +1177,7 @@ function showAdventurer(index) {
 }
 
 // 注文への対応を確定する（dishId が null なら、条件に合う料理が無く対応できない）
-// 出した料理と、冒険者が自分で選ぶ酒を評価し、反応・売上・やりとりへ進む
+// 出した料理と、冒険者が自分で選ぶ飲み物を評価し、反応・売上・やりとりへ進む
 function serveDishDecision(index, dishId) {
   if (phase !== "tavern") return;
   if (index !== currentAdventurerIndex) return;
@@ -1212,17 +1212,14 @@ function serveDishDecision(index, dishId) {
       stored.orderText +
       "」\n（注文条件：" +
       orderConditionsToText(stored.orderConditions) +
-      "）\n" +
-      (chosenDish
-        ? "→「" + chosenDish.name + "」を出した。"
-        : "→ 条件に合う料理が無く、対応できなかった。");
+      "）";
     orderBox.appendChild(orderLine);
     orderBox.hidden = false;
   }
   const actionNote = document.getElementById("actionNote" + index);
   if (actionNote) actionNote.hidden = false;
 
-  // 酒は冒険者が自分で選ぶ。出ている酒の中で一番好みのものを評価の対象にする
+  // 飲み物は冒険者が自分で選ぶ。出ている飲み物の中で一番好みのものを評価の対象にする
   const pick = pickDrinkForAdventurer(adventurer, chosenDish);
   const chosenDrink = pick ? pick.drink : null;
   const evaluation = pick
@@ -1230,7 +1227,7 @@ function serveDishDecision(index, dishId) {
     : evaluateWithoutDrink(adventurer, chosenDish);
   const adventurerMenu = { dish: chosenDish, drink: chosenDrink };
 
-  // 酒の注文は1回だけ数える（酒は減らないので、出せないことはない）
+  // 飲み物の注文は1回だけ数える（飲み物は減らないので、出せないことはない）
   const drinkServed = !!(evaluation.drinkOrdered && chosenDrink);
 
   const isFirstEvaluationToday = !stored.evaluation;
@@ -1242,14 +1239,14 @@ function serveDishDecision(index, dishId) {
   stored.evaluation = evaluation;
   stored.drinkServed = drinkServed;
 
-  // 出ている酒が出なかったときは、代わりにただのビール（または水）を飲む
+  // 出ている飲み物が出なかったときは、代わりにただのビール（または水）を飲む
   // 利益は0、会話や情報の進み具合には影響しない
   const fallbackDrinkName = drinkServed
     ? null
     : getFallbackDrinkName(adventurer);
   stored.fallbackDrinkName = fallbackDrinkName;
 
-  // 店主との友好度：好物の料理・酒を出せたら上がる（1回だけ。下がることはない）
+  // 店主との友好度：好物の料理・飲み物を出せたら上がる（1回だけ。下がることはない）
   if (isFirstEvaluationToday) {
     if (evaluation.dishFavorite) {
       addFriendship(adventurer.id, FRIENDSHIP_GAIN_DISH_FAVORITE);
@@ -1297,7 +1294,7 @@ function serveDishDecision(index, dishId) {
 
   // 反応文は短くまとめる（売上は冒険者の画面には出さず、1日のまとめでだけ見る）
   let reactionText =
-    "【料理と酒の反応】\n" +
+    "【反応】\n" +
     adventurer.name +
     buildReactionLine(evaluation, adventurer, {
       dishName: chosenDish ? chosenDish.name : null,
@@ -1366,7 +1363,7 @@ function serveDishDecision(index, dishId) {
       evaluation.dishAverage.toFixed(2) +
       "（" +
       getItemStateLabel(evaluation.dishOrdered, evaluation.dishFavorite) +
-      "）、酒の平均：" +
+      "）、飲み物の平均：" +
       evaluation.drinkAverage.toFixed(2) +
       "（" +
       getItemStateLabel(evaluation.drinkOrdered, evaluation.drinkFavorite) +
@@ -1379,16 +1376,18 @@ function serveDishDecision(index, dishId) {
             })
             .join("・")
         : "会話なし。") +
-      (dishServed && chosenDish
-        ? " 料理は「" + chosenDish.name + "」を注文。"
-        : chosenDish
-          ? " 料理「" + chosenDish.name + "」は口に合わず、注文されなかった。"
-          : " 条件に合う料理が無く、料理は出せなかった。") +
-      (drinkServed && chosenDrink
-        ? " 酒は「" + chosenDrink.name + "」を注文。"
-        : fallbackDrinkName
-          ? " " + fallbackDrinkName + "を渋々飲んだ。"
-          : "") +
+      (dishServed && chosenDish && drinkServed && chosenDrink
+        ? " 「" + chosenDish.name + "」と「" + chosenDrink.name + "」を注文。"
+        : (dishServed && chosenDish
+            ? " 「" + chosenDish.name + "」を注文。"
+            : chosenDish
+              ? " 料理「" + chosenDish.name + "」は口に合わず、注文されなかった。"
+              : " 条件に合う料理が無く、料理は出せなかった。") +
+          (drinkServed && chosenDrink
+            ? " 「" + chosenDrink.name + "」を注文。"
+            : fallbackDrinkName
+              ? " " + fallbackDrinkName + "を渋々飲んだ。"
+              : "")) +
       (evaluation.dishRarityBlocked
         ? " 料理は庶民的すぎて、注文されなかった。"
         : "") +
@@ -1436,7 +1435,7 @@ function openTavern() {
     // 冒険者には、注文条件に合う所持料理をその場で出す）
 
     // 仕込みコストは無いので、営業開始でお金は減らない。
-    // 選んだ料理・酒が、その日のメニューになる
+    // 選んだ料理・飲み物が、その日のメニューになる
     todaysMenu = menu;
     phase = "tavern";
     handledCount = 0;
@@ -1588,7 +1587,7 @@ function openTavern() {
               })
               .join("、")
           : "なし") +
-        "。出す酒は " +
+        "。出す飲み物は " +
         (todaysMenu.drinks.length > 0
           ? todaysMenu.drinks
               .map(function (d) {
@@ -1596,7 +1595,7 @@ function openTavern() {
               })
               .join("、")
           : "なし") +
-        "（冒険者は注文条件を出し、酒はこの中から自分で頼む）。",
+        "（冒険者は注文条件を出し、飲み物はこの中から自分で頼む）。",
     );
 
     // 店主への依頼：本日のおすすめが条件に合う依頼があれば、
@@ -1641,8 +1640,8 @@ function talkTo(index) {
   // 今日のやりとりは1つだけ（情報交換・依頼の紹介を済ませた相手とは話せない）
   if (hasUsedTodaysAction(adventurer.id)) return;
 
-  // 来店時に決めた評価を使う（酒を選び直したり、出したりはしない）
-  // 来店時の記録が無い場合だけ、出ている酒から選び直して評価する
+  // 来店時に決めた評価を使う（飲み物を選び直したり、出したりはしない）
+  // 来店時の記録が無い場合だけ、出ている飲み物から選び直して評価する
   const storedOrder = todaysDrinkOrders[index];
   let evaluation = storedOrder ? storedOrder.evaluation : null;
   if (!evaluation) {
@@ -1861,7 +1860,7 @@ function introduceQuestToAdventurer(index) {
 
 // ===== 増築 =====
 // 増築は4段階。段階は state.expansionStage に保存する（0が初期状態）。
-// 段階ごとの内容（本日のおすすめ料理・出せる酒の種類数、一般客のキャパ、必要な評判と費用）は
+// 段階ごとの内容（本日のおすすめ料理・出せる飲み物の種類数、一般客のキャパ、必要な評判と費用）は
 // config.js の EXPANSION_STAGES【仮置き】。
 // 評判がしきい値以上で、費用を払えば増築できる。費用は所持金が足りるときだけ
 // 払えるので、資金がマイナスになることはない。
@@ -1891,7 +1890,7 @@ function getDishServeSlots() {
   return getExpansionStageDef().dishSlots;
 }
 
-// 今の段階で出せる酒の種類数
+// 今の段階で出せる飲み物の種類数
 function getDrinkServeSlots() {
   return getExpansionStageDef().drinkSlots;
 }
@@ -1954,7 +1953,7 @@ function doExpansion() {
       next.cost +
       " G。本日のおすすめ料理 " +
       next.dishSlots +
-      "種類・酒 " +
+      "種類・飲み物 " +
       next.drinkSlots +
       "種類、一般客のキャパ " +
       next.capacity +
@@ -1996,7 +1995,7 @@ function renderExpansion() {
     stage +
     "（本日のおすすめ料理 " +
     current.dishSlots +
-    "種類・出せる酒 " +
+    "種類・出せる飲み物 " +
     current.drinkSlots +
     "種類／一般客のキャパ " +
     current.capacity +
@@ -2016,7 +2015,7 @@ function renderExpansion() {
     (stage + 1) +
     "）：本日のおすすめ料理 " +
     next.dishSlots +
-    "種類・酒 " +
+    "種類・飲み物 " +
     next.drinkSlots +
     "種類／一般客のキャパ " +
     next.capacity +
@@ -2046,7 +2045,7 @@ function renderExpansion() {
 }
 
 // ===== 一般客（冒険者以外の来客） =====
-// 評判に応じて来る。会話やイベントはなく、本日のおすすめ料理と酒を食べて売上になるだけ。
+// 評判に応じて来る。会話やイベントはなく、本日のおすすめ料理と飲み物を食べて売上になるだけ。
 
 // 今の店のキャパ（今の増築段階のキャパ）
 function getGeneralCustomerCapacity() {
@@ -2082,17 +2081,17 @@ function rollGeneralCustomerCount() {
   return Math.min(count, getGeneralCustomerCapacity());
 }
 
-// 一般客の対応：1人につき、本日のおすすめ料理と酒を注文するかどうか決める
-// （料理・酒とも無制限に出せるので、売り切れはない）
+// 一般客の対応：1人につき、本日のおすすめ料理と飲み物を注文するかどうか決める
+// （料理・飲み物とも無制限に出せるので、売り切れはない）
 // 料理はおすすめごとに判定し、注文確率はその料理の大衆向け度で決まる
 // （GENERAL_CUSTOMER_DISH_CHANCE_BY_POPULARITY【仮置き】）。
 // 複数のおすすめが通ったら、売り上げ（利益）の高い1品だけを採用する（2品は食べない）。
-// 酒は従来どおり、確率 GENERAL_CUSTOMER_ORDER_CHANCE で判定する。
+// 飲み物は従来どおり、確率 GENERAL_CUSTOMER_ORDER_CHANCE で判定する。
 // 冒険者同士の出来事の影響（todaysGeneralOrderEffect）：
-//   "down"（険悪な雰囲気）の日は、料理・酒とも注文確率が
+//   "down"（険悪な雰囲気）の日は、料理・飲み物とも注文確率が
 //     GENERAL_CUSTOMER_ORDER_CHANCE_DOWN を上限に下がる。
-//   "double"（良い出来事）の日は料理・酒それぞれ2回判定する。
-//     酒は2回とも当たれば2杯売れる。料理は2回判定しても採用は1品だけ。
+//   "double"（良い出来事）の日は料理・飲み物それぞれ2回判定する。
+//     飲み物は2回とも当たれば2杯売れる。料理は2回判定しても採用は1品だけ。
 // 金額に倍率はかからない（単価は定価のまま）。売上は冒険者と同じく、
 // その場で所持金とその日の合計に足す。
 // 注文確率の影響を受けた日は、営業結果のまとめにもその旨が出る
@@ -2147,7 +2146,7 @@ function processGeneralCustomers() {
       recordItemSale("dish", adoptedDish, profit);
     }
 
-    // 酒：従来どおり
+    // 飲み物：従来どおり
     for (let r = 0; r < rolls; r++) {
       if (servedDrinks.length > 0 && Math.random() < drinkChance) {
         const drink = pickRandom(servedDrinks);
@@ -2176,9 +2175,9 @@ function processGeneralCustomers() {
 // ③はペアイベント主効果の評判+1とは別に加算される。
 
 // ① 来店した冒険者の満足度の平均を返す（来店者0人の日は null）
-// 冒険者ごとに（料理の評価平均＋酒の評価平均）÷2 を求め、来店者全員で平均する。
+// 冒険者ごとに（料理の評価平均＋飲み物の評価平均）÷2 を求め、来店者全員で平均する。
 // 料理を出せなかった冒険者は料理分0（拒否された場合は出した料理の評価平均）、
-// 酒を出していない場合は酒分0（注文しなかった場合も、出した酒の評価平均を使う）
+// 飲み物を出していない場合は飲み物分0（注文しなかった場合も、出した飲み物の評価平均を使う）
 function getTodaysSatisfactionAverage() {
   const visitors = Array.isArray(todaysVisitorIndexes)
     ? todaysVisitorIndexes
@@ -2537,7 +2536,7 @@ function showDayResult() {
         todaysSales.dish +
         " G（" +
         todaysSales.dishOrders +
-        "件）、酒 +" +
+        "件）、飲み物 +" +
         todaysSales.drink +
         " G（" +
         todaysSales.drinkOrders +

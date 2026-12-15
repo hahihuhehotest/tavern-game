@@ -245,7 +245,7 @@ return "一般客 +" + effect.value + "人";
 case "abilityBoost":
 return "依頼の解決判定で" + getDecorationAbilityLabel(effect.ability) + " +" + effect.value;
 case "evalBonus":
-return "料理と酒の好み評価の平均 +" + effect.value;
+return "料理と飲み物の好み評価の平均 +" + effect.value;
 case "talkExtra":
 return "話しかけた時の判明 +" + effect.value + "項目";
 case "infoRegionBonus":
@@ -323,7 +323,7 @@ lines.push(describeDecorationEffect({ effect: { kind: kind, value: value}}));
 return lines;
 }
 
-// ===== 商会での購入（レア食材・酒と同じ枠組み） =====
+// ===== 商会での購入（レア食材・飲み物と同じ枠組み） =====
 
 // 商会に並ぶ装飾品の一覧（sources.commerce がある品だけ。
 // 遺品・イベント入手の品は商会には出ない）

@@ -4,9 +4,9 @@
 // セーブデータは1つにまとめて保存する（state）：
 //   player      ：日数、所持金、評判（借金は廃止した。2026-12-07 の簡素化）
 //   expansionStage：増築の段階（0が初期状態。段階ごとの内容は config.js の
-//                  EXPANSION_STAGES。本日のおすすめ料理・出せる酒の種類数と一般客のキャパが決まる）
-//   items       ：食材・調味料・酒ごとの { unlocked（解禁）, owned（所持） }
-//                  酒は「種類を持っているか」だけで管理する（瓶・在庫は廃止）
+//                  EXPANSION_STAGES。本日のおすすめ料理・出せる飲み物の種類数と一般客のキャパが決まる）
+//   items       ：食材・調味料・飲み物ごとの { unlocked（解禁）, owned（所持） }
+//                  飲み物は「種類を持っているか」だけで管理する（瓶・在庫は廃止）
 //   dishes      ：作った料理
 //   questStock  ：届いている依頼の一覧（questCounter は依頼IDの連番、
 //                  questProcessedDay は、その日に依頼の追加・期限処理をしたかの記録）
@@ -80,7 +80,7 @@ let state = null;
 // 冒険者ごとの情報の判明状況（state.adventurers[id].knowledge と同じもの）
 let knowledge = {};
 
-// 持っている食材・調味料・酒・料理のID（state から作る）
+// 持っている食材・調味料・飲み物・料理のID（state から作る）
 let ownedIngredientIds = [];
 let ownedSeasoningIds = [];
 let ownedDrinkIds = [];
@@ -94,7 +94,7 @@ function createNewState() {
 
   // 最初から持っているのは、入手経路が初期所有（acquisition.route が
   // "initial"）の品だけ（2026-12-12 ユーザー決定で相当絞った：
-  // 肉・魚・穀物・野菜 各1、調味料2、酒3の計9種）。
+  // 肉・魚・穀物・野菜 各1、調味料2、飲み物3の計9種）。
   // 既存セーブの所有は normalizeState がそのまま引き継ぐので減らない
   [
     ["ingredients", ingredients],
@@ -170,7 +170,7 @@ function isPlainObject(value) {
 }
 
 // 保存してあったデータを、今のマスターデータに合わせて整える
-// マスターに新しく増えた食材・酒などは、「持っていない」状態で加わる
+// マスターに新しく増えた食材・飲み物などは、「持っていない」状態で加わる
 function normalizeState(saved) {
   const s = isPlainObject(saved) ? saved : {};
   const p = isPlainObject(s.player) ? s.player : {};
@@ -216,8 +216,8 @@ function normalizeState(saved) {
     });
   });
 
-  // 旧セーブの移行：酒の倉庫（drinkWarehouse）が残っているセーブでは、
-  // 倉庫に入っていた酒の種類を「所持している種類」に含める。
+  // 旧セーブの移行：飲み物の倉庫（drinkWarehouse）が残っているセーブでは、
+  // 倉庫に入っていた飲み物の種類を「所持している種類」に含める。
   // 倉庫そのものはもう保存しない（結果の state には含めない）。
   if (Array.isArray(s.drinkWarehouse)) {
     s.drinkWarehouse.forEach(function (slot) {
@@ -672,7 +672,7 @@ function ensureAdventurerState(a) {
     }
   });
 
-  // 料理・酒の好みの調査状況
+  // 料理・飲み物の好みの調査状況
   // 項目ごと・値ごとに、判明した評価点を保存する（未判明は null）
   // 例：foodPref.main = { "肉": 5, "魚": null, "穀物": null, "野菜": null }
   // 保存してある評価点が、今の冒険者データの評価点と違う場合は、未判明に戻す
@@ -730,7 +730,7 @@ function ensureAdventurerState(a) {
   knowledge[a.id] = k;
 }
 
-// 食材・調味料・酒が、それぞれ1つも手元にないと困るので、
+// 食材・調味料・飲み物が、それぞれ1つも手元にないと困るので、
 // 空の場合は、いちばんレア度の低いものを1つ持たせる
 function ensureOwnedStarters() {
   function ensureOne(kind, list) {
@@ -789,8 +789,8 @@ function isItemUnlocked(kind, id) {
   return !!(record && record.unlocked);
 }
 
-// 食材・調味料・酒を、1つ手に入れる（kind：ingredients、seasonings、drinks）
-// 酒の場合は「新しい種類を入手した」扱いで、所持している種類に加わる
+// 食材・調味料・飲み物を、1つ手に入れる（kind：ingredients、seasonings、drinks）
+// 飲み物の場合は「新しい種類を入手した」扱いで、所持している種類に加わる
 function giveItem(kind, id) {
   const record = state.items[kind][id];
   if (!record) return false;
@@ -1052,11 +1052,11 @@ function resetKnowledge() {
   renderAdventurers();
 }
 
-// 所持品をリセットする（持っている食材・調味料・酒を最初の状態に戻し、作った料理も消す）
+// 所持品をリセットする（持っている食材・調味料・飲み物を最初の状態に戻し、作った料理も消す）
 function resetOwnedItems() {
   if (
     !confirm(
-      "持っている食材・調味料・酒を最初の状態に戻し、作った料理もすべて消します。よろしいですか？",
+      "持っている食材・調味料・飲み物を最初の状態に戻し、作った料理もすべて消します。よろしいですか？",
     )
   ) {
     return;
@@ -1090,7 +1090,7 @@ function resetOwnedItems() {
   updateMenuPreview();
 
   addLog(
-    "持っている食材・調味料・酒を最初の状態に戻し、作った料理を消しました。",
+    "持っている食材・調味料・飲み物を最初の状態に戻し、作った料理を消しました。",
   );
 
   if (phase === "cooking") {

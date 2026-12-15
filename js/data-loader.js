@@ -19,7 +19,7 @@ let namesData = null;
 // 地方データ（data/regions.json）：地方ごとの街道・場所・大型モンスター・竜の名前
 let regionsData = [];
 
-// 商会データ（data/commerce.json）：商会で買える、少しレアな食材・調味料・酒の候補の一覧
+// 商会データ（data/commerce.json）：商会で買える、少しレアな食材・調味料・飲み物の候補の一覧
 // 各エントリは { id, kind（ingredient／seasoning／drink）, name, price,
 // condition（null＝最初から買える基本品、または解放条件）, conditionText }
 // 解放条件の種類は areaInfo（地方の情報度）／placeSurvey（場所の調査度）／
@@ -29,7 +29,7 @@ let commerceData = [];
 // 地域限定イベントデータ（data/region-events.json）：地域ごとの条件付き道中イベント
 // 各イベントは { id, area, placeIndex（任意）, conditions（発生条件のAND。
 // 商会の解放条件と同じ areaInfo／placeSurvey／development）, text（イベント文章）,
-// rumorText（市場の噂のヒント文。任意）, reward（{ kind, id, rawMaterial（酒の
+// rumorText（市場の噂のヒント文。任意）, reward（{ kind, id, rawMaterial（飲み物の
 // 場合の原料名。任意） }。kind は ingredient／seasoning／drink）,
 // price（商会④の価格。任意） }
 // 報酬マスターの acquisition.route は "event" である必要がある
@@ -170,7 +170,7 @@ async function loadSettings() {
   HINT_COUNT = readNumber("hint_count", HINT_COUNT, 0, true);
 
   // 最初から持っている料理（"all" か、IDの一覧）
-  // 食材・調味料・酒の初期所有は、各マスター品の acquisition.route が
+  // 食材・調味料・飲み物の初期所有は、各マスター品の acquisition.route が
   // "initial" のものに決まる（2026-12-12。settings では変えられない）
   if ("initial_owned_dishes" in data) {
     const value = data["initial_owned_dishes"];
@@ -250,7 +250,7 @@ async function loadAdventurers() {
       throw new Error(a.name + "の判断傾向の設定が不正です。");
     }
 
-    // 料理・酒の好み（各項目の、すべての値に評価点が必要）
+    // 料理・飲み物の好み（各項目の、すべての値に評価点が必要）
     if (
       !a.preferences ||
       !a.preferences.dish ||
@@ -441,7 +441,7 @@ async function loadRegions() {
 // ===== 商会 =====
 
 // 商会データを読み込む（data/commerce.json）
-// 商会で買える、少しレアな食材・調味料・酒の候補の一覧（2026-12-12 に
+// 商会で買える、少しレアな食材・調味料・飲み物の候補の一覧（2026-12-12 に
 // 基本品9種＋地域連動品18種の計27種へ増量。調味料も扱うようになった）。
 // エントリの id は対応するマスターにある id で、そのマスター側の
 // acquisition.route が "commerce" である必要がある。
@@ -648,7 +648,7 @@ function validateAreaCondition(ownerLabel, condition) {
 }
 
 // 地域限定イベントデータを読み込む（data/region-events.json）
-// 食材・調味料・酒・地方データを先に読み込んでおくこと（報酬と地方の確認に使う）
+// 食材・調味料・飲み物・地方データを先に読み込んでおくこと（報酬と地方の確認に使う）
 async function loadRegionEvents() {
   const data = await fetchJson("./data/region-events.json", "地域限定イベント");
 
@@ -729,8 +729,8 @@ async function loadRegionEvents() {
       );
     }
 
-    // 酒の報酬は「酒原料を見つけて醸造してもらう」体裁なので、原料名を持つ
-    // （2026-12-12 ユーザー決定。自然界で酒そのものは見つからない）
+    // 飲み物の報酬は「飲み物の原料を見つけて醸造してもらう」体裁なので、原料名を持つ
+    // （2026-12-12 ユーザー決定。自然界で飲み物そのものは見つからない）
     if (
       event.reward.rawMaterial !== undefined &&
       (typeof event.reward.rawMaterial !== "string" ||
@@ -794,7 +794,7 @@ async function loadRegionEvents() {
   });
 
   // 市場の地域連動品の地方名が実在すること
-  // （食材・調味料・酒の読み込み時点では地方データが無かったので、ここで確認する）
+  // （食材・調味料・飲み物の読み込み時点では地方データが無かったので、ここで確認する）
   [ingredients, seasonings, drinks].forEach(function (list) {
     list.forEach(function (item) {
       const acq = item.acquisition;
@@ -1023,7 +1023,7 @@ async function loadPersonalities() {
 
 // ===== 食材・調味料 =====
 
-// 入手経路（acquisition）の形式チェックと整形（食材・調味料・酒で共通）
+// 入手経路（acquisition）の形式チェックと整形（食材・調味料・飲み物で共通）
 // route：initial（初期所有）／market（市場）／commerce（商会）／event（地域限定イベント）／backAlley（裏路地）
 // market の品は、area と minInfo があると「その地方の情報度が minInfo 以上で
 // 市場の品揃えに加わる」地域連動品になる（地方名の実在チェックは、地方データを
@@ -1216,7 +1216,7 @@ async function loadSeasonings() {
   seasonings = list;
 }
 
-// ===== 酒 =====
+// ===== 飲み物 =====
 
 // 飲み物データを読み込む
 async function loadDrinks() {

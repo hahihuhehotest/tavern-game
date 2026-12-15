@@ -1001,10 +1001,10 @@ function getIntroductionState(adventurerId) {
 // 最も不足していた能力が、段階名（低／中／高）の分かる段階（判明段階1）まで判明する。
 // 「俺の体力じゃ厳しそうだ」と断られ方から、力量がうかがえる、という扱い。
 // すでに段階名以上が判明している能力は飛ばして次点の能力にし、
-// 対象が無ければ通常の好み開示（出した料理・酒に紐づくもの）にフォールバックする。
-// servedMenu は、フォールバックの材料にする「今日出した料理・酒」の上書き。
+// 対象が無ければ通常の好み開示（出した料理・飲み物に紐づくもの）にフォールバックする。
+// servedMenu は、フォールバックの材料にする「今日出した料理・飲み物」の上書き。
 // 省略したときは来店時の記録（todaysDrinkOrders）から取る（営業中の従来動作）。
-// null を渡すと、フォールバックしない（朝の広場では料理・酒を出していないため）
+// null を渡すと、フォールバックしない（朝の広場では料理・飲み物を出していないため）
 // 戻り値：表示・記録用の1文（何も判明しなければ null）
 function revealFromDeclinedQuest(adventurer, quest, servedMenu) {
   const recommended = Array.isArray(quest.recommendedAbilities)
@@ -1046,8 +1046,8 @@ function revealFromDeclinedQuest(adventurer, quest, servedMenu) {
     }
   }
 
-  // フォールバック：通常の好み開示（今日出して注文された料理・酒に紐づく項目）
-  // servedMenu が null のとき（朝の広場）は、出した料理・酒が無いので行わない
+  // フォールバック：通常の好み開示（今日出して注文された料理・飲み物に紐づく項目）
+  // servedMenu が null のとき（朝の広場）は、出した料理・飲み物が無いので行わない
   let stored = null;
 
   if (servedMenu !== undefined) {
@@ -1089,7 +1089,7 @@ function isAdventurerOnQuest(adventurerId) {
 //   （冒険の進行は processActiveQuests() が担当する）
 // options（朝の広場から呼ぶときだけ使う。省略時は営業中の従来動作）：
 //   allowedPhases：紹介できるフェイズの一覧（既定は ["tavern"]）
-//   mood：機嫌の上書き（広場は料理・酒を出していないので "normal"）
+//   mood：機嫌の上書き（広場は料理・飲み物を出していないので "normal"）
 //   introState：紹介の状態（attempts／accepted）の上書き。
 //               広場は夜のやりとりと別枠なので、広場専用の状態を渡す
 //   servedMenu：断られたときの好み開示フォールバックの材料。

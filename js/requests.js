@@ -230,7 +230,7 @@ function createShopRequest() {
 // ===== 関係性（友好度と好みの判明率）=====
 
 // その冒険者について、判明した「好み」の数を数える
-// 料理・酒の好み（knowledge の foodPref／drinkPref で、評価点が入っている項目）と、
+// 料理・飲み物の好み（knowledge の foodPref／drinkPref で、評価点が入っている項目）と、
 // 特殊な好み（specialPref で、判明したタグ）の合計。
 // 能力・性格の判明段階は「好み」ではないので数えない。
 function countRevealedPreferences(adventurer) {
@@ -269,7 +269,7 @@ function countRevealedPreferences(adventurer) {
 }
 
 // その冒険者の「好みの判明率」を返す
-// total：好みの項目の総数（料理の好み＋酒の好み＋特殊な好み（大好き・苦手））
+// total：好みの項目の総数（料理の好み＋飲み物の好み＋特殊な好み（大好き・苦手））
 // revealed：そのうち判明している数（countRevealedPreferences と同じ数え方）
 // ratio：revealed ÷ total × 100（％、四捨五入。total が 0 なら 0）
 function getPreferenceKnowledge(adventurer) {

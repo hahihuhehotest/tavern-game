@@ -321,7 +321,7 @@ function renderAdventurerInfo(adventurer, container) {
     container.appendChild(line);
   });
 
-  // 料理の好み・酒の好み（表で表示）
+  // 料理の好み・飲み物の好み（表で表示）
   PREF_CATEGORY_NAMES.forEach(function(category) {
     const info = PREF_CATEGORIES[category];
 
@@ -418,7 +418,7 @@ function renderAdventurers() {
     orderBox.className = "dialogue";
     orderBox.hidden = true;
 
-    // 料理と酒への反応（料理を出したあとに表示）
+    // 料理と飲み物への反応（料理を出したあとに表示）
     const reaction = document.createElement("div");
     reaction.id = "reaction" + index;
     reaction.className = "dialogue";
@@ -751,18 +751,18 @@ function showQuestTab(tabName) {
 }
 
 // ===== 店の情報のビュー =====
-// 店の規模（増築段階）と、所持している食材・調味料・酒・料理の一覧。
+// 店の規模（増築段階）と、所持している食材・調味料・飲み物・料理の一覧。
 // 全部を同時に出すと縦に長くなるので、タブで1項目だけ出す。
 
 // 店の情報のタブ（"scale"：規模・増築／"ingredients"：食材／
-// "seasonings"：調味料／"drinks"：酒／"dishes"：料理／"decorations"：装飾品）
+// "seasonings"：調味料／"drinks"：飲み物／"dishes"：料理／"decorations"：装飾品）
 var shopInfoTab = "scale";
 
 const SHOP_INFO_TABS = [
   { key: "scale", label: "規模・増築" },
   { key: "ingredients", label: "食材" },
   { key: "seasonings", label: "調味料" },
-  { key: "drinks", label: "酒" },
+  { key: "drinks", label: "飲み物" },
   { key: "dishes", label: "料理" },
   { key: "decorations", label: "装飾品" }
 ];
@@ -905,13 +905,13 @@ function buildShopSeasoningsPanel(container) {
   );
 }
 
-// 「酒」タブ：所持している酒（種類ごとに、レア度と利益）
+// 「飲み物」タブ：所持している飲み物（種類ごとに、レア度と利益）
 function buildShopDrinksPanel(container) {
   const ownedDrinks = getOwnedDrinks();
 
   const drinkHeading = document.createElement("h3");
   drinkHeading.textContent =
-    "酒（" + ownedDrinks.length + " / " + drinks.length + "種）";
+    "飲み物（" + ownedDrinks.length + " / " + drinks.length + "種）";
   container.appendChild(drinkHeading);
 
   container.appendChild(
@@ -928,7 +928,7 @@ function buildShopDrinksPanel(container) {
               " G）"
             );
           })
-        : ["（まだ酒がありません）"]
+        : ["（まだ飲み物がありません）"]
     )
   );
 }
@@ -973,13 +973,13 @@ function buildShopDishesPanel(container) {
 // ===== 冒険者の情報のビュー =====
 // ロスターを表で一覧する（営業中の来客カードとは別の一覧）。
 // 全員分は縦に長いので、ROSTER_PAGE_SIZE 人ずつのページネーションにする。
-// 表の上に「能力」「料理の好み」「酒の好み」の切替ボタンを置き、
-// どれか1つの表だけを出す（好みを料理／酒に分けて字を大きくするため）。
+// 表の上に「能力」「料理の好み」「飲み物の好み」の切替ボタンを置き、
+// どれか1つの表だけを出す（好みを料理／飲み物に分けて字を大きくするため）。
 // 判明率・性格の種類・一人称は、この表には出さない
 // （来客カード側の情報パネル renderAdventurerInfo には従来どおり出す）。
 
 // 冒険者表の表示モード
-// （"ability"：能力／"dish"：料理の好み／"drink"：酒の好み）
+// （"ability"：能力／"dish"：料理の好み／"drink"：飲み物の好み）
 var rosterTableMode = "ability";
 
 // 冒険者表のページ（0始まり）。全員分を同時に出すと縦に長くなるので、
@@ -1184,7 +1184,7 @@ function renderAdventurerRoster() {
     rosterSelectedAdventurerId = null;
   }
 
-  // 切替ボタン（能力／料理の好み／酒の好み）と名前プルダウン。
+  // 切替ボタン（能力／料理の好み／飲み物の好み）と名前プルダウン。
   // 切り替えたら先頭ページに戻すが、名前選択中はその人のページに留まる
   // （能力と好みを見比べられるように）
   const toggleBar = document.createElement("div");
@@ -1193,7 +1193,7 @@ function renderAdventurerRoster() {
   [
     { mode: "ability", label: "能力" },
     { mode: "dish", label: "料理の好み" },
-    { mode: "drink", label: "酒の好み" }
+    { mode: "drink", label: "飲み物の好み" }
   ].forEach(function(def) {
     const button = document.createElement("button");
     button.type = "button";
@@ -1368,11 +1368,11 @@ function createRosterAbilityTable(list) {
 }
 
 // 好みの表：料理（名前／食材／濃さ／調理法／ｽﾀﾝｽ）と
-// 酒（名前／種類／度数／香り／口当）を別々の5列表にする。
-// ボタン名が「料理の好み／酒の好み」なので、見出しは軸名の1段だけ。
+// 飲み物（名前／種類／度数／香り／口当）を別々の5列表にする。
+// ボタン名が「料理の好み／飲み物の好み」なので、見出しは軸名の1段だけ。
 // 軸名は短縮表記（ｽﾀﾝｽ・口当）。特殊な好みは来店カードの情報パネルでのみ表示する。
 // list は表示する冒険者の配列（ページネーションで絞った分）、
-// category は "dish"（料理）か "drink"（酒）
+// category は "dish"（料理）か "drink"（飲み物）
 const ROSTER_PREF_AXIS_LABELS = {
   dish: { main: "食材", richness: "濃さ", cooking: "調理法", style: "ｽﾀﾝｽ" },
   drink: { type: "種類", alcohol: "度数", smell: "香り", mouthfeel: "口当" }

@@ -8,8 +8,8 @@ function getRating(adventurer, category, key, value) {
   return typeof rating === "number" ? rating : 3;
 }
 
-// 料理（または酒）の、各項目の評価点の平均を返す
-// item が無い（例：その日は酒を出していない）ときは 0
+// 料理（または飲み物）の、各項目の評価点の平均を返す
+// item が無い（例：その日は飲み物を出していない）ときは 0
 function averageRating(adventurer, category, item) {
   if (!item) return 0;
 
@@ -178,11 +178,11 @@ function getDishMinRarity(adventurer) {
 }
 
 // メニューと冒険者の好みの相性を調べる
-// 料理と酒を別々に判定する
+// 料理と飲み物を別々に判定する
 //   平均が ORDER_AVERAGE 以上 → 注文する
 //   平均が FAVORITE_AVERAGE 以上 → 好物
 // どちらかでも注文すれば会話できる
-// advances：会話で進む情報の段階（注文した料理・酒1つにつき1項目ぶん）
+// advances：会話で進む情報の段階（注文した料理・飲み物1つにつき1項目ぶん）
 //
 // 料理には、平均とは別の判定が2つある：
 //   特殊タグ：大好きなタグが付いていれば、平均に関係なく注文して好物になる。
@@ -191,7 +191,7 @@ function getDishMinRarity(adventurer) {
 //             注文できそうでも注文しない（dishRarityBlocked が立つ）。
 //             特殊タグで注文できそうな場合も、この下限は先に効く。
 function evaluateMenu(adventurer, menu) {
-  // 装飾品の evalBonus：料理と酒の好み評価の平均に加算する【仮置き】
+  // 装飾品の evalBonus：料理と飲み物の好み評価の平均に加算する【仮置き】
   // （品が出ているときだけ加算する。出ていない品の平均は0のまま）
   const evalBonus =
     typeof getDecorationEffectValue === "function"
@@ -279,7 +279,7 @@ function evaluateMenu(adventurer, menu) {
   };
 }
 
-// 料理（または酒）の状態を、言葉で返す（記録のテスト表示用）
+// 料理（または飲み物）の状態を、言葉で返す（記録のテスト表示用）
 function getItemStateLabel(ordered, favorite) {
   if (!ordered) return "注文せず";
   return favorite ? "好物" : "注文";
@@ -296,118 +296,100 @@ function getReactionToneText(kind, tone, fallback) {
   return fallback;
 }
 
-// 来店時の反応の文（冒険者の名前のあとに続く）
-// 構成は短く：「料理の一言 → 酒は「○○」を頼んだ。→（好物なら）大のお気に入りのようだ。」
+// 来店時の反応の文（冒険者の名前のあとに続く）。1文にまとめる。
+// 例：「は「竜のテールスープ」と「狂犬エール」を頼み、かなり気に入ったようだ。」
 // 好物だったときの言い回しは、冒険者の性格の口調で変わる。
 // 機嫌を匂わせる文（「話してくれそうだ」系）は入れない（機嫌の計算自体は別にある）。
 // served：{ dishName, dishUnavailable, drinkName, fallbackDrinkName }
 //   dishName は出した料理の名前（拒否された場合も入る）。
 //   dishUnavailable は、注文条件に合う料理が無く出せなかった場合に true。
-//   fallbackDrinkName は、出ている酒が出なかったときの代わりの飲み物の名前
+//   fallbackDrinkName は、出ている飲み物が出なかったときの代わりの飲み物の名前
 function buildReactionLine(evaluation, adventurer, served) {
   const tone = adventurer ? getPersonalityTone(adventurer) : null;
   const dishName = served && served.dishName ? served.dishName : null;
   const drinkName = served && served.drinkName ? served.drinkName : null;
   const fallbackDrinkName =
     served && served.fallbackDrinkName ? served.fallbackDrinkName : null;
-  const fallbackPart = fallbackDrinkName
-    ? fallbackDrinkName + "を渋々飲んでいる。"
-    : "";
   const dishUnavailable = !!(served && served.dishUnavailable);
 
-  if (!evaluation.ordered) {
+  const dishOrdered = !!evaluation.dishOrdered;
+  const drinkOrdered = !!(evaluation.drinkOrdered && drinkName);
+
+  // 料理を頼まなかった理由（短く）
+  let dishMiss = null;
+  if (!dishOrdered) {
     if (evaluation.dishRarityBlocked) {
-      return (
-        "は料理は好みに合いそうだったが、庶民的すぎて注文しなかった。酒も口に合わなかったようだ。" +
-        fallbackPart
-      );
-    }
-
-    if (evaluation.dishTagHate) {
-      return (
-        "は料理の「" +
-        evaluation.dishTagHate +
-        "」な味が苦手なようで、酒も口に合わなかったようだ。" +
-        fallbackPart
-      );
-    }
-
-    if (dishUnavailable) {
-      return (
-        "は注文に合う料理が無く、料理は食べられなかった。酒も口に合わなかったようだ。" +
-        fallbackPart
-      );
-    }
-
-    return "は料理も酒も口に合わなかったようだ。" + fallbackPart;
-  }
-
-  const parts = [];
-  let favoriteMentioned = false;
-
-  // 料理の一言
-  if (evaluation.dishRarityBlocked) {
-    parts.push("料理は好みに合いそうだったが、庶民的すぎて注文しなかった");
-  } else if (evaluation.dishTagHate) {
-    parts.push(
-      "料理の「" + evaluation.dishTagHate + "」な味が苦手で、注文しなかった",
-    );
-  } else if (evaluation.dishOrdered) {
-    if (evaluation.dishTagLove) {
-      parts.push(
-        "料理は「" +
-          dishName +
-          "」を頼んだ。「" +
-          evaluation.dishTagLove +
-          "」な味が大のお気に入りのようだ",
-      );
-      favoriteMentioned = true;
-    } else if (evaluation.dishFavorite) {
-      parts.push(
-        getReactionToneText(
-          "dishFavorite",
-          tone,
-          "料理を大のお気に入りの様子で食べている",
-        ),
-      );
-      favoriteMentioned = true;
+      dishMiss = "料理は庶民的すぎて注文しなかった";
+    } else if (evaluation.dishTagHate) {
+      dishMiss = "料理の「" + evaluation.dishTagHate + "」な味が苦手だった";
+    } else if (dishUnavailable) {
+      dishMiss = "注文に合う料理が無かった";
     } else if (dishName) {
-      parts.push("料理は「" + dishName + "」を頼んだ");
+      dishMiss = "勧めた料理は気に入らなかったようだ";
     } else {
-      parts.push("料理を注文した");
+      dishMiss = "料理には惹かれなかったようだ";
     }
-  } else if (dishUnavailable) {
-    parts.push("注文に合う料理が無く、料理は食べられなかった");
-  } else if (dishName) {
-    parts.push("料理は「" + dishName + "」が出されたが、口に合わなかったようだ");
-  } else {
-    parts.push("料理には惹かれなかったようだ");
   }
 
-  // 酒の一言
-  if (evaluation.drinkOrdered && drinkName) {
-    parts.push("酒は「" + drinkName + "」を頼んだ");
-  } else if (fallbackDrinkName) {
-    parts.push(fallbackDrinkName + "を渋々飲んでいる");
-  } else {
-    parts.push("今日の酒には惹かれなかったようだ");
-  }
-
-  // 好物なら、締めに一言（料理の一言ですでに触れているときは付けない）
-  if (
-    (evaluation.dishFavorite || evaluation.drinkFavorite) &&
-    !favoriteMentioned
-  ) {
-    parts.push(
-      getReactionToneText("favorite", tone, "大のお気に入りのようだ"),
+  // 好物・大好きタグの締め（あれば）
+  let favoritePart = null;
+  if (evaluation.dishTagLove && dishOrdered) {
+    favoritePart =
+      "「" + evaluation.dishTagLove + "」な味が大のお気に入りのようだ";
+  } else if (evaluation.dishFavorite && evaluation.drinkFavorite) {
+    favoritePart = getReactionToneText("favorite", tone, "大のお気に入りのようだ");
+  } else if (evaluation.dishFavorite && dishOrdered) {
+    favoritePart = getReactionToneText(
+      "dishFavorite",
+      tone,
+      "料理を大のお気に入りの様子で食べている",
     );
+  } else if (evaluation.drinkFavorite && drinkOrdered) {
+    favoritePart = getReactionToneText("favorite", tone, "大のお気に入りのようだ");
   }
 
-  return "は" + parts.join("。") + "。";
+  const fallbackPart = fallbackDrinkName
+    ? fallbackDrinkName + "を渋々飲んでいる"
+    : null;
+
+  // 両方頼んだ：1文にまとめる
+  if (dishOrdered && drinkOrdered) {
+    const ordered =
+      "「" + (dishName || "料理") + "」と「" + drinkName + "」を頼ん";
+    return favoritePart
+      ? "は" + ordered.replace(/頼ん$/, "頼み") + "、" + favoritePart + "。"
+      : "は" + ordered + "だ。";
+  }
+
+  // 料理だけ頼んだ
+  if (dishOrdered) {
+    let line = "は「" + (dishName || "料理") + "」を頼んだ";
+    if (favoritePart) line += "。" + favoritePart;
+    if (fallbackPart) line += "が、" + fallbackPart;
+    else line += "が、飲み物は口に合わなかったようだ";
+    return line + "。";
+  }
+
+  // 飲み物だけ頼んだ
+  if (drinkOrdered) {
+    let line = "は" + dishMiss + "が、「" + drinkName + "」を頼んだ";
+    if (favoritePart) line += "。" + favoritePart;
+    return line + "。";
+  }
+
+  // どちらも頼まなかった
+  let line;
+  if (dishUnavailable || evaluation.dishRarityBlocked || evaluation.dishTagHate) {
+    line = "は" + dishMiss + "し、飲み物も口に合わなかったようだ";
+  } else {
+    line = "は料理も飲み物も口に合わなかったようだ";
+  }
+  if (fallbackPart) line += "。" + fallbackPart;
+  return line + "。";
 }
 
-// 今回の料理（または酒）で、まだ評価が分からない項目を返す
-// item が無い（例：その日は酒を出していない）ときは、判明できる項目なし
+// 今回の料理（または飲み物）で、まだ評価が分からない項目を返す
+// item が無い（例：その日は飲み物を出していない）ときは、判明できる項目なし
 function getRevealablePrefKeys(adventurer, category, item) {
   if (!item) return [];
 
@@ -447,7 +429,7 @@ function getRevealableSpecialTags(adventurer, dish) {
   return result;
 }
 
-// 酒の度数について、出した酒が「強すぎる(over)」か「物足りない(under)」かを返す
+// 飲み物の度数について、出した飲み物が「強すぎる(over)」か「物足りない(under)」かを返す
 // 冒険者が最も高く評価している値を基準にする（基準と同じ値なら null）
 function getDrinkDirection(adventurer, key, served) {
   const order = DRINK_ORDER[key];
@@ -480,7 +462,7 @@ function buildHintText(adventurer, category, key, served, rating, ordered) {
 
   let templates = null;
 
-  // 酒の度数が嫌い／大嫌いのときは、強すぎる／物足りないを言い分ける
+  // 飲み物の度数が嫌い／大嫌いのときは、強すぎる／物足りないを言い分ける
   if (
     category === "drink" &&
     key === "alcohol" &&
@@ -515,14 +497,14 @@ function buildHintText(adventurer, category, key, served, rating, ordered) {
     .join(getFirstPerson(adventurer));
 }
 
-// 好みを1項目だけ判明させる。料理か酒のどちらかから選ぶ。判明できる項目がなければ null
-// 判明の対象は「今日出して、注文された料理・酒」の値だけ：
-//   出した料理・酒の項目（料理なら主食・濃さ・調理法・雰囲気の4値、酒も4値）について、
+// 好みを1項目だけ判明させる。料理か飲み物のどちらかから選ぶ。判明できる項目がなければ null
+// 判明の対象は「今日出して、注文された料理・飲み物」の値だけ：
+//   出した料理・飲み物の項目（料理なら主食・濃さ・調理法・雰囲気の4値、飲み物も4値）について、
 //   その値の評価だけが分かる。注文されなかったものについては何も分からないので、
-//   好みを知るには、いろいろな料理・酒を出して注文してもらう必要がある。
+//   好みを知るには、いろいろな料理・飲み物を出して注文してもらう必要がある。
 // 出した料理に、その冒険者の特殊な好み（特殊タグ）と一致するタグがあれば、
 // それも判明の候補に入る（特殊な好みは、大好きなほうを先に判明させる）
-// evaluation：その料理・酒を注文したかどうかの判定結果
+// evaluation：その料理・飲み物を注文したかどうかの判定結果
 function discoverPreference(adventurer, menu, evaluation) {
   const items = { dish: menu.dish, drink: menu.drink };
   const orderedFlags = {
@@ -530,7 +512,7 @@ function discoverPreference(adventurer, menu, evaluation) {
     drink: evaluation.drinkOrdered,
   };
 
-  // 判明できる項目が残っている側（料理・酒）だけを候補にする
+  // 判明できる項目が残っている側（料理・飲み物）だけを候補にする
   // 注文されなかった側は、出していても候補に入らない
   const candidates = PREF_CATEGORY_NAMES.filter(function (category) {
     if (!orderedFlags[category]) return false;

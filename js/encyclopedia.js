@@ -1,6 +1,6 @@
 // ===== このファイルについて =====
-// 「世界の情報」ビューのタブ（地域／食材／調味料／酒）と、
-// 食材・調味料・酒の図鑑（2026-12-14 ユーザー要望）。
+// 「世界の情報」ビューのタブ（地域／食材／調味料／飲み物）と、
+// 食材・調味料・飲み物の図鑑（2026-12-14 ユーザー要望）。
 //
 // 図鑑の表示は3段階：
 // 所持済み ：白字（通常色）で全部表示（説明文も出す）
@@ -18,25 +18,25 @@
 // - 市場品・裏路地品・初期所有品：入手するまで「？」
 // （初期所有は最初から所持している）
 //
-// 並び順はカテゴリ順（食材は主材、調味料は軸、酒は種類）で、
+// 並び順はカテゴリ順（食材は主材、調味料は軸、飲み物は種類）で、
 // カテゴリ内はマスター順。レアリティ順にはしない
 // （「？」の並び位置からレアリティが漏れないため）。
 
 // 世界の情報のタブ（"regions"：地域／"ingredients"：食材／
-// "seasonings"：調味料／"drinks"：酒）
+// "seasonings"：調味料／"drinks"：飲み物）
 var worldInfoTab = "regions";
 
 const WORLD_INFO_TABS = [
 { key: "regions", label: "地域"},
 { key: "ingredients", label: "食材"},
 { key: "seasonings", label: "調味料"},
-{ key: "drinks", label: "酒"}
+{ key: "drinks", label: "飲み物"}
 ];
 
 const ENCYCLOPEDIA_KIND_LABELS = {
 ingredients: "食材",
 seasonings: "調味料",
-drinks: "酒"
+drinks: "飲み物"
 };
 
 // 商会データ・地域イベントデータの kind（単数形）を、
@@ -209,7 +209,7 @@ getRegionPlaceName(event.area, event.placeIndex) +
 : event.area + "地方のイベント";
 
 if (event.reward && event.reward.rawMaterial) {
-text += "（酒原料「" + event.reward.rawMaterial + "」）";
+text += "（飲み物の原料「" + event.reward.rawMaterial + "」）";
 }
 
 if (itemState === "known" && purchasable) {
@@ -250,7 +250,7 @@ return item.field === def.field;
 
 return validDrinkValues.type.map(function (type) {
 return {
-label: type + "の酒",
+label: type + "の飲み物",
 items: drinks.filter(function (item) {
 return item.type === type;
 })
@@ -264,7 +264,7 @@ if (kind === "seasonings") return seasonings;
 return drinks;
 }
 
-// 食材／調味料／酒の図鑑パネルを描く
+// 食材／調味料／飲み物の図鑑パネルを描く
 function buildEncyclopediaPanel(container, kind) {
 const master = getEncyclopediaMasterList(kind);
 const context = buildEncyclopediaContext();

@@ -22,7 +22,7 @@ function setupEventListeners() {
     .getElementById("nextDayButton")
     .addEventListener("click", goToNextDay);
 
-  // 営業準備のステップ送り（料理の決定→酒の選択→酒の決定→営業開始）
+  // 営業準備のステップ送り（料理の決定→飲み物の選択→飲み物の決定→営業開始）
   document
     .getElementById("confirmDishButton")
     .addEventListener("click", confirmDishSelection);
@@ -130,7 +130,7 @@ function setupEventListeners() {
     document.getElementById(id).addEventListener("change", updateCookDetails);
   });
 
-  // 料理・酒の選択（チェックボックス）は、選択UIを作る側
+  // 料理・飲み物の選択（チェックボックス）は、選択UIを作る側
   // （dishes.js の renderDishSelect / tavern.js の renderDrinkSelect）が
   // 変更のたびに updateMenuPreview を呼ぶので、ここでは登録しない
 }
@@ -192,7 +192,7 @@ async function initGame() {
         ownedIngredientIds.length +
         "種、調味料：" +
         ownedSeasoningIds.length +
-        "種、酒：" +
+        "種、飲み物：" +
         ownedDrinkIds.length +
         "種、料理：" +
         getOwnedDishes().length +

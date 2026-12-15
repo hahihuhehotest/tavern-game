@@ -154,7 +154,7 @@ function ensureGeneratedPoolBalance(generated) {
 // ===== 好み =====
 
 // 好みを生成する
-// カテゴリ（料理・酒）×項目ごとに、その項目の値へ
+// カテゴリ（料理・飲み物）×項目ごとに、その項目の値へ
 // [5, 4, 3, −1か−2] をシャッフルして割り当てる
 // （各項目に、大好き1・好き1・普通1・苦手1が必ずできる）
 function generatePreferences() {

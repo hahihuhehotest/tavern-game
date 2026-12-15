@@ -75,8 +75,8 @@ function morning(action) {
 //   仕込み：料理を1品でも生成したとき
 //   市場：買い物（入手や噂の情報がある）、噂話でヒントが得られたとき、
 //         宣伝が成功したとき
-//   商会：レアな食材・酒の購入、情報の購入が成功したとき
-//   裏路地：怪しい香辛料・酒の購入が成功したとき
+//   商会：レアな食材・飲み物の購入、情報の購入が成功したとき
+//   裏路地：怪しい香辛料・飲み物の購入が成功したとき
 //   広場：噂話で冒険者の情報が分かったとき、冒険者との会話を実行したとき、
 //         宣伝が成功したとき（広場の行動は、このうち1つだけ）
 // （条件未達・所持金不足で買えなかった場合、市場の噂話で何も聞けなかった
@@ -149,9 +149,9 @@ function isMarketItemAvailable(item) {
   return true;
 }
 
-// 市場の買い物：品揃えに入っていて、まだ持っていない食材・調味料・酒から、
+// 市場の買い物：品揃えに入っていて、まだ持っていない食材・調味料・飲み物から、
 // ランダムに1つ手に入れる
-// 酒は「新しい種類を入手」する扱い（仕入れ・在庫は廃止したので、
+// 飲み物は「新しい種類を入手」する扱い（仕入れ・在庫は廃止したので、
 // すでに持っている種類は候補にならない）。お金はかからない
 // 手に入れたものを返す（買えるものがなければ null）
 function buyRandomMaterial() {
@@ -160,7 +160,7 @@ function buyRandomMaterial() {
   [
     ["ingredients", "食材", ingredients],
     ["seasonings", "調味料", seasonings],
-    ["drinks", "酒", drinks],
+    ["drinks", "飲み物", drinks],
   ].forEach(function (def) {
     def[2].forEach(function (item) {
       if (
@@ -259,7 +259,7 @@ function isMarketRumorCommerceConditionAreaUnlocked(condition) {
 }
 
 // 噂話のヒント文を作る。候補は2種類：
-// ①商会の少しレアな食材・調味料・酒のうち、解放条件があり、まだ持っていないもの
+// ①商会の少しレアな食材・調味料・飲み物のうち、解放条件があり、まだ持っていないもの
 //   （条件なしの基本品は最初から買えるので、ヒントの対象にしない）。
 //   条件が指す地域が未開拓のものも、名前や品名を先に明かさないよう外す。
 //   解放条件の種類ごとに、config の MARKET_RUMOR_TEXTS のテンプレートへ、
@@ -411,8 +411,8 @@ function advertiseAtMarket() {
 }
 
 // 市場で行動を選んだときの処理
-// 「買い物をする」は、食材・調味料・酒（新しい種類）を1つ入手する。
-// 「噂話を聞く」は、少しレアな食材・酒の入手条件のヒントが聞ける。
+// 「買い物をする」は、食材・調味料・飲み物（新しい種類）を1つ入手する。
+// 「噂話を聞く」は、少しレアな食材・飲み物の入手条件のヒントが聞ける。
 // 「店の宣伝をする」は、お金を払うと数日間、一般客が来やすくなる。
 // （冒険者の噂話は広場の担当。2026-12-09 のユーザー訂正で配置を入れ替えた）
 function chooseMarketOption(option) {
@@ -425,11 +425,11 @@ function chooseMarketOption(option) {
 
     if (bought && bought.kind === "drinks") {
       message =
-        "市場で買い物をして、新しい酒「" +
+        "市場で買い物をして、新しい飲み物「" +
         bought.item.name +
         "」（レア度" +
         bought.item.rarity +
-        "）を手に入れた。出せる酒の種類が増えた。" +
+        "）を手に入れた。出せる飲み物の種類が増えた。" +
         (bought.item.description ? "\n" + bought.item.description : "");
     } else if (bought) {
       message =
@@ -454,7 +454,7 @@ function chooseMarketOption(option) {
     if (bought) {
       pushTelop(
         bought.kind === "drinks"
-          ? "市場で新しい酒「" + bought.item.name + "」を手に入れた"
+          ? "市場で新しい飲み物「" + bought.item.name + "」を手に入れた"
           : "市場で" +
               bought.kindLabel +
               "「" +
@@ -509,7 +509,7 @@ function finishMarket() {
 // ===== 商会 =====
 
 // 商会の画面を開いたときの準備（選択肢と候補リストを出し、結果の表示は隠す）
-// 候補リスト（少しレアな食材・酒）は commerce.js が描く。
+// 候補リスト（少しレアな食材・飲み物）は commerce.js が描く。
 // リストで買い物だけして終えることもあるので、「営業準備へ進む」ボタンは
 // 最初から出しておく
 function resetCommerceScreen() {
@@ -548,9 +548,9 @@ function renderCommerceOptions() {
 }
 
 // 商会で行動を選んだときの処理
-// 選択肢は「情報を買う」だけ（少しレアな食材・酒は、画面の候補リストから
+// 選択肢は「情報を買う」だけ（少しレアな食材・飲み物は、画面の候補リストから
 // 買う。commerce.js）。
-// （旧「食材を仕入れる」は市場の役割と重なるため撤去。酒の仕入れと融資も
+// （旧「食材を仕入れる」は市場の役割と重なるため撤去。飲み物の仕入れと融資も
 // 廃止済み。2026-12-07 の簡素化）
 function chooseCommerceOption(option) {
   if (phase !== "commerce") return;
@@ -609,7 +609,7 @@ function finishCommerce() {
 // ===== 裏路地 =====
 // 10の倍数日（10日目・20日目・30日目…）の朝だけ行ける行き先。
 // できることは物の購入のみで、「怪しい食材を買う」（裏路地限定の
-// 香辛料5種）と「怪しい飲み物を買う」（裏路地限定の酒4種）から選ぶ。
+// 香辛料5種）と「怪しい飲み物を買う」（裏路地限定の飲み物4種）から選ぶ。
 // 品物はレア度3〜4で、価格は商会より高い【仮置き】。
 // 複数購入でき、1つでも買えたら朝の行動は確定する
 // （朝の行動に戻れなくなる）。所持金不足・所持済みでは買えない。
@@ -673,7 +673,7 @@ function renderBackAlleyOptions() {
 }
 
 // 裏路地で行動を選んだときの処理：その品目の一覧を出す
-// （選んだだけでは朝の行動は確定しない。香辛料と酒を行き来できる）
+// （選んだだけでは朝の行動は確定しない。香辛料と飲み物を行き来できる）
 function chooseBackAlleyOption(option) {
   if (phase !== "backAlley") return;
   if (option.id !== "seasonings" && option.id !== "drinks") return;
@@ -702,7 +702,7 @@ function closeBackAlleyList() {
 
 // 品物の属性を1行で表す
 // 香辛料：確定する項目と値、fixedTag があればその旨
-// 酒：種類・度数・香り・口当たりと利益
+// 飲み物：種類・度数・香り・口当たりと利益
 function buildBackAlleyAttributeText(kind, item) {
   if (kind === "seasonings") {
     return (
@@ -733,7 +733,7 @@ function renderBackAlleyList() {
 
   if (title) {
     title.textContent =
-      kind === "seasonings" ? "怪しい食材（香辛料）" : "怪しい飲み物（酒）";
+      kind === "seasonings" ? "怪しい食材（香辛料）" : "怪しい飲み物";
   }
 
   container.replaceChildren();
@@ -795,7 +795,7 @@ function buyBackAlleyItem(kind, itemId) {
     return "その品物は裏路地にありません。";
   }
 
-  const kindLabel = kind === "seasonings" ? "香辛料" : "酒";
+  const kindLabel = kind === "seasonings" ? "香辛料" : "飲み物";
   const price = getBackAlleyPrice(item);
 
   if (isItemOwned(kind, item.id)) {
@@ -831,7 +831,7 @@ function buyBackAlleyItem(kind, itemId) {
     "）を買った（" +
     price +
     " G）。" +
-    (kind === "drinks" ? "出せる酒の種類が増えた。" : "") +
+    (kind === "drinks" ? "出せる飲み物の種類が増えた。" : "") +
     (item.description ? "\n" + item.description : "");
 
   addLog(day + "日目：" + message.replace(/\n/g, " "));
@@ -890,7 +890,7 @@ function finishBackAlley() {
 // その場にいる冒険者3人は、その日1回だけ抽選し、日が変わるまで
 // 入れ替わらない（広場を出て入り直しても同じ3人）。
 // 広場の状態は保存しない（その朝だけの話）。
-// （少しレアな食材・酒の入手条件のヒントを聞く噂話は、市場の担当）
+// （少しレアな食材・飲み物の入手条件のヒントを聞く噂話は、市場の担当）
 
 // 広場の訪問状態（保存しない）
 var plazaActed = false; // この訪問で行動（噂話・会話・宣伝）を実行したか
@@ -1046,7 +1046,7 @@ function renderPlazaOptions() {
 // ===== 広場：噂話（冒険者の噂） =====
 
 // 噂話で話題にできる、冒険者の「まだ分かっていない情報」を、種類ごとに集める
-//   ability：能力、personality：性格、preference：料理・酒の好み（値ごと）
+//   ability：能力、personality：性格、preference：料理・飲み物の好み（値ごと）
 function listGossipCandidates(adventurer) {
   const candidates = { ability: [], personality: [], preference: [] };
 
@@ -1311,9 +1311,9 @@ function finishPlazaTalk(resultText) {
 
 // 広場で「話しかける」ボタンの処理
 // 営業中の会話と同じ中身：友好度が上がり、情報項目が進む。
-// 朝は料理・酒を出していないので、機嫌は「普通」として扱い、
+// 朝は料理・飲み物を出していないので、機嫌は「普通」として扱い、
 // 進む情報は通常の会話1回ぶん（STAGE_ADVANCE_NORMAL × 2項目）にする
-// （営業中は、注文した料理・酒1つにつき1項目ぶん進むのと同じ考え方）。
+// （営業中は、注文した料理・飲み物1つにつき1項目ぶん進むのと同じ考え方）。
 // 店主への依頼を頼んでくることもある（営業中の会話と同じ）
 function plazaTalkToAdventurer() {
   if (phase !== "plaza") return;
