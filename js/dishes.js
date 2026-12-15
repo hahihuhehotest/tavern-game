@@ -520,11 +520,11 @@ function getOwnedDishes() {
 }
 
 // ===== 料理の選択（営業準備） =====
-// 飲み物の選択と同じ方式：出せる種類数ぶんのプルダウン（select）で選ぶ。
+// 料理の一覧表で複数チェックする方式（ソート・絞り込み付き）。
 // 選択中の料理のID（営業準備の選択UIと連動する。保存はしない）
 // dishSelectionInitialized が false のあいだは「まだ何も選んでいない」扱いで、
 // 先頭の手持ち料理を既定として出す。プレイヤーが明示的に全部外したら、
-// その日は料理を出さない（料理が無いと営業できない）
+// その日は料理を出さない（0品でも営業はできる）
 var selectedDishIds = [];
 var dishSelectionInitialized = false;
 
@@ -560,10 +560,176 @@ function getSelectedDish() {
   return selected.length > 0 ? selected[0] : null;
 }
 
-// 手持ちの料理の選択UI（プルダウン）を、出せる種類数ぶん並べて作り直す
-// 各プルダウンの選択肢は「（出さない）」＋手持ちの料理すべて。
-// 他の枠で選択中の料理は、その枠では選べない（無効化する）ので、重複は起きない。
-// 選び直すたびにメニュー表示を更新する
+// ===== 料理の一覧表（営業準備の選択UI） =====
+// 手持ちの料理を表で並べ、チェックでメニュー料理を選ぶ。
+// 列見出しタップでソート（降順▼→昇順▲→解除。冒険者の情報の表と同じ作り）、
+// 食材とパラメータ条件で絞り込みができる。
+// 絞り込み・ソートの状態は画面表示だけのもので、保存しない。
+// 絞り込みで隠れた料理のチェックは外れない（選択は selectedDishIds が持つ）。
+var dishTableSort = null; // { key, direction: "desc" | "asc" } または null（既定の並び）
+var dishTableFilter = {
+  main: "", // "" はすべて
+  params: { quantity: "", temperature: "", popularity: "", priceBand: "" },
+};
+
+// 表の列定義。key はソートのキー、value はセル表示とソート値の取り出し方
+const DISH_TABLE_COLUMNS = [
+  { key: "name", label: "料理名" },
+  { key: "main", label: "食材" },
+  { key: "richness", label: "濃さ" },
+  { key: "cooking", label: "調理法" },
+  { key: "style", label: "スタンス" },
+  { key: "rarity", label: "レア度" },
+  { key: "profit", label: "利益" },
+  { key: "quantity", label: "量" },
+  { key: "temperature", label: "温度" },
+  { key: "popularity", label: "大衆向け度" },
+  { key: "priceBand", label: "価格帯" },
+  { key: "tags", label: "特殊タグ" },
+];
+
+// パラメータ絞り込みの選択肢（足切り対策に使える形）
+// "" は指定なし。"2+" は2以上、"2-" は2以下、"3" は3のみ、"1" は1のみ
+const DISH_PARAM_FILTER_OPTIONS = [
+  { value: "", label: "指定なし" },
+  { value: "2+", label: "2以上" },
+  { value: "2-", label: "2以下" },
+  { value: "3", label: "3のみ" },
+  { value: "1", label: "1のみ" },
+];
+
+function dishMatchesParamFilter(value, filter) {
+  if (filter === "2+") return value >= 2;
+  if (filter === "2-") return value <= 2;
+  if (filter === "3") return value === 3;
+  if (filter === "1") return value === 1;
+  return true;
+}
+
+// 絞り込み条件に合う料理だけを返す（チェック状態には触れない）
+function filterDishesForTable(owned) {
+  return owned.filter(function (dish) {
+    if (dishTableFilter.main && dish.main !== dishTableFilter.main) {
+      return false;
+    }
+    return DISH_PARAM_KEYS.every(function (key) {
+      return dishMatchesParamFilter(dish[key], dishTableFilter.params[key]);
+    });
+  });
+}
+
+// ソート値：数値列はそのまま、食材・濃さ・調理法・スタンスは値一覧の順、
+// 名前とタグは文字列で比べる
+function getDishTableSortValue(dish, key) {
+  if (key === "rarity") return getDishRarity(dish);
+  if (key === "profit") return getDishProfit(dish);
+  if (DISH_PARAM_KEYS.includes(key)) return dish[key];
+  if (validDishValues[key]) {
+    const index = validDishValues[key].indexOf(dish[key]);
+    return index === -1 ? 99 : index;
+  }
+  if (key === "tags") {
+    return Array.isArray(dish.tags) ? dish.tags.join("、") : "";
+  }
+  return dish.name;
+}
+
+// 表示順の料理一覧（絞り込み→ソート。ソート解除時は既定の並びのまま）
+function getDishTableRows(owned) {
+  const rows = filterDishesForTable(owned);
+  if (!dishTableSort) return rows;
+
+  const direction = dishTableSort.direction === "desc" ? -1 : 1;
+  return rows.slice().sort(function (a, b) {
+    const valueA = getDishTableSortValue(a, dishTableSort.key);
+    const valueB = getDishTableSortValue(b, dishTableSort.key);
+    let compared;
+    if (typeof valueA === "number" && typeof valueB === "number") {
+      compared = valueA - valueB;
+    } else {
+      compared = String(valueA).localeCompare(String(valueB), "ja");
+    }
+    if (compared !== 0) return compared * direction;
+    return compareDishes(a, b);
+  });
+}
+
+// チェックの付け外し。上限（メニュー枠数）に達していたら追加はしない。
+// 0品（出さない）も可能。
+function toggleDishSelection(dishId, checked) {
+  const slots = getDishServeSlots();
+  if (checked) {
+    if (
+      !selectedDishIds.includes(dishId) &&
+      selectedDishIds.length < slots
+    ) {
+      selectedDishIds = selectedDishIds.concat([dishId]);
+    }
+  } else {
+    selectedDishIds = selectedDishIds.filter(function (id) {
+      return id !== dishId;
+    });
+  }
+  renderDishSelect();
+  updateMenuPreview();
+}
+
+// 絞り込みの操作部分（食材＋パラメータ4種のプルダウン）を作る
+function createDishTableFilterBar() {
+  const bar = document.createElement("div");
+  bar.className = "dish-table-filter";
+
+  const mainLabel = document.createElement("label");
+  mainLabel.className = "dish-table-filter-item";
+  mainLabel.textContent = "食材";
+  const mainSelect = document.createElement("select");
+  mainSelect.className = "dish-filter-main";
+  const allOption = document.createElement("option");
+  allOption.value = "";
+  allOption.textContent = "すべて";
+  mainSelect.appendChild(allOption);
+  validDishValues.main.forEach(function (main) {
+    const option = document.createElement("option");
+    option.value = main;
+    option.textContent = main;
+    mainSelect.appendChild(option);
+  });
+  mainSelect.value = dishTableFilter.main;
+  mainSelect.addEventListener("change", function () {
+    dishTableFilter.main = mainSelect.value;
+    renderDishSelect();
+  });
+  mainLabel.appendChild(mainSelect);
+  bar.appendChild(mainLabel);
+
+  DISH_PARAM_KEYS.forEach(function (key) {
+    const label = document.createElement("label");
+    label.className = "dish-table-filter-item";
+    label.textContent = dishParamLabels[key];
+    const select = document.createElement("select");
+    select.className = "dish-filter-param";
+    select.dataset.paramKey = key;
+    DISH_PARAM_FILTER_OPTIONS.forEach(function (def) {
+      const option = document.createElement("option");
+      option.value = def.value;
+      option.textContent = def.label;
+      select.appendChild(option);
+    });
+    select.value = dishTableFilter.params[key];
+    select.addEventListener("change", function () {
+      dishTableFilter.params[key] = select.value;
+      renderDishSelect();
+    });
+    label.appendChild(select);
+    bar.appendChild(label);
+  });
+
+  return bar;
+}
+
+// 手持ちの料理の選択UI（一覧表＋複数チェック）を作り直す
+// チェックできるのはメニュー枠数までで、上限に達したら未チェックの行は
+// チェックできない。選び直すたびにメニュー表示を更新する
 function renderDishSelect() {
   const owned = getOwnedDishes();
   const slots = getDishServeSlots();
@@ -575,8 +741,8 @@ function renderDishSelect() {
     });
   });
   // 初回だけ、先頭から出せる種類数ぶんの手持ち料理を既定で選んでおく
-  // （初期から2品出せる。このあとプレイヤーが全部「出さない」にしたら、
-  //   その日は料理を出さない扱いになる）
+  // （初期から2品出せる。このあとプレイヤーが全部外したら、
+  //   その日は料理を出さない扱いになる。前日の選択はそのまま残る）
   if (!dishSelectionInitialized) {
     dishSelectionInitialized = true;
     if (selectedDishIds.length === 0 && owned.length > 0) {
@@ -594,7 +760,8 @@ function renderDishSelect() {
     note.textContent =
       "メニュー料理は、持っている料理から最大で" +
       slots +
-      "種類まで選べます。冒険者はこの中から好みのものを食べます" +
+      "種類まで選べます（チェックを全部外すと料理を出しません）。" +
+      "冒険者はこの中から好みのものを食べます" +
       "（評判が高いと、量・温度・大衆向け度・価格帯の足切りで" +
       "選ばれない料理が出てきます）。" +
       "大衆向け度が高いほど、一般客に注文されやすくなります。";
@@ -611,69 +778,126 @@ function renderDishSelect() {
     return;
   }
 
-  for (let slot = 0; slot < slots; slot++) {
-    const select = document.createElement("select");
-    select.className = "dish-slot-select";
+  const rows = getDishTableRows(owned);
+  const atCap = selectedDishIds.length >= slots;
 
-    const noneOption = document.createElement("option");
-    noneOption.value = "";
-    noneOption.textContent = "（出さない）";
-    select.appendChild(noneOption);
+  // 選択数／枠数の表示。絞り込みで隠れている選択中料理があればその数も出す
+  const hiddenSelected = selectedDishIds.filter(function (id) {
+    return !rows.some(function (dish) {
+      return dish.id === id;
+    });
+  }).length;
+  const countLine = document.createElement("p");
+  countLine.className = "dish-select-count";
+  countLine.textContent =
+    "選択中 " +
+    selectedDishIds.length +
+    " / " +
+    slots +
+    "品" +
+    (hiddenSelected > 0
+      ? "（うち" + hiddenSelected + "品は絞り込みで非表示）"
+      : "");
+  box.appendChild(countLine);
 
-    groupDishesByMain(owned).forEach(function (groupInfo) {
-      const group = document.createElement("optgroup");
-      group.label = groupInfo.label;
+  box.appendChild(createDishTableFilterBar());
 
-      groupInfo.items.forEach(function (dish) {
-        const option = document.createElement("option");
-        option.value = dish.id;
-        option.textContent =
-          dish.name +
-          "（レア度" +
-          getDishRarity(dish) +
-          "・利益" +
-          getDishProfit(dish) +
-          " G・" +
-          dishParamsToText(dish) +
-          "）";
-        // 他の枠で選択中の料理は選べないようにする（この枠で選択中のものは除く）
-        if (
-          selectedDishIds.includes(dish.id) &&
-          selectedDishIds[slot] !== dish.id
-        ) {
-          option.disabled = true;
-        }
-        group.appendChild(option);
-      });
+  const wrap = document.createElement("div");
+  wrap.className = "dish-table-wrap";
+  const table = document.createElement("table");
+  table.className = "dish-select-table";
 
-      select.appendChild(group);
+  const header = document.createElement("tr");
+  const checkHeader = document.createElement("th");
+  checkHeader.textContent = "出す";
+  header.appendChild(checkHeader);
+  DISH_TABLE_COLUMNS.forEach(function (column) {
+    const th = document.createElement("th");
+    th.className = "dish-sortable";
+    th.dataset.sortKey = column.key;
+    const active = dishTableSort && dishTableSort.key === column.key;
+    th.textContent =
+      column.label +
+      (active ? (dishTableSort.direction === "desc" ? " ▼" : " ▲") : "");
+    if (active) {
+      th.classList.add("dish-sort-active");
+      th.setAttribute(
+        "aria-sort",
+        dishTableSort.direction === "desc" ? "descending" : "ascending",
+      );
+    }
+    th.addEventListener("click", function () {
+      if (!dishTableSort || dishTableSort.key !== column.key) {
+        dishTableSort = { key: column.key, direction: "desc" };
+      } else if (dishTableSort.direction === "desc") {
+        dishTableSort = { key: column.key, direction: "asc" };
+      } else {
+        dishTableSort = null;
+      }
+      renderDishSelect();
+    });
+    header.appendChild(th);
+  });
+  table.appendChild(header);
+
+  if (rows.length === 0) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = DISH_TABLE_COLUMNS.length + 1;
+    cell.textContent = "絞り込み条件に合う料理がありません。";
+    row.appendChild(cell);
+    table.appendChild(row);
+  }
+
+  rows.forEach(function (dish) {
+    const checked = selectedDishIds.includes(dish.id);
+    const row = document.createElement("tr");
+    if (checked) row.className = "dish-selected";
+
+    const checkCell = document.createElement("td");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "dish-check";
+    checkbox.dataset.dishId = dish.id;
+    checkbox.checked = checked;
+    // 上限に達したら、未チェックの行はチェックできない
+    checkbox.disabled = !checked && atCap;
+    checkbox.setAttribute("aria-label", dish.name + "をメニューに出す");
+    checkbox.addEventListener("change", function () {
+      toggleDishSelection(dish.id, checkbox.checked);
+    });
+    checkCell.appendChild(checkbox);
+    row.appendChild(checkCell);
+
+    const values = {
+      name: dish.name,
+      main: dish.main,
+      richness: dish.richness,
+      cooking: dish.cooking,
+      style: dish.style,
+      rarity: getDishRarity(dish),
+      profit: getDishProfit(dish) + " G",
+      quantity: dish.quantity,
+      temperature: dish.temperature,
+      popularity: dish.popularity,
+      priceBand: dish.priceBand,
+      tags:
+        Array.isArray(dish.tags) && dish.tags.length > 0
+          ? dish.tags.join("、")
+          : "—",
+    };
+    DISH_TABLE_COLUMNS.forEach(function (column) {
+      const cell = document.createElement("td");
+      if (column.key === "name") cell.className = "dish-name";
+      cell.textContent = values[column.key];
+      row.appendChild(cell);
     });
 
-    select.value = selectedDishIds[slot] || "";
-    select.addEventListener("change", function () {
-      setDishSlotSelection(slot, select.value);
-    });
-
-    box.appendChild(select);
-  }
-}
-
-// 料理の選択枠（slotIndex 番目）の選択を、dishId（"" は「出さない」）に変える
-// 枠の並びは選択リストの並びに対応させる。空いた枠は詰める
-function setDishSlotSelection(slotIndex, dishId) {
-  const next = selectedDishIds.slice();
-
-  while (next.length <= slotIndex) {
-    next.push("");
-  }
-  next[slotIndex] = dishId;
-
-  selectedDishIds = next.filter(function (id) {
-    return id !== "";
+    table.appendChild(row);
   });
 
-  renderDishSelect();
-  updateMenuPreview();
+  wrap.appendChild(table);
+  box.appendChild(wrap);
 }
 
 function dishToText(dish) {
