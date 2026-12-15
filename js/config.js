@@ -1040,6 +1040,23 @@ const QUEST_ROAD_POINT_GOLD = 100;
 // （「冒険者」の決定事項。ランクダウンはなし）
 const QUEST_RANK_UP_SUCCESSES = 3;
 
+// クエスト達成で上がる店の評判（依頼ランクごと）【仮置き】
+// 成功でこの値、大成功で QUEST_GREAT_REPUTATION_MULTIPLIER 倍（端数切り上げ）。
+// 未達成では評判は変わらない
+const QUEST_REPUTATION_BY_RANK = {
+  G: 1,
+  F: 2,
+  E: 3,
+  D: 4,
+  C: 5,
+  B: 6,
+  A: 7,
+  S: 8
+};
+
+// 大成功時の評判上昇の倍率【仮置き】（端数は切り上げ）
+const QUEST_GREAT_REPUTATION_MULTIPLIER = 1.5;
+
 // ===== 料理のレア度と特殊タグの設定 =====
 
 // 冒険者ランクごとに、その冒険者が食べる料理のレア度の下限

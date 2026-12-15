@@ -1421,7 +1421,7 @@ Math.max(QUEST_SUCCESS_MIN_CHANCE, chance),
 }
 
 // 依頼の最終結果を判定し、支払いとランク処理を行う
-// 戻り値：{ result: "great"|"success"|"failed", payment}
+// 戻り値：{ result: "great"|"success"|"failed", payment, reputationGain }
 // activeQuests からの取り除きは、呼び出し側（processActiveQuests）が行う
 function resolveQuest(active) {
 const quest = active.quest;
@@ -1468,6 +1468,17 @@ result === "failed"
 : Math.round(quest.reward * (1 + rewardBonusRate));
 const payment = result === "failed"? roadBonus: effectiveReward + roadBonus;
 money += payment;
+
+// 店の評判：成功で依頼ランクに応じた値、大成功でその1.5倍（端数切り上げ）上がる。
+// 未達成では変わらない（config.js の QUEST_REPUTATION_BY_RANK）
+const reputationGain =
+result === "failed"
+? 0
+: Math.ceil(
+(QUEST_REPUTATION_BY_RANK[quest.rank] || 0) *
+(result === "great"? QUEST_GREAT_REPUTATION_MULTIPLIER: 1),
+);
+reputation += reputationGain;
 
 // 実績とランク
 // 成功・大成功：成功数を数え、今のランクと同じランクの依頼なら
@@ -1554,7 +1565,10 @@ roadPoints +
 "点ぶん " +
 roadBonus +
 "G") +
-"）。",
+"）。" +
+(reputationGain > 0
+? "店の評判が上がった。（評判 +" + reputationGain + "）"
+: ""),
 );
 
 if (rankUpMessage) {
@@ -1566,7 +1580,7 @@ applyQuestResolutionRegionGains(quest, result);
 
 saveGame();
 
-return { result: result, payment: payment};
+return { result: result, payment: payment, reputationGain: reputationGain};
 }
 
 // ===== 中間イベントの「その頃」シーン（その日だけ。保存しない）=====
@@ -1704,7 +1718,10 @@ pushTelop(
 active.quest.name +
 "」は" +
 resultLabel +
-"に終わった",
+"に終わった" +
+(outcome.reputationGain > 0
+? "（評判 +" + outcome.reputationGain + "）"
+: ""),
 );
 }
 });
