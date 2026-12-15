@@ -25,20 +25,21 @@ let MORNING_BONUS_REPUTATION = 1;
 
 // ===== 増築 =====
 // 増築は4段階。評判がしきい値以上で、費用を払えば増築できる。
-// 効果は2つ：本日のおすすめ料理・出せる飲み物の種類数と、一般客の収容上限（キャパ）。
-// 数字はすべて【仮置き】（2026-12-07 の簡素化で決めた配分案。あとで調整する）。
+// 効果は2つ：メニュー料理・出せる飲み物の種類数と、一般客の収容上限（キャパ）。
+// 数字はすべて【仮置き】（料理の品数は2026-12-16のメニュー方式で
+// 初期2品→最終5品に変更。あとで調整する）。
 // 段階0が初期状態で、段階が1つ上がるごとに次の行の内容になる。
-//   dishSlots：営業準備で選べる本日のおすすめ料理（一般客向け）の種類数
+//   dishSlots：営業準備で選べるメニュー料理（冒険者・一般客共通）の種類数
 //   drinkSlots：営業準備で選んで出せる飲み物の種類数
 //   capacity：一般客の収容上限
 //   requiredReputation / cost：その段階へ増築するのに必要な評判と費用
 //     （段階0は初期状態なので、どちらも0）
 const EXPANSION_STAGES = [
-  { dishSlots: 1, drinkSlots: 1, capacity: 30, requiredReputation: 0, cost: 0 },
-  { dishSlots: 1, drinkSlots: 2, capacity: 45, requiredReputation: 100, cost: 2000 },
-  { dishSlots: 2, drinkSlots: 2, capacity: 70, requiredReputation: 250, cost: 5000 },
-  { dishSlots: 2, drinkSlots: 3, capacity: 100, requiredReputation: 450, cost: 12000 },
-  { dishSlots: 3, drinkSlots: 3, capacity: 100, requiredReputation: 700, cost: 25000 },
+  { dishSlots: 2, drinkSlots: 1, capacity: 30, requiredReputation: 0, cost: 0 },
+  { dishSlots: 2, drinkSlots: 2, capacity: 45, requiredReputation: 100, cost: 2000 },
+  { dishSlots: 3, drinkSlots: 2, capacity: 70, requiredReputation: 250, cost: 5000 },
+  { dishSlots: 4, drinkSlots: 3, capacity: 100, requiredReputation: 450, cost: 12000 },
+  { dishSlots: 5, drinkSlots: 3, capacity: 100, requiredReputation: 700, cost: 25000 },
 ];
 
 // 一般客の収容上限（キャパ）の一覧（増築の段階と対応させて、EXPANSION_STAGES から作る）
@@ -101,7 +102,7 @@ let INITIAL_OWNED_DISHES = "all";
 let PURCHASE_MIN_RARITY = 2;
 let PURCHASE_MAX_RARITY = 4;
 
-// 本日のおすすめ料理・出せる飲み物の種類数は、増築の段階で決まる（上の EXPANSION_STAGES）。
+// メニュー料理・出せる飲み物の種類数は、増築の段階で決まる（上の EXPANSION_STAGES）。
 // 今の段階で出せる種類数は、tavern.js の
 // getDishServeSlots() / getDrinkServeSlots() で引く。
 
@@ -809,7 +810,7 @@ const dishFieldLabels = {
   style: "スタンス"
 };
 
-// 料理の新パラメータ（2026-12-15 注文方式。料理側の固定値で、
+// 料理の新パラメータ（2026-12-15 追加、2026-12-16から足切り判定に使用。料理側の固定値で、
 // 冒険者の好みではない。生成時にランダムで決まる）
 // どれも1〜3：speed（提供スピード。3が一番速い）／quantity（量。3が一番多い）／
 // temperature（温度。1が冷たい、3が熱々）／popularity（大衆向け度。3が一番大衆向け）
@@ -1125,8 +1126,8 @@ const SPECIAL_TAGS = [
 // 「〇〇という料理を作ってほしい」と頼まれる依頼。仕組みは requests.js。
 // 毎ターン、所持している高レアの食材・調味料の中からランダムに1つ選んで、
 // 「その品を使った料理」を求める依頼が確率で届く（新しい食材を使う動機づけ）。
-// 条件に合う料理が本日のおすすめとして出された日、または冒険者に出されて
-// 食べられた日に、依頼達成になる（出した料理そのものは消費されない）。
+// 条件に合う料理がメニューとして出された日、または冒険者が食べて
+// くれた日に、依頼達成になる（出した料理そのものは消費されない）。
 // 数値はどれも【仮置き】で、あとから調整する前提。
 
 // 同時に抱えられる店主への依頼の上限【仮置き】
@@ -1200,10 +1201,10 @@ const GENERAL_CUSTOMER_ORDER_CHANCE_DOWN = 0.5;
 // 良イベントで「一般客の売上増加」に相当する効果が選ばれた日は、金額の倍率ではなく、
 // 一般客が料理・飲み物それぞれを2回判定する（各回 GENERAL_CUSTOMER_ORDER_CHANCE。
 // 2回とも当たれば2つ注文する）。以前の金額倍率（×0.5／×1.5）は廃止した。
-// ただし料理は2026-12-15の注文方式で「本日のおすすめ」ごとに判定し、
+// ただし料理はメニュー料理ごとに判定し、
 // 複数通っても売り上げの高い1品だけを採用する（2品は食べない）。
 
-// 一般客が「本日のおすすめ」料理を注文する確率【仮置き】
+// 一般客がメニュー料理を注文する確率【仮置き】
 // 料理の大衆向け度（popularity 1〜3）で決まる。2のときが従来の70％。
 // 険悪な日は GENERAL_CUSTOMER_ORDER_CHANCE_DOWN が上限になる
 const GENERAL_CUSTOMER_DISH_CHANCE_BY_POPULARITY = {
@@ -1212,34 +1213,23 @@ const GENERAL_CUSTOMER_DISH_CHANCE_BY_POPULARITY = {
   3: 0.85
 };
 
-// ===== 冒険者の注文条件（2026-12-15 注文方式）=====
-// 来店した冒険者は注文条件を出し、条件をすべて満たす所持料理の中から
-// プレイヤーが1品選んで出す。合う料理が無ければ、その冒険者は料理を食べない。
-// 条件数は評判で増えるが、必ず最大数にはならず混在する【仮置き】
-// （minReputation 以上で、その行の重みで条件数を抽選する）
-const ORDER_CONDITION_COUNT_BY_REPUTATION = [
-  { minReputation: 450, weights: { 1: 0.4, 2: 0.4, 3: 0.2 } },
-  { minReputation: 100, weights: { 1: 0.7, 2: 0.3 } },
-  { minReputation: 0, weights: { 1: 1 } }
+// ===== 冒険者の足切り判定（2026-12-16 メニュー方式）=====
+// 冒険者はメニュー料理の中から食べるものを自分で選ぶが、その前に
+// 料理の新パラメータ（速さ・量・温度・大衆向け度）による足切りがある。
+// 足切り項目は冒険者ごとにランダムで選び、条件は「その項目が
+// DISH_CUTOFF_MIN_VALUE 以上」。足切りをすべて通った料理の中から、
+// 好み評価平均が一番高いものを選ぶ（平均の判定は従来どおり）。
+// 足切り項目数は評判で段階的に増える【仮置き】
+// （minReputation 以上で、その行の count 項目。準備期間として
+//   評判100までは足切りなし）
+const DISH_CUTOFF_COUNT_BY_REPUTATION = [
+  { minReputation: 250, count: 2 },
+  { minReputation: 100, count: 1 },
+  { minReputation: 0, count: 0 }
 ];
 
-// 好み軸の値指定は、その冒険者の評価がこの値以上の値だけを頼む【仮置き】
-// （嫌いなものをわざわざ頼まない。指定の無い軸で嫌いなものを出せば拒否されうる）
-const ORDER_PREF_MIN_RATING = 3;
-
-// レアリティ条件（「レア度○以上のいいやつ」）は、このランク以上の
-// 冒険者だけが抽選対象になる【仮置き】
-// （低ランクがレアリティ指定するのは違和感があるため）
-const ORDER_RARITY_MIN_RANK = "D";
-
-// レアリティ条件の値（レア度○以上）の候補を、ランクごとに決める【仮置き】
-const ORDER_RARITY_VALUES_BY_RANK = {
-  S: [4, 5],
-  A: [4, 5],
-  B: [3, 4],
-  C: [3],
-  D: [3]
-};
+// 足切りの条件値（選ばれた項目がこの値以上の料理だけが候補になる）【仮置き】
+const DISH_CUTOFF_MIN_VALUE = 2;
 
 // ===== 日次評判（2026-12-15）=====
 // 営業終了時の精算で、次の3条件をそれぞれ満たしたら評判+1（1日最大+3）。
@@ -1248,7 +1238,7 @@ const ORDER_RARITY_VALUES_BY_RANK = {
 //
 // ① 来店した冒険者の満足度：冒険者ごとに（料理の評価平均＋飲み物の評価平均）÷2 を求め、
 //    来店者全員で平均した値がこのしきい値以上【仮置き】
-//    （料理を出せなかった冒険者は料理分0、飲み物を出していない場合は飲み物分0）
+//    （足切りで料理を食べなかった冒険者は料理分0、飲み物を出していない場合は飲み物分0）
 const DAILY_REPUTATION_SATISFACTION_THRESHOLD = 3.5;
 
 // ② 一般客の注文件数（料理＋飲み物の品目数）が、一般客の来客数の過半数を超えた

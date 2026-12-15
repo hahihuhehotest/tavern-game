@@ -412,13 +412,7 @@ function renderAdventurers() {
     renderAdventurerInfo(adventurer, info);
     infoDetails.appendChild(info);
 
-    // 注文と、出す料理の選択（来店時に tavern.js の showAdventurer が描く）
-    const orderBox = document.createElement("div");
-    orderBox.id = "orderBox" + index;
-    orderBox.className = "dialogue";
-    orderBox.hidden = true;
-
-    // 料理と飲み物への反応（料理を出したあとに表示）
+    // 料理と飲み物への反応（来店時に tavern.js の showAdventurer が描く）
     const reaction = document.createElement("div");
     reaction.id = "reaction" + index;
     reaction.className = "dialogue";
@@ -516,7 +510,6 @@ function renderAdventurers() {
     card.appendChild(heading);
     card.appendChild(race);
     card.appendChild(infoDetails);
-    card.appendChild(orderBox);
     card.appendChild(reaction);
     card.appendChild(actionNote);
     card.appendChild(button);

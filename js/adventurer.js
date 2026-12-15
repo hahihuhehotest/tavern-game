@@ -300,9 +300,9 @@ function getReactionToneText(kind, tone, fallback) {
 // 例：「は「竜のテールスープ」と「狂犬エール」を頼み、かなり気に入ったようだ。」
 // 好物だったときの言い回しは、冒険者の性格の口調で変わる。
 // 機嫌を匂わせる文（「話してくれそうだ」系）は入れない（機嫌の計算自体は別にある）。
-// served：{ dishName, dishUnavailable, drinkName, fallbackDrinkName }
-//   dishName は出した料理の名前（拒否された場合も入る）。
-//   dishUnavailable は、注文条件に合う料理が無く出せなかった場合に true。
+// served：{ dishName, dishMissReason, drinkName, fallbackDrinkName }
+//   dishName は選ばれた料理の名前（拒否された場合も入る）。
+//   dishMissReason は、足切りで料理を食べなかった場合の理由文。
 //   fallbackDrinkName は、出ている飲み物が出なかったときの代わりの飲み物の名前
 function buildReactionLine(evaluation, adventurer, served) {
   const tone = adventurer ? getPersonalityTone(adventurer) : null;
@@ -310,7 +310,8 @@ function buildReactionLine(evaluation, adventurer, served) {
   const drinkName = served && served.drinkName ? served.drinkName : null;
   const fallbackDrinkName =
     served && served.fallbackDrinkName ? served.fallbackDrinkName : null;
-  const dishUnavailable = !!(served && served.dishUnavailable);
+  const dishMissReason =
+    served && served.dishMissReason ? served.dishMissReason : null;
 
   const dishOrdered = !!evaluation.dishOrdered;
   const drinkOrdered = !!(evaluation.drinkOrdered && drinkName);
@@ -322,8 +323,8 @@ function buildReactionLine(evaluation, adventurer, served) {
       dishMiss = "料理は庶民的すぎて注文しなかった";
     } else if (evaluation.dishTagHate) {
       dishMiss = "料理の「" + evaluation.dishTagHate + "」な味が苦手だった";
-    } else if (dishUnavailable) {
-      dishMiss = "注文に合う料理が無かった";
+    } else if (dishMissReason) {
+      dishMiss = dishMissReason;
     } else if (dishName) {
       dishMiss = "勧めた料理は気に入らなかったようだ";
     } else {
@@ -379,7 +380,7 @@ function buildReactionLine(evaluation, adventurer, served) {
 
   // どちらも頼まなかった
   let line;
-  if (dishUnavailable || evaluation.dishRarityBlocked || evaluation.dishTagHate) {
+  if (dishMissReason || evaluation.dishRarityBlocked || evaluation.dishTagHate) {
     line = "は" + dishMiss + "し、飲み物も口に合わなかったようだ";
   } else {
     line = "は料理も飲み物も口に合わなかったようだ";

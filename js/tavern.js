@@ -1,10 +1,11 @@
 // ===== このファイルについて =====
-// 営業準備（本日のおすすめ料理と、出す飲み物を選ぶ）と、酒場の営業（冒険者の来店、会話、1日の終わり）。
-// 冒険者は注文条件を出し、条件に合う所持料理からプレイヤーが選んで出す
-// （2026-12-15 注文方式）。料理は無制限に出せ、売れた分だけ利益が入る
-// （仕込みコスト・在庫は廃止）。
-// 営業準備で選ぶ料理は「本日のおすすめ」で、一般客向け。
-// 飲み物は所持している種類から選んで出し、冒険者がその中から好みのものを自分で頼む。
+// 営業準備（メニュー料理と、出す飲み物を選ぶ）と、酒場の営業（冒険者の来店、会話、1日の終わり）。
+// 冒険者はメニュー料理の中から、足切り（料理パラメータの条件）を
+// 通ったもので一番好みのものを自分で選んで食べる（2026-12-16 メニュー方式。
+// 2026-12-15の注文方式はテンポが悪いため廃止した）。
+// 料理は無制限に出せ、売れた分だけ利益が入る（仕込みコスト・在庫は廃止）。
+// メニュー料理は冒険者・一般客の共通。飲み物は所持している種類から
+// 選んで出し、冒険者がその中から好みのものを自分で頼む。
 
 // ===== 売上・利益 =====
 // 利益のルール：注文されたものだけ、そのまま利益になる（好物かどうかは金額に影響しない）。
@@ -138,9 +139,8 @@ function getServedDrinks() {
   return getSelectedDrinks();
 }
 
-// 本日のおすすめ料理の一覧（一般客向け。営業中は営業開始時に決めた
+// メニュー料理の一覧（冒険者・一般客共通。営業中は営業開始時に決めた
 // todaysMenu.dishes、営業前は選択中の料理）
-// 冒険者に出す料理は、注文条件に合う所持料理からその場で選ぶので、ここには入らない
 function getServedDishes() {
   if (todaysMenu && Array.isArray(todaysMenu.dishes)) {
     return todaysMenu.dishes;
@@ -514,254 +514,169 @@ function getTodaysVisitorNames() {
   });
 }
 
-// ===== 冒険者の注文（2026-12-15 注文方式）=====
-// 来店した冒険者は注文条件を出し、条件をすべて満たす所持料理の中から
-// プレイヤーが1品選んで出す。合う料理が無ければ、その冒険者は料理を食べない。
-// 条件に合っても、指定の無い軸が好みに合わなければ拒否されうる
-// （好み評価は従来どおり evaluateMenu で判定する）。
+// ===== 冒険者の足切り判定（2026-12-16 メニュー方式）=====
+// 冒険者はメニュー料理の中から食べるものを自分で選ぶが、その前に
+// 料理の新パラメータ（速さ・量・温度・大衆向け度）による足切りがある。
+// 足切り項目は冒険者ごとにランダムで選び、条件は「その項目が
+// DISH_CUTOFF_MIN_VALUE 以上」。項目数は評判で段階的に増える
+// （config.js の DISH_CUTOFF_COUNT_BY_REPUTATION【仮置き】。
+//   評判100未満は0項目＝準備期間、100〜249は1項目、250以上は2項目）。
 
-// 注文条件の数を、評判に応じた重みで抽選する【仮置き：config.js】
-// 評判100未満は1個、100〜449は1個70％／2個30％、
-// 450以上は1個40％／2個40％／3個20％（必ず最大数にはならない）
-function rollOrderConditionCount(rep) {
+// 評判に応じた足切り項目数を返す
+function getDishCutoffCount(rep) {
   const value = typeof rep === "number" ? rep : reputation;
-  const row = ORDER_CONDITION_COUNT_BY_REPUTATION.find(function (entry) {
+  const row = DISH_CUTOFF_COUNT_BY_REPUTATION.find(function (entry) {
     return value >= entry.minReputation;
   });
-  const weights = row ? row.weights : { 1: 1 };
-
-  let roll = Math.random();
-  const counts = Object.keys(weights)
-    .map(Number)
-    .sort(function (a, b) {
-      return a - b;
-    });
-  for (let i = 0; i < counts.length; i++) {
-    roll -= weights[counts[i]];
-    if (roll < 0) return counts[i];
-  }
-  return counts[counts.length - 1];
+  return row ? row.count : 0;
 }
 
-// その冒険者がレアリティ条件を出すランクかどうか
-// （ORDER_RARITY_MIN_RANK 以上。低ランクはレアリティ指定しない）
-function canOrderRarity(adventurer) {
+// 足切り項目をランダムに選ぶ（重複なし）。count を省略すると
+// 今の評判に応じた項目数になる。戻り値はパラメータキーの一覧
+function drawDishCutoffParams(count) {
+  const wanted =
+    typeof count === "number" ? count : getDishCutoffCount(reputation);
+  const pool = DISH_PARAM_KEYS.slice();
+  const params = [];
+
+  for (let i = 0; i < wanted && pool.length > 0; i++) {
+    const index = Math.floor(Math.random() * pool.length);
+    params.push(pool.splice(index, 1)[0]);
+  }
+
+  return params;
+}
+
+// 料理が足切り項目をすべて通るかどうか
+function dishPassesCutoff(dish, cutoffParams) {
+  if (!dish) return false;
+  normalizeDish(dish);
+  return (cutoffParams || []).every(function (param) {
+    return dish[param] >= DISH_CUTOFF_MIN_VALUE;
+  });
+}
+
+// 足切り項目の一覧を、記録用の簡潔な表記にする
+// 例：「速さ2以上／量2以上」。項目が無ければ「なし」
+function cutoffParamsToText(cutoffParams) {
+  if (!cutoffParams || cutoffParams.length === 0) return "なし";
+  return cutoffParams
+    .map(function (param) {
+      return dishParamLabels[param] + DISH_CUTOFF_MIN_VALUE + "以上";
+    })
+    .join("／");
+}
+
+// 足切りで料理を食べなかったときの理由文（反応文の断片）
+// 例：「今日は速く出るものが良かったようで、料理には手をつけなかった」
+function buildCutoffMissReason(cutoffParams) {
+  const phrases = {
+    speed: "速く出るもの",
+    quantity: "量の多いもの",
+    temperature: "温かいもの",
+    popularity: "定番らしいもの",
+  };
+  const wanted = (cutoffParams || []).map(function (param) {
+    return phrases[param] || dishParamLabels[param];
+  });
   return (
-    rankDifference(getAdventurerRank(adventurer), ORDER_RARITY_MIN_RANK) >= 0
+    "今日は" +
+    wanted.join("や") +
+    "が良かったようで、料理には手をつけなかった"
   );
 }
 
-// 注文条件の候補（種類）の一覧を作る。条件はこの中から重複なしで抽選する
-//   pref:主材／濃さ／調理法／スタンス（評価 ORDER_PREF_MIN_RATING 以上の値だけ）
-//   param:速さ／量／温度（料理の新パラメータへの条件）
-//   param:レアリティ（ランクが足りる冒険者だけ）
-function getOrderConditionCandidates(adventurer) {
-  const candidates = [];
+// メニュー料理の中から、その冒険者が食べる料理を選ぶ
+// 足切りをすべて通った料理だけが候補で、その中で好み評価平均が
+// 一番高いものを選ぶ。特殊タグ・レア度の下限は従来どおり
+// evaluateMenu で判定するので、注文できる料理がある場合は
+// 注文できるもの（好物ならなお優先）を、平均より優先して選ぶ。
+// 戻り値：{ dish, evaluation, cutoffParams, passingCount, cutoffBlocked }
+//   dish は選ばれた料理（注文されなかった場合も、候補の中で一番
+//   評価の高かった料理。足切りを通る料理が無ければ null）
+//   evaluation はその料理だけの評価（飲み物なし）
+//   cutoffBlocked は、メニューがあるのに足切りで全滅した場合に true
+function pickDishForAdventurer(adventurer, menuDishes, cutoffParams) {
+  const params = Array.isArray(cutoffParams)
+    ? cutoffParams
+    : drawDishCutoffParams();
+  const dishes = Array.isArray(menuDishes) ? menuDishes : [];
+  const passing = dishes.filter(function (dish) {
+    return dishPassesCutoff(dish, params);
+  });
 
-  Object.keys(validDishValues).forEach(function (field) {
-    const values = validDishValues[field].filter(function (value) {
-      return (
-        getRating(adventurer, "dish", field, value) >= ORDER_PREF_MIN_RATING
-      );
-    });
-    if (values.length > 0) {
-      candidates.push({ kind: "pref", field: field, values: values });
+  let best = null;
+  passing.forEach(function (dish) {
+    let evaluation = null;
+    try {
+      evaluation = evaluateMenu(adventurer, { dish: dish, drink: null });
+    } catch (error) {
+      return;
+    }
+    if (!evaluation) return;
+
+    const candidate = { dish: dish, evaluation: evaluation };
+    if (!best || compareDishCandidates(candidate, best) > 0) {
+      best = candidate;
     }
   });
 
-  candidates.push({ kind: "param", param: "speed" });
-  candidates.push({ kind: "param", param: "quantity" });
-  candidates.push({ kind: "param", param: "temperature" });
-
-  if (canOrderRarity(adventurer)) {
-    candidates.push({ kind: "param", param: "rarity" });
-  }
-
-  return candidates;
-}
-
-// 候補1つから、具体的な注文条件を作る
-// 条件の形：
-//   { kind: "pref", field, value }            … その軸がその値の料理
-//   { kind: "param", param, op, value }       … パラメータが op（">="／"<="／"="）を満たす料理
-//     param は speed／quantity／temperature／rarity
-function buildOrderCondition(adventurer, candidate) {
-  if (candidate.kind === "pref") {
-    return {
-      kind: "pref",
-      field: candidate.field,
-      value: pickRandom(candidate.values),
-    };
-  }
-
-  if (candidate.param === "speed") {
-    // 速さは「○以上」（3が一番速い）
-    return {
-      kind: "param",
-      param: "speed",
-      op: ">=",
-      value: pickRandom([2, 3]),
-    };
-  }
-  if (candidate.param === "quantity") {
-    const picked = pickRandom([
-      { op: ">=", value: 3 },
-      { op: ">=", value: 2 },
-      { op: "<=", value: 1 },
-    ]);
-    return { kind: "param", param: "quantity", op: picked.op, value: picked.value };
-  }
-  if (candidate.param === "temperature") {
-    const picked = pickRandom([
-      { op: "=", value: 3 },
-      { op: "=", value: 1 },
-      { op: ">=", value: 2 },
-    ]);
-    return {
-      kind: "param",
-      param: "temperature",
-      op: picked.op,
-      value: picked.value,
-    };
-  }
-  // レアリティ：「レア度○以上」。値はランクごとに候補が変わる【仮置き】
-  const rank = getAdventurerRank(adventurer);
-  const values = ORDER_RARITY_VALUES_BY_RANK[rank] || [3];
   return {
-    kind: "param",
-    param: "rarity",
-    op: ">=",
-    value: pickRandom(values),
+    dish: best ? best.dish : null,
+    evaluation: best ? best.evaluation : null,
+    cutoffParams: params,
+    passingCount: passing.length,
+    cutoffBlocked: dishes.length > 0 && passing.length === 0,
   };
 }
 
-// その冒険者の今日の注文条件を生成する（重複なしで抽選）
-function generateOrderConditions(adventurer) {
-  const count = rollOrderConditionCount(reputation);
-  const pool = getOrderConditionCandidates(adventurer).slice();
-  const conditions = [];
-
-  for (let i = 0; i < count && pool.length > 0; i++) {
-    const index = Math.floor(Math.random() * pool.length);
-    const candidate = pool.splice(index, 1)[0];
-    conditions.push(buildOrderCondition(adventurer, candidate));
+// 料理候補の比較（a が b より選ばれやすいなら正の数）
+// 注文できるもの＞好物＞好み評価平均、の順で比べる
+function compareDishCandidates(a, b) {
+  if (!!a.evaluation.dishOrdered !== !!b.evaluation.dishOrdered) {
+    return a.evaluation.dishOrdered ? 1 : -1;
   }
-
-  return conditions;
+  if (!!a.evaluation.dishFavorite !== !!b.evaluation.dishFavorite) {
+    return a.evaluation.dishFavorite ? 1 : -1;
+  }
+  return a.evaluation.dishAverage - b.evaluation.dishAverage;
 }
 
-// 料理が注文条件1つを満たすかどうか
-function dishMatchesOrderCondition(dish, condition) {
-  if (!dish || !condition) return false;
-  normalizeDish(dish);
+// 評判が足切りのしきい値（100／250）に初めて達したら、
+// テロップと記録で知らせる（state.knownDishCutoffCount に
+// 通知済みの項目数を記録する。評判が下がっても記録は戻さないので、
+// 同じ段階の通知は1回だけ。旧セーブでは記録が無いため、
+// すでに評判がしきい値以上なら最初の営業で1回だけ知らせる）
+function checkDishCutoffNotice() {
+  if (!state) return;
 
-  if (condition.kind === "pref") {
-    return dish[condition.field] === condition.value;
+  const current = getDishCutoffCount(reputation);
+  const known = Number.isInteger(state.knownDishCutoffCount)
+    ? state.knownDishCutoffCount
+    : 0;
+
+  if (current <= known) return;
+
+  state.knownDishCutoffCount = current;
+  const message =
+    current === 1
+      ? "評判が上がり、冒険者の好みがうるさくなってきた。" +
+        "料理の速さ・量・温度・大衆向け度のうち1項目が2未満の料理は、" +
+        "冒険者に選ばれなくなることがある。"
+      : "評判がさらに上がり、冒険者の好みがもっとうるさくなった。" +
+        "料理の速さ・量・温度・大衆向け度のうち2項目が2未満の料理は、" +
+        "冒険者に選ばれなくなることがある。";
+  addLog(day + "日目：" + message);
+  if (typeof pushTelop === "function") {
+    pushTelop("冒険者の好みがうるさくなってきた（料理の足切り開始）");
   }
-
-  const actual =
-    condition.param === "rarity" ? getDishRarity(dish) : dish[condition.param];
-  if (typeof actual !== "number") return false;
-  if (condition.op === ">=") return actual >= condition.value;
-  if (condition.op === "<=") return actual <= condition.value;
-  return actual === condition.value;
-}
-
-// 料理が注文条件をすべて満たすかどうか
-function dishMatchesOrder(dish, conditions) {
-  return (conditions || []).every(function (condition) {
-    return dishMatchesOrderCondition(dish, condition);
-  });
-}
-
-// 注文条件をすべて満たす所持料理の一覧を返す
-function getOrderMatchingDishes(conditions) {
-  return getOwnedDishes().filter(function (dish) {
-    return dishMatchesOrder(dish, conditions);
-  });
-}
-
-// 注文条件1つを、注文文の断片にする
-function orderConditionToPhrase(condition) {
-  if (condition.kind === "pref") {
-    if (condition.field === "main") return condition.value + "料理";
-    if (condition.field === "richness") {
-      // 濃さの値ごとに自然な言い方にする
-      // （「濃いめしたやつ」ではなく「濃いめのやつ」）
-      const richnessPhrases = {
-        こってり: "こってりしたやつ",
-        濃いめ: "濃いめのやつ",
-        普通: "普通の味付けのやつ",
-        あっさり: "あっさりしたやつ",
-      };
-      return richnessPhrases[condition.value] || condition.value + "のやつ";
-    }
-    if (condition.field === "cooking") return condition.value;
-    return condition.value + "な料理";
-  }
-
-  if (condition.param === "speed") {
-    return condition.value >= 3
-      ? "すぐ出るやつ"
-      : "あまり待たされないやつ";
-  }
-  if (condition.param === "quantity") {
-    if (condition.op === "<=") return "軽めのやつ";
-    return condition.value >= 3 ? "がっつり量のあるやつ" : "量が多めのやつ";
-  }
-  if (condition.param === "temperature") {
-    if (condition.op === "=" && condition.value === 3) return "熱々のやつ";
-    if (condition.op === "=" && condition.value === 1) return "冷たいやつ";
-    return "温かいやつ";
-  }
-  return "レア度" + condition.value + "以上のいいやつ";
-}
-
-// 注文条件の一覧を、冒険者の注文文にする
-// 例：「今日は肉料理、すぐ出るやつが食いてえ」
-function buildOrderText(adventurer, conditions) {
-  const phrases = (conditions || []).map(orderConditionToPhrase);
-  const tone =
-    typeof getPersonalityTone === "function"
-      ? getPersonalityTone(adventurer)
-      : null;
-  const ending =
-    tone === "豪快"
-      ? "が食いてえ"
-      : tone === "冷静"
-        ? "をお願いしたい"
-        : "が食べたいな";
-  return "今日は" + phrases.join("、") + ending;
-}
-
-// 注文条件の一覧を、条件が分かる簡潔な表記にする（選択UIの案内・記録用）
-// 例：「食材＝肉／速さ3以上」
-function orderConditionsToText(conditions) {
-  return (conditions || [])
-    .map(function (condition) {
-      if (condition.kind === "pref") {
-        return dishFieldLabels[condition.field] + "＝" + condition.value;
-      }
-      const label =
-        condition.param === "rarity"
-          ? "レア度"
-          : dishParamLabels[condition.param];
-      const opText =
-        condition.op === ">="
-          ? "以上"
-          : condition.op === "<="
-            ? "以下"
-            : "ちょうど";
-      return label + condition.value + opText;
-    })
-    .join("／");
+  if (typeof saveGame === "function") saveGame();
 }
 
 // 冒険者が自分で頼む飲み物を決める
 // 今日出ている飲み物を1つずつ評価してみて（evaluateMenu をその飲み物で呼ぶ）、
 // 飲み物の平均がいちばん高いものを、その人の「一番の好み」とする
-// dish は、その人に出した料理（注文条件に合うものからプレイヤーが選んだもの。
-// 条件に合う料理が無ければ null）
+// dish は、その人が選んだ料理（足切りで全滅した場合は null）
 // 出ている飲み物が無ければ null。評価でエラーになる飲み物は飛ばす
 function pickDrinkForAdventurer(adventurer, dish) {
   let best = null;
@@ -843,7 +758,7 @@ function menuToText(menu) {
             return dishToText(d);
           })
           .join("\n\n")
-      : "（おすすめ料理なし。一般客は料理を注文しません）";
+      : "（メニュー料理なし。料理は注文されません）";
 
   const servedDrinks = Array.isArray(menu.drinks) ? menu.drinks : [];
   const drinkText =
@@ -856,13 +771,14 @@ function menuToText(menu) {
       : "（飲み物が未選択）";
 
   return (
-    "本日のおすすめ（一般客向け）\n" +
+    "メニュー料理\n" +
     dishText +
     "\n\n" +
     "出す飲み物\n" +
     drinkText +
-    "\n（冒険者は注文条件を出し、合う料理を出してもらいます。" +
-    "飲み物はこの中から、好みのものを自分で頼みます）"
+    "\n（冒険者はこの中から好みのものを自分で頼みます。" +
+    "評判が高いと、速さ・量・温度・大衆向け度の足切りで" +
+    "選ばれない料理が出てきます）"
   );
 }
 
@@ -908,13 +824,13 @@ function setPrepStep(step) {
   if (changed) scrollToTop();
 }
 
-// 「おすすめ料理を決定」：飲み物の選択へ進む
+// 「メニュー料理を決定」：飲み物の選択へ進む
 function confirmDishSelection() {
   if (phase !== "preparation") return;
   setPrepStep("drink");
 }
 
-// 「おすすめ料理の選択に戻る」：飲み物の選択からおすすめ料理の選択へ戻る（選び直せる）
+// 「メニュー料理の選択に戻る」：飲み物の選択からメニュー料理の選択へ戻る（選び直せる）
 function backToDishStep() {
   if (phase !== "preparation") return;
   setPrepStep("dish");
@@ -1058,166 +974,19 @@ function getVisitorDrawWeight(adventurer) {
   return plazaWeight * decorationMultiplier;
 }
 
-// 冒険者が来店したときの処理（2026-12-15 注文方式）
-// 1. 注文条件を生成して表示し、条件に合う所持料理だけを選べるようにする
-// 2. プレイヤーが料理を選んで出す（合う料理が無ければ「対応できない」）
-// 3. 出した料理と飲み物を評価し、反応・売上・やりとりへ進む（serveDishDecision）
+// 冒険者が来店したときの処理（2026-12-16 メニュー方式）
+// メニュー料理から足切り判定で食べる料理を自動で決め、
+// 飲み物も冒険者が自分で選び、反応・売上・やりとりへ進む
 function showAdventurer(index) {
   const adventurer = adventurers[index];
 
-  const conditions = generateOrderConditions(adventurer);
-  const orderText = buildOrderText(adventurer, conditions);
-  const matchingDishes = getOrderMatchingDishes(conditions);
-
-  todaysDrinkOrders[index] = {
-    orderConditions: conditions,
-    orderText: orderText,
-    dish: null,
-    drink: null,
-    evaluation: null,
-    drinkServed: false,
-    served: false,
-    cannotServe: matchingDishes.length === 0,
-  };
-
   document.getElementById("adventurerCard" + index).hidden = false;
-
-  // 注文の表示と、出す料理の選択UI
-  const orderBox = document.getElementById("orderBox" + index);
-  if (orderBox) {
-    orderBox.replaceChildren();
-    orderBox.hidden = false;
-
-    const orderLine = document.createElement("p");
-    orderLine.textContent =
-      adventurer.name +
-      "「" +
-      orderText +
-      "」\n（注文条件：" +
-      orderConditionsToText(conditions) +
-      "）";
-    orderBox.appendChild(orderLine);
-
-    if (matchingDishes.length > 0) {
-      const select = document.createElement("select");
-      select.id = "orderDishSelect" + index;
-      groupDishesByMain(matchingDishes).forEach(function (groupInfo) {
-        const group = document.createElement("optgroup");
-        group.label = groupInfo.label;
-        groupInfo.items.forEach(function (dish) {
-          const option = document.createElement("option");
-          option.value = dish.id;
-          option.textContent =
-            dish.name +
-            "（レア度" +
-            getDishRarity(dish) +
-            "・利益" +
-            getDishProfit(dish) +
-            " G・" +
-            dishParamsToText(dish) +
-            "）";
-          group.appendChild(option);
-        });
-        select.appendChild(group);
-      });
-      orderBox.appendChild(select);
-
-      const serveButton = document.createElement("button");
-      serveButton.type = "button";
-      serveButton.id = "serveDishButton" + index;
-      serveButton.textContent = "この料理を出す";
-      serveButton.addEventListener("click", function () {
-        serveDishDecision(index, select.value);
-      });
-      orderBox.appendChild(serveButton);
-    } else {
-      const noneLine = document.createElement("p");
-      noneLine.textContent =
-        "条件に合う料理がありません。今日は料理を出せません。";
-      orderBox.appendChild(noneLine);
-
-      const cannotButton = document.createElement("button");
-      cannotButton.type = "button";
-      cannotButton.id = "serveDishButton" + index;
-      cannotButton.textContent = "対応できないと伝える";
-      cannotButton.addEventListener("click", function () {
-        serveDishDecision(index, null);
-      });
-      orderBox.appendChild(cannotButton);
-    }
-  }
-
-  // 反応・やりとりは、料理を出してから表示する
-  const reaction = document.getElementById("reaction" + index);
-  reaction.hidden = true;
-  reaction.textContent = "";
-  document.getElementById("talkButton" + index).hidden = true;
-  document.getElementById("nextButton" + index).hidden = true;
-  const questIntro = document.getElementById("questIntro" + index);
-  if (questIntro) questIntro.hidden = true;
-  const infoExchange = document.getElementById("infoExchange" + index);
-  if (infoExchange) infoExchange.hidden = true;
-  const actionNote = document.getElementById("actionNote" + index);
-  if (actionNote) actionNote.hidden = true;
-
-  renderAdventurerInfo(adventurer, document.getElementById("info" + index));
-
-  addLog(
-    day +
-      "日目：" +
-      adventurer.name +
-      "が来店し、注文した。「" +
-      orderText +
-      "」（条件：" +
-      orderConditionsToText(conditions) +
-      "／合う料理" +
-      matchingDishes.length +
-      "品）",
-  );
-}
-
-// 注文への対応を確定する（dishId が null なら、条件に合う料理が無く対応できない）
-// 出した料理と、冒険者が自分で選ぶ飲み物を評価し、反応・売上・やりとりへ進む
-function serveDishDecision(index, dishId) {
-  if (phase !== "tavern") return;
-  if (index !== currentAdventurerIndex) return;
-
-  const adventurer = adventurers[index];
-  const stored = todaysDrinkOrders[index];
-  if (!adventurer || !stored || stored.served) return;
-
-  let chosenDish = null;
-  if (dishId) {
-    chosenDish =
-      getOwnedDishes().find(function (dish) {
-        return dish.id === dishId;
-      }) || null;
-    // 条件に合わない料理は出せない
-    if (!chosenDish || !dishMatchesOrder(chosenDish, stored.orderConditions)) {
-      return;
-    }
-  }
-
-  stored.served = true;
-  stored.dish = chosenDish;
-
-  // 注文UIは、注文文と対応結果だけを残して選択欄を閉じる
-  const orderBox = document.getElementById("orderBox" + index);
-  if (orderBox) {
-    orderBox.replaceChildren();
-    const orderLine = document.createElement("p");
-    orderLine.textContent =
-      adventurer.name +
-      "「" +
-      stored.orderText +
-      "」\n（注文条件：" +
-      orderConditionsToText(stored.orderConditions) +
-      "）";
-    orderBox.appendChild(orderLine);
-    orderBox.hidden = false;
-  }
   const actionNote = document.getElementById("actionNote" + index);
   if (actionNote) actionNote.hidden = false;
+
+  // 食べる料理を決める（足切りを通った中で一番好みのもの）
+  const pickDish = pickDishForAdventurer(adventurer, getServedDishes());
+  const chosenDish = pickDish.dish;
 
   // 飲み物は冒険者が自分で選ぶ。出ている飲み物の中で一番好みのものを評価の対象にする
   const pick = pickDrinkForAdventurer(adventurer, chosenDish);
@@ -1230,14 +999,19 @@ function serveDishDecision(index, dishId) {
   // 飲み物の注文は1回だけ数える（飲み物は減らないので、出せないことはない）
   const drinkServed = !!(evaluation.drinkOrdered && chosenDrink);
 
-  const isFirstEvaluationToday = !stored.evaluation;
-
   // 料理の注文も1回だけ数える（料理は無制限に出せる）
   const dishServed = !!evaluation.dishOrdered;
 
-  stored.drink = chosenDrink;
-  stored.evaluation = evaluation;
-  stored.drinkServed = drinkServed;
+  todaysDrinkOrders[index] = {
+    cutoffParams: pickDish.cutoffParams,
+    cutoffBlocked: pickDish.cutoffBlocked,
+    dish: chosenDish,
+    drink: chosenDrink,
+    evaluation: evaluation,
+    drinkServed: drinkServed,
+    served: true,
+  };
+  const stored = todaysDrinkOrders[index];
 
   // 出ている飲み物が出なかったときは、代わりにただのビール（または水）を飲む
   // 利益は0、会話や情報の進み具合には影響しない
@@ -1247,13 +1021,11 @@ function serveDishDecision(index, dishId) {
   stored.fallbackDrinkName = fallbackDrinkName;
 
   // 店主との友好度：好物の料理・飲み物を出せたら上がる（1回だけ。下がることはない）
-  if (isFirstEvaluationToday) {
-    if (evaluation.dishFavorite) {
-      addFriendship(adventurer.id, FRIENDSHIP_GAIN_DISH_FAVORITE);
-    }
-    if (evaluation.drinkFavorite) {
-      addFriendship(adventurer.id, FRIENDSHIP_GAIN_DRINK_FAVORITE);
-    }
+  if (evaluation.dishFavorite) {
+    addFriendship(adventurer.id, FRIENDSHIP_GAIN_DISH_FAVORITE);
+  }
+  if (evaluation.drinkFavorite) {
+    addFriendship(adventurer.id, FRIENDSHIP_GAIN_DRINK_FAVORITE);
   }
 
   // 売上は1回だけ数える。注文したものだけ利益になる
@@ -1276,7 +1048,7 @@ function serveDishDecision(index, dishId) {
   }
   if (dishServed && chosenDish) {
     recordItemSale("dish", chosenDish, sales.dishProfit);
-    // 店主への依頼：その日に出されて食べられた料理で達成を判定する
+    // 店主への依頼：その日に冒険者が食べてくれた料理で達成を判定する
     processShopRequestsForServedDish(chosenDish);
   }
   if (drinkServed && chosenDrink) {
@@ -1298,7 +1070,9 @@ function serveDishDecision(index, dishId) {
     adventurer.name +
     buildReactionLine(evaluation, adventurer, {
       dishName: chosenDish ? chosenDish.name : null,
-      dishUnavailable: !chosenDish,
+      dishMissReason: pickDish.cutoffBlocked
+        ? buildCutoffMissReason(pickDish.cutoffParams)
+        : null,
       drinkName: drinkServed && chosenDrink ? chosenDrink.name : null,
       fallbackDrinkName: fallbackDrinkName,
     });
@@ -1359,7 +1133,11 @@ function serveDishDecision(index, dishId) {
     day +
       "日目：" +
       adventurer.name +
-      "への対応。（テスト表示）料理の平均：" +
+      "が来店。（テスト表示）足切り：" +
+      cutoffParamsToText(pickDish.cutoffParams) +
+      "（通った料理" +
+      pickDish.passingCount +
+      "品）。料理の平均：" +
       evaluation.dishAverage.toFixed(2) +
       "（" +
       getItemStateLabel(evaluation.dishOrdered, evaluation.dishFavorite) +
@@ -1380,9 +1158,13 @@ function serveDishDecision(index, dishId) {
         ? " 「" + chosenDish.name + "」と「" + chosenDrink.name + "」を注文。"
         : (dishServed && chosenDish
             ? " 「" + chosenDish.name + "」を注文。"
-            : chosenDish
-              ? " 料理「" + chosenDish.name + "」は口に合わず、注文されなかった。"
-              : " 条件に合う料理が無く、料理は出せなかった。") +
+            : pickDish.cutoffBlocked
+              ? " 足切り（" +
+                cutoffParamsToText(pickDish.cutoffParams) +
+                "）で料理には手をつけなかった。"
+              : chosenDish
+                ? " 料理「" + chosenDish.name + "」は口に合わず、注文されなかった。"
+                : " メニュー料理が無く、料理は食べなかった。") +
           (drinkServed && chosenDrink
             ? " 「" + chosenDrink.name + "」を注文。"
             : fallbackDrinkName
@@ -1431,8 +1213,8 @@ function openTavern() {
 
     const menu = getMenu();
 
-    // 本日のおすすめが無くても営業できる（一般客が料理を注文しないだけ。
-    // 冒険者には、注文条件に合う所持料理をその場で出す）
+    // メニュー料理が無くても営業できる（料理が注文されないだけ。
+    // 飲み物だけでも冒険者は来る）
 
     // 仕込みコストは無いので、営業開始でお金は減らない。
     // 選んだ料理・飲み物が、その日のメニューになる
@@ -1509,12 +1291,6 @@ function openTavern() {
     adventurers.forEach(function (adventurer, index) {
       document.getElementById("adventurerCard" + index).hidden = true;
 
-      const orderBox = document.getElementById("orderBox" + index);
-      if (orderBox) {
-        orderBox.hidden = true;
-        orderBox.replaceChildren();
-      }
-
       const reaction = document.getElementById("reaction" + index);
       reaction.hidden = true;
       reaction.textContent = "";
@@ -1579,7 +1355,7 @@ function openTavern() {
 
     addLog(
       day +
-        "日目：酒場の営業を開始。本日のおすすめは " +
+        "日目：酒場の営業を開始。メニュー料理は " +
         (todaysMenu.dishes.length > 0
           ? todaysMenu.dishes
               .map(function (d) {
@@ -1595,15 +1371,19 @@ function openTavern() {
               })
               .join("、")
           : "なし") +
-        "（冒険者は注文条件を出し、飲み物はこの中から自分で頼む）。",
+        "（冒険者はメニューから好みのものを自分で頼む）。",
     );
 
-    // 店主への依頼：本日のおすすめが条件に合う依頼があれば、
+    // 店主への依頼：メニュー料理が条件に合う依頼があれば、
     // 営業開始時に依頼人が来て食べて、達成になる。
-    // 冒険者に出して食べられた料理でも達成になる（serveDishDecision）
+    // 冒険者が食べてくれた料理でも達成になる（showAdventurer）
     todaysMenu.dishes.forEach(function (dish) {
       processShopRequestsForServedDish(dish);
     });
+
+    // 評判が足切りのしきい値に初めて達していたら、ここで知らせる
+    // （クエスト達成・店主依頼で評判が上がった分も拾う）
+    checkDishCutoffNotice();
 
     // 画面を営業中に切り替えてから、最初の冒険者を迎える
     updateStatus();
@@ -1645,7 +1425,7 @@ function talkTo(index) {
   const storedOrder = todaysDrinkOrders[index];
   let evaluation = storedOrder ? storedOrder.evaluation : null;
   if (!evaluation) {
-    // まだ料理を出していない相手とは話せない（注文対応が先）
+    // まだ来店時の評価が無い相手とは話せない
     return;
   }
   if (!evaluation.canTalk) return;
@@ -1860,7 +1640,7 @@ function introduceQuestToAdventurer(index) {
 
 // ===== 増築 =====
 // 増築は4段階。段階は state.expansionStage に保存する（0が初期状態）。
-// 段階ごとの内容（本日のおすすめ料理・出せる飲み物の種類数、一般客のキャパ、必要な評判と費用）は
+// 段階ごとの内容（メニュー料理・出せる飲み物の種類数、一般客のキャパ、必要な評判と費用）は
 // config.js の EXPANSION_STAGES【仮置き】。
 // 評判がしきい値以上で、費用を払えば増築できる。費用は所持金が足りるときだけ
 // 払えるので、資金がマイナスになることはない。
@@ -1885,7 +1665,7 @@ function getNextExpansionStageDef() {
   return next < EXPANSION_STAGES.length ? EXPANSION_STAGES[next] : null;
 }
 
-// 今の段階で選べる本日のおすすめ料理の種類数
+// 今の段階で選べるメニュー料理の種類数
 function getDishServeSlots() {
   return getExpansionStageDef().dishSlots;
 }
@@ -1951,7 +1731,7 @@ function doExpansion() {
       state.expansionStage +
       "）。費用 " +
       next.cost +
-      " G。本日のおすすめ料理 " +
+      " G。メニュー料理 " +
       next.dishSlots +
       "種類・飲み物 " +
       next.drinkSlots +
@@ -1993,7 +1773,7 @@ function renderExpansion() {
   currentLine.textContent =
     "現在の広さ：段階" +
     stage +
-    "（本日のおすすめ料理 " +
+    "（メニュー料理 " +
     current.dishSlots +
     "種類・出せる飲み物 " +
     current.drinkSlots +
@@ -2013,7 +1793,7 @@ function renderExpansion() {
   nextLine.textContent =
     "次の増築（段階" +
     (stage + 1) +
-    "）：本日のおすすめ料理 " +
+    "）：メニュー料理 " +
     next.dishSlots +
     "種類・飲み物 " +
     next.drinkSlots +
@@ -2045,7 +1825,7 @@ function renderExpansion() {
 }
 
 // ===== 一般客（冒険者以外の来客） =====
-// 評判に応じて来る。会話やイベントはなく、本日のおすすめ料理と飲み物を食べて売上になるだけ。
+// 評判に応じて来る。会話やイベントはなく、メニュー料理と飲み物を食べて売上になるだけ。
 
 // 今の店のキャパ（今の増築段階のキャパ）
 function getGeneralCustomerCapacity() {
@@ -2081,11 +1861,11 @@ function rollGeneralCustomerCount() {
   return Math.min(count, getGeneralCustomerCapacity());
 }
 
-// 一般客の対応：1人につき、本日のおすすめ料理と飲み物を注文するかどうか決める
+// 一般客の対応：1人につき、メニュー料理と飲み物を注文するかどうか決める
 // （料理・飲み物とも無制限に出せるので、売り切れはない）
-// 料理はおすすめごとに判定し、注文確率はその料理の大衆向け度で決まる
+// 料理はメニューごとに判定し、注文確率はその料理の大衆向け度で決まる
 // （GENERAL_CUSTOMER_DISH_CHANCE_BY_POPULARITY【仮置き】）。
-// 複数のおすすめが通ったら、売り上げ（利益）の高い1品だけを採用する（2品は食べない）。
+// 複数のメニューが通ったら、売り上げ（利益）の高い1品だけを採用する（2品は食べない）。
 // 飲み物は従来どおり、確率 GENERAL_CUSTOMER_ORDER_CHANCE で判定する。
 // 冒険者同士の出来事の影響（todaysGeneralOrderEffect）：
 //   "down"（険悪な雰囲気）の日は、料理・飲み物とも注文確率が
@@ -2111,12 +1891,12 @@ function processGeneralCustomers() {
   const rolls = effect === "double" ? 2 : 1;
 
   const servedDrinks = getServedDrinks();
-  const recommendedDishes = getServedDishes();
+  const menuDishes = getServedDishes();
 
   for (let i = 0; i < todaysGeneralCustomers; i++) {
-    // 料理：おすすめごとに判定し、通った中で一番利益の高い1品を採用する
+    // 料理：メニューごとに判定し、通った中で一番利益の高い1品を採用する
     let adoptedDish = null;
-    recommendedDishes.forEach(function (dish) {
+    menuDishes.forEach(function (dish) {
       normalizeDish(dish);
       let chance =
         GENERAL_CUSTOMER_DISH_CHANCE_BY_POPULARITY[dish.popularity];
@@ -2176,7 +1956,7 @@ function processGeneralCustomers() {
 
 // ① 来店した冒険者の満足度の平均を返す（来店者0人の日は null）
 // 冒険者ごとに（料理の評価平均＋飲み物の評価平均）÷2 を求め、来店者全員で平均する。
-// 料理を出せなかった冒険者は料理分0（拒否された場合は出した料理の評価平均）、
+// 足切りで料理を食べなかった冒険者は料理分0（拒否された場合は選んだ料理の評価平均）、
 // 飲み物を出していない場合は飲み物分0（注文しなかった場合も、出した飲み物の評価平均を使う）
 function getTodaysSatisfactionAverage() {
   const visitors = Array.isArray(todaysVisitorIndexes)
@@ -2263,6 +2043,8 @@ function settleDailyReputation() {
     );
     pushTelop("今日の営業で評判が上がった（評判 +" + result.gain + "）");
     if (typeof saveGame === "function") saveGame();
+    // 足切りのしきい値に初めて達したら知らせる
+    checkDishCutoffNotice();
   } else {
     addLog(day + "日目：今日の営業では評判は上がらなかった。");
   }

@@ -395,8 +395,8 @@ function addGeneratedDish(dish) {
   renderOwnedDishList();
 
   // 店主への依頼は、料理を作っただけでは達成にならない。
-  // その料理が本日のおすすめとして出された日（tavern.js の openTavern）か、
-  // 冒険者に出されて食べられた日（serveDishDecision）に達成になる。
+  // その料理がメニューとして出された日（tavern.js の openTavern）か、
+  // 冒険者が食べてくれた日（showAdventurer）に達成になる。
 }
 
 // 特殊タグの一覧を比べる（並び順は見ない）
@@ -571,12 +571,15 @@ function renderDishSelect() {
       return d.id === id;
     });
   });
-  // 初回だけ、先頭の手持ち料理を既定で選んでおく
-  // （このあとプレイヤーが全部「出さない」にしたら、その日は料理を出さない扱いになる）
+  // 初回だけ、先頭から出せる種類数ぶんの手持ち料理を既定で選んでおく
+  // （初期から2品出せる。このあとプレイヤーが全部「出さない」にしたら、
+  //   その日は料理を出さない扱いになる）
   if (!dishSelectionInitialized) {
     dishSelectionInitialized = true;
     if (selectedDishIds.length === 0 && owned.length > 0) {
-      selectedDishIds = [owned[0].id];
+      selectedDishIds = owned.slice(0, slots).map(function (dish) {
+        return dish.id;
+      });
     }
   }
   if (selectedDishIds.length > slots) {
@@ -586,9 +589,12 @@ function renderDishSelect() {
   const note = document.getElementById("dishSelectNote");
   if (note) {
     note.textContent =
-      "本日のおすすめ（一般客向け）は、持っている料理から最大で" +
+      "メニュー料理は、持っている料理から最大で" +
       slots +
-      "種類まで選べます。大衆向け度が高いほど、一般客に注文されやすくなります。";
+      "種類まで選べます。冒険者はこの中から好みのものを食べます" +
+      "（評判が高いと、速さ・量・温度・大衆向け度の足切りで" +
+      "選ばれない料理が出てきます）。" +
+      "大衆向け度が高いほど、一般客に注文されやすくなります。";
   }
 
   const box = document.getElementById("dishSelectBox");
@@ -624,8 +630,8 @@ function renderDishSelect() {
           getDishRarity(dish) +
           "・利益" +
           getDishProfit(dish) +
-          " G・大衆向け度" +
-          dish.popularity +
+          " G・" +
+          dishParamsToText(dish) +
           "）";
         // 他の枠で選択中の料理は選べないようにする（この枠で選択中のものは除く）
         if (

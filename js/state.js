@@ -4,7 +4,7 @@
 // セーブデータは1つにまとめて保存する（state）：
 //   player      ：日数、所持金、評判（借金は廃止した。2026-12-07 の簡素化）
 //   expansionStage：増築の段階（0が初期状態。段階ごとの内容は config.js の
-//                  EXPANSION_STAGES。本日のおすすめ料理・出せる飲み物の種類数と一般客のキャパが決まる）
+//                  EXPANSION_STAGES。メニュー料理・出せる飲み物の種類数と一般客のキャパが決まる）
 //   items       ：食材・調味料・飲み物ごとの { unlocked（解禁）, owned（所持） }
 //                  飲み物は「種類を持っているか」だけで管理する（瓶・在庫は廃止）
 //   dishes      ：作った料理
@@ -27,6 +27,9 @@
 //   unlockedRanks：来店解禁済みのランク帯の一覧（評判がしきい値に
 //                  達したランク帯。一度解禁したら評判が下がっても維持。
 //                  adventurer.js の checkRankUnlocks が更新する）
+//   knownDishCutoffCount：料理の足切り項目数のうち、通知済みの段階
+//                  （評判100で1項目、250で2項目。初めて達したときの
+//                  通知に使う。tavern.js の checkDishCutoffNotice が更新する）
 //   knownUnlockedPlaces：見つけたとして把握している「条件つき場所」の一覧
 //                  （"地方:番号" の文字列。発見の通知に使う。発見自体は
 //                  regionProgress から導出する。regions.js の
@@ -156,6 +159,8 @@ function createNewState() {
     // 来店解禁済みのランク帯（adventurer.js の checkRankUnlocks が更新する。
     // 新しいゲームでは初期評判で解禁される E・F・G のみ）
     unlockedRanks: computeUnlockedRanks(INITIAL_REPUTATION),
+    // 料理の足切りの通知済み段階（新しいゲームでは未通知）
+    knownDishCutoffCount: 0,
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
     // （この関数は data-loader.js より先に読み込まれるので、ここでは生成しない）
@@ -489,6 +494,14 @@ function normalizeState(saved) {
   } else {
     result.unlockedRanks = computeUnlockedRanks(result.player.reputation);
   }
+
+  // 料理の足切りの通知済み段階（tavern.js の checkDishCutoffNotice が更新する）
+  // 旧セーブに無い場合は未通知（0）にする。すでに評判がしきい値以上なら、
+  // 最初の営業で足切りの開始が1回だけ通知される
+  result.knownDishCutoffCount =
+    Number.isInteger(s.knownDishCutoffCount) && s.knownDishCutoffCount >= 0
+      ? Math.min(s.knownDishCutoffCount, 2)
+      : 0;
 
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
 
