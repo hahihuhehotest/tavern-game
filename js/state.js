@@ -860,9 +860,10 @@ function loadGeneratedDishesFromState() {
             return typeof tag === "string";
           })
         : [],
-      // 新パラメータ（速さ・量・温度・大衆向け度）。旧セーブには無いので、
+      // 新パラメータ（量・温度・大衆向け度・価格帯）。旧セーブには無いので、
       // その場合は undefined のままにして、normalizeDish でランダム付与する
-      speed: Number.isInteger(d.speed) ? d.speed : undefined,
+      // （旧パラメータの speed は価格帯として読み替えない）
+      priceBand: Number.isInteger(d.priceBand) ? d.priceBand : undefined,
       quantity: Number.isInteger(d.quantity) ? d.quantity : undefined,
       temperature: Number.isInteger(d.temperature) ? d.temperature : undefined,
       popularity: Number.isInteger(d.popularity) ? d.popularity : undefined,
@@ -916,7 +917,7 @@ function saveGame() {
         rarity: typeof d.rarity === "number" ? d.rarity : undefined,
         profit: typeof d.profit === "number" ? d.profit : undefined,
         tags: Array.isArray(d.tags) ? d.tags.slice() : [],
-        speed: Number.isInteger(d.speed) ? d.speed : undefined,
+        priceBand: Number.isInteger(d.priceBand) ? d.priceBand : undefined,
         quantity: Number.isInteger(d.quantity) ? d.quantity : undefined,
         temperature: Number.isInteger(d.temperature)
           ? d.temperature

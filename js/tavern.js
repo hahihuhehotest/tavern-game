@@ -516,11 +516,20 @@ function getTodaysVisitorNames() {
 
 // ===== 冒険者の足切り判定（2026-12-16 メニュー方式）=====
 // 冒険者はメニュー料理の中から食べるものを自分で選ぶが、その前に
-// 料理の新パラメータ（速さ・量・温度・大衆向け度）による足切りがある。
-// 足切り項目は冒険者ごとにランダムで選び、条件は「その項目が
-// DISH_CUTOFF_MIN_VALUE 以上」。項目数は評判で段階的に増える
+// 料理の新パラメータ（量・温度・大衆向け度・価格帯）による足切りがある。
+// 足切り項目は冒険者ごとにランダムで選び、量・温度・大衆向け度の条件は
+// 「その項目が DISH_CUTOFF_MIN_VALUE 以上」。価格帯だけ向きがあり、
+// 「安く済ませたい」は価格帯2以下、「奮発したい」は価格帯2以上で、
+// 向きはランクで寄せる（config.js の
+// DISH_PRICE_CUTOFF_CHEAP_CHANCE_BY_RANK【仮置き】）。
+// 項目数は評判で段階的に増える
 // （config.js の DISH_CUTOFF_COUNT_BY_REPUTATION【仮置き】。
 //   評判100未満は0項目＝準備期間、100〜249は1項目、250以上は2項目）。
+//
+// 足切り項目1件は { param, direction } の形で持つ。
+// direction は "min"（条件値以上）か "max"（条件値以下。価格帯の
+// 「安く済ませたい」だけ）。文字列だけの項目も受け付け、
+// その場合は "min" として扱う（normalizeCutoffEntry）。
 
 // 評判に応じた足切り項目数を返す
 function getDishCutoffCount(rep) {
@@ -531,9 +540,34 @@ function getDishCutoffCount(rep) {
   return row ? row.count : 0;
 }
 
+// 足切り項目1件を { param, direction } の形にそろえる
+function normalizeCutoffEntry(entry) {
+  if (typeof entry === "string") {
+    return { param: entry, direction: "min" };
+  }
+  return {
+    param: entry && entry.param,
+    direction: entry && entry.direction === "max" ? "max" : "min",
+  };
+}
+
+// 価格帯の足切りの向きを、冒険者のランクで寄せて決める
+// 低ランクは「安く済ませたい」（価格帯2以下）、
+// 高ランクは「奮発したい」（価格帯2以上）が出やすい【仮置き】
+function drawPriceCutoffDirection(adventurer) {
+  const rank =
+    adventurer && typeof getAdventurerRank === "function"
+      ? getAdventurerRank(adventurer)
+      : adventurer && adventurer.rank;
+  const cheapChance = DISH_PRICE_CUTOFF_CHEAP_CHANCE_BY_RANK[rank];
+  const chance = typeof cheapChance === "number" ? cheapChance : 0.5;
+  return Math.random() < chance ? "max" : "min";
+}
+
 // 足切り項目をランダムに選ぶ（重複なし）。count を省略すると
-// 今の評判に応じた項目数になる。戻り値はパラメータキーの一覧
-function drawDishCutoffParams(count) {
+// 今の評判に応じた項目数になる。価格帯が選ばれたら向きも決める。
+// 戻り値は { param, direction } の一覧
+function drawDishCutoffParams(count, adventurer) {
   const wanted =
     typeof count === "number" ? count : getDishCutoffCount(reputation);
   const pool = DISH_PARAM_KEYS.slice();
@@ -541,7 +575,14 @@ function drawDishCutoffParams(count) {
 
   for (let i = 0; i < wanted && pool.length > 0; i++) {
     const index = Math.floor(Math.random() * pool.length);
-    params.push(pool.splice(index, 1)[0]);
+    const param = pool.splice(index, 1)[0];
+    params.push({
+      param: param,
+      direction:
+        param === "priceBand"
+          ? drawPriceCutoffDirection(adventurer)
+          : "min",
+    });
   }
 
   return params;
@@ -551,38 +592,64 @@ function drawDishCutoffParams(count) {
 function dishPassesCutoff(dish, cutoffParams) {
   if (!dish) return false;
   normalizeDish(dish);
-  return (cutoffParams || []).every(function (param) {
-    return dish[param] >= DISH_CUTOFF_MIN_VALUE;
+  return (cutoffParams || []).every(function (entry) {
+    const cutoff = normalizeCutoffEntry(entry);
+    return cutoff.direction === "max"
+      ? dish[cutoff.param] <= DISH_CUTOFF_MIN_VALUE
+      : dish[cutoff.param] >= DISH_CUTOFF_MIN_VALUE;
   });
 }
 
 // 足切り項目の一覧を、記録用の簡潔な表記にする
-// 例：「速さ2以上／量2以上」。項目が無ければ「なし」
+// 例：「量2以上／価格帯2以下」。項目が無ければ「なし」
 function cutoffParamsToText(cutoffParams) {
   if (!cutoffParams || cutoffParams.length === 0) return "なし";
   return cutoffParams
-    .map(function (param) {
-      return dishParamLabels[param] + DISH_CUTOFF_MIN_VALUE + "以上";
+    .map(function (entry) {
+      const cutoff = normalizeCutoffEntry(entry);
+      return (
+        dishParamLabels[cutoff.param] +
+        DISH_CUTOFF_MIN_VALUE +
+        (cutoff.direction === "max" ? "以下" : "以上")
+      );
     })
     .join("／");
 }
 
 // 足切りで料理を食べなかったときの理由文（反応文の断片）
-// 例：「今日は速く出るものが良かったようで、料理には手をつけなかった」
+// 例：「今日は量の多いものが良かったようで、料理には手をつけなかった」
+//     「今日は安く済ませたかったようで、料理には手をつけなかった」
+//     「今日は温かいものが良かったし、奮発したかったようで、…」
 function buildCutoffMissReason(cutoffParams) {
   const phrases = {
-    speed: "速く出るもの",
     quantity: "量の多いもの",
     temperature: "温かいもの",
     popularity: "定番らしいもの",
   };
-  const wanted = (cutoffParams || []).map(function (param) {
-    return phrases[param] || dishParamLabels[param];
+  const wanted = [];
+  const clauses = [];
+
+  (cutoffParams || []).forEach(function (entry) {
+    const cutoff = normalizeCutoffEntry(entry);
+    if (cutoff.param === "priceBand") {
+      clauses.push(
+        cutoff.direction === "max"
+          ? "安く済ませたかった"
+          : "奮発したかった",
+      );
+    } else {
+      wanted.push(phrases[cutoff.param] || dishParamLabels[cutoff.param]);
+    }
   });
+
+  if (wanted.length > 0) {
+    clauses.unshift(wanted.join("や") + "が良かった");
+  }
+
   return (
     "今日は" +
-    wanted.join("や") +
-    "が良かったようで、料理には手をつけなかった"
+    clauses.join("し、") +
+    "ようで、料理には手をつけなかった"
   );
 }
 
@@ -599,7 +666,7 @@ function buildCutoffMissReason(cutoffParams) {
 function pickDishForAdventurer(adventurer, menuDishes, cutoffParams) {
   const params = Array.isArray(cutoffParams)
     ? cutoffParams
-    : drawDishCutoffParams();
+    : drawDishCutoffParams(undefined, adventurer);
   const dishes = Array.isArray(menuDishes) ? menuDishes : [];
   const passing = dishes.filter(function (dish) {
     return dishPassesCutoff(dish, params);
@@ -661,11 +728,11 @@ function checkDishCutoffNotice() {
   const message =
     current === 1
       ? "評判が上がり、冒険者の好みがうるさくなってきた。" +
-        "料理の速さ・量・温度・大衆向け度のうち1項目が2未満の料理は、" +
-        "冒険者に選ばれなくなることがある。"
+        "料理の量・温度・大衆向け度・価格帯のうち1項目の条件に" +
+        "合わない料理は、冒険者に選ばれなくなることがある。"
       : "評判がさらに上がり、冒険者の好みがもっとうるさくなった。" +
-        "料理の速さ・量・温度・大衆向け度のうち2項目が2未満の料理は、" +
-        "冒険者に選ばれなくなることがある。";
+        "料理の量・温度・大衆向け度・価格帯のうち2項目の条件に" +
+        "合わない料理は、冒険者に選ばれなくなることがある。";
   addLog(day + "日目：" + message);
   if (typeof pushTelop === "function") {
     pushTelop("冒険者の好みがうるさくなってきた（料理の足切り開始）");
@@ -777,7 +844,7 @@ function menuToText(menu) {
     "出す飲み物\n" +
     drinkText +
     "\n（冒険者はこの中から好みのものを自分で頼みます。" +
-    "評判が高いと、速さ・量・温度・大衆向け度の足切りで" +
+    "評判が高いと、量・温度・大衆向け度・価格帯の足切りで" +
     "選ばれない料理が出てきます）"
   );
 }

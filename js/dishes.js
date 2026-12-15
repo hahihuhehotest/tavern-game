@@ -195,9 +195,12 @@ function normalizeDish(dish) {
   if (!Array.isArray(dish.tags)) {
     dish.tags = [];
   }
-  // 新パラメータ（速さ・量・温度・大衆向け度。各1〜3）。
+  // 旧パラメータの提供スピードは廃止済み。価格帯としては読み替えず、捨てる
+  delete dish.speed;
+  // 新パラメータ（量・温度・大衆向け度・価格帯。各1〜3）。
   // 値が無い・範囲外の料理（旧セーブの生成料理など）には、
-  // ここでランダムに付与する。生成料理は次回の保存でセーブにも残る
+  // ここでランダムに付与する。価格帯もレアリティ・利益とは相関させない。
+  // 生成料理は次回の保存でセーブにも残る
   DISH_PARAM_KEYS.forEach(function (key) {
     if (!Number.isInteger(dish[key]) || dish[key] < 1 || dish[key] > 3) {
       // 大衆向け度だけは、レアリティと反比例の傾向で抽選する
@@ -233,7 +236,7 @@ function rollDishPopularity(rarity) {
 }
 
 // 料理の新パラメータを、簡潔な1行の文字列にする
-// 例：「速さ2・量3・温度3・大衆向け度1」
+// 例：「量3・温度3・大衆向け度1・価格帯2」
 function dishParamsToText(dish) {
   normalizeDish(dish);
   return DISH_PARAM_KEYS.map(function (key) {
@@ -357,8 +360,8 @@ function generateDish(ingredient, seasoning) {
 
   dish.tags = rollDishTags(ingredient, seasoning);
 
-  // 新パラメータ（速さ・量・温度・大衆向け度）はランダムに決める
-  // （精緻な料理でも作り置きで速く出せる、という扱い。
+  // 新パラメータ（量・温度・大衆向け度・価格帯）はランダムに決める
+  // （価格帯もレアリティ・利益とは相関させない。
   //   大衆向け度だけはレアリティと反比例の傾向で抽選する）
   DISH_PARAM_KEYS.forEach(function (key) {
     dish[key] =
@@ -592,7 +595,7 @@ function renderDishSelect() {
       "メニュー料理は、持っている料理から最大で" +
       slots +
       "種類まで選べます。冒険者はこの中から好みのものを食べます" +
-      "（評判が高いと、速さ・量・温度・大衆向け度の足切りで" +
+      "（評判が高いと、量・温度・大衆向け度・価格帯の足切りで" +
       "選ばれない料理が出てきます）。" +
       "大衆向け度が高いほど、一般客に注文されやすくなります。";
   }
@@ -860,7 +863,7 @@ function startDishChoice(existing, result) {
       newValue: getDishProfit(result.dish) + " G",
     },
     {
-      label: "速さ・量・温度・大衆向け度",
+      label: "量・温度・大衆向け度・価格帯",
       oldValue: dishParamsToText(existing),
       newValue: dishParamsToText(result.dish),
     },
