@@ -300,8 +300,10 @@ function getReactionToneText(kind, tone, fallback) {
 // 構成は短く：「料理の一言 → 酒は「○○」を頼んだ。→（好物なら）大のお気に入りのようだ。」
 // 好物だったときの言い回しは、冒険者の性格の口調で変わる。
 // 機嫌を匂わせる文（「話してくれそうだ」系）は入れない（機嫌の計算自体は別にある）。
-// served：{ dishName, drinkName, fallbackDrinkName }（注文した料理・酒の名前と、
-//   出ている酒が出なかったときの代わりの飲み物の名前。無いものは null）
+// served：{ dishName, dishUnavailable, drinkName, fallbackDrinkName }
+//   dishName は出した料理の名前（拒否された場合も入る）。
+//   dishUnavailable は、注文条件に合う料理が無く出せなかった場合に true。
+//   fallbackDrinkName は、出ている酒が出なかったときの代わりの飲み物の名前
 function buildReactionLine(evaluation, adventurer, served) {
   const tone = adventurer ? getPersonalityTone(adventurer) : null;
   const dishName = served && served.dishName ? served.dishName : null;
@@ -311,6 +313,7 @@ function buildReactionLine(evaluation, adventurer, served) {
   const fallbackPart = fallbackDrinkName
     ? fallbackDrinkName + "を渋々飲んでいる。"
     : "";
+  const dishUnavailable = !!(served && served.dishUnavailable);
 
   if (!evaluation.ordered) {
     if (evaluation.dishRarityBlocked) {
@@ -325,6 +328,13 @@ function buildReactionLine(evaluation, adventurer, served) {
         "は料理の「" +
         evaluation.dishTagHate +
         "」な味が苦手なようで、酒も口に合わなかったようだ。" +
+        fallbackPart
+      );
+    }
+
+    if (dishUnavailable) {
+      return (
+        "は注文に合う料理が無く、料理は食べられなかった。酒も口に合わなかったようだ。" +
         fallbackPart
       );
     }
@@ -366,6 +376,10 @@ function buildReactionLine(evaluation, adventurer, served) {
     } else {
       parts.push("料理を注文した");
     }
+  } else if (dishUnavailable) {
+    parts.push("注文に合う料理が無く、料理は食べられなかった");
+  } else if (dishName) {
+    parts.push("料理は「" + dishName + "」が出されたが、口に合わなかったようだ");
   } else {
     parts.push("料理には惹かれなかったようだ");
   }

@@ -4,7 +4,7 @@
 // セーブデータは1つにまとめて保存する（state）：
 //   player      ：日数、所持金、評判（借金は廃止した。2026-12-07 の簡素化）
 //   expansionStage：増築の段階（0が初期状態。段階ごとの内容は config.js の
-//                  EXPANSION_STAGES。出せる料理・酒の種類数と一般客のキャパが決まる）
+//                  EXPANSION_STAGES。本日のおすすめ料理・出せる酒の種類数と一般客のキャパが決まる）
 //   items       ：食材・調味料・酒ごとの { unlocked（解禁）, owned（所持） }
 //                  酒は「種類を持っているか」だけで管理する（瓶・在庫は廃止）
 //   dishes      ：作った料理
@@ -847,6 +847,12 @@ function loadGeneratedDishesFromState() {
             return typeof tag === "string";
           })
         : [],
+      // 新パラメータ（速さ・量・温度・大衆向け度）。旧セーブには無いので、
+      // その場合は undefined のままにして、normalizeDish でランダム付与する
+      speed: Number.isInteger(d.speed) ? d.speed : undefined,
+      quantity: Number.isInteger(d.quantity) ? d.quantity : undefined,
+      temperature: Number.isInteger(d.temperature) ? d.temperature : undefined,
+      popularity: Number.isInteger(d.popularity) ? d.popularity : undefined,
     });
     ownedDishIds.push(d.id);
 
@@ -883,6 +889,8 @@ function saveGame() {
       return d.generated && ownedDishIds.includes(d.id);
     })
     .map(function (d) {
+      // 新パラメータが未付与の料理（旧セーブ由来）には、保存前に付与しておく
+      if (typeof normalizeDish === "function") normalizeDish(d);
       return {
         id: d.id,
         name: d.name,
@@ -895,6 +903,12 @@ function saveGame() {
         rarity: typeof d.rarity === "number" ? d.rarity : undefined,
         profit: typeof d.profit === "number" ? d.profit : undefined,
         tags: Array.isArray(d.tags) ? d.tags.slice() : [],
+        speed: Number.isInteger(d.speed) ? d.speed : undefined,
+        quantity: Number.isInteger(d.quantity) ? d.quantity : undefined,
+        temperature: Number.isInteger(d.temperature)
+          ? d.temperature
+          : undefined,
+        popularity: Number.isInteger(d.popularity) ? d.popularity : undefined,
       };
     });
 

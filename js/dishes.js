@@ -195,7 +195,50 @@ function normalizeDish(dish) {
   if (!Array.isArray(dish.tags)) {
     dish.tags = [];
   }
+  // 新パラメータ（速さ・量・温度・大衆向け度。各1〜3）。
+  // 値が無い・範囲外の料理（旧セーブの生成料理など）には、
+  // ここでランダムに付与する。生成料理は次回の保存でセーブにも残る
+  DISH_PARAM_KEYS.forEach(function (key) {
+    if (!Number.isInteger(dish[key]) || dish[key] < 1 || dish[key] > 3) {
+      // 大衆向け度だけは、レアリティと反比例の傾向で抽選する
+      dish[key] =
+        key === "popularity"
+          ? rollDishPopularity(dish.rarity)
+          : rollDishParam();
+    }
+  });
   return dish;
+}
+
+// 料理の新パラメータ1つをランダムに決める（1〜3。調理法などからは導出しない）
+function rollDishParam() {
+  return 1 + Math.floor(Math.random() * 3);
+}
+
+// 大衆向け度を、レアリティと反比例の傾向で抽選する（1〜3）
+// 重みは config.js の POPULARITY_WEIGHTS_BY_RARITY【仮置き】
+// （価格はレアリティ由来なので、レアリティ基準で足りる）
+function rollDishPopularity(rarity) {
+  const weights =
+    POPULARITY_WEIGHTS_BY_RARITY[clampRarity(rarity)] || [1, 1, 1];
+  const total = weights.reduce(function (sum, w) {
+    return sum + w;
+  }, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return i + 1;
+  }
+  return weights.length;
+}
+
+// 料理の新パラメータを、簡潔な1行の文字列にする
+// 例：「速さ2・量3・温度3・大衆向け度1」
+function dishParamsToText(dish) {
+  normalizeDish(dish);
+  return DISH_PARAM_KEYS.map(function (key) {
+    return dishParamLabels[key] + dish[key];
+  }).join("・");
 }
 
 function getDishRarity(dish) {
@@ -314,6 +357,16 @@ function generateDish(ingredient, seasoning) {
 
   dish.tags = rollDishTags(ingredient, seasoning);
 
+  // 新パラメータ（速さ・量・温度・大衆向け度）はランダムに決める
+  // （精緻な料理でも作り置きで速く出せる、という扱い。
+  //   大衆向け度だけはレアリティと反比例の傾向で抽選する）
+  DISH_PARAM_KEYS.forEach(function (key) {
+    dish[key] =
+      key === "popularity"
+        ? rollDishPopularity(dish.rarity)
+        : rollDishParam();
+  });
+
   return {
     dish: dish,
     fixedFields: fixedFields,
@@ -342,8 +395,8 @@ function addGeneratedDish(dish) {
   renderOwnedDishList();
 
   // 店主への依頼は、料理を作っただけでは達成にならない。
-  // その料理を「今日出す料理」として選んで営業を始めた日に達成になる
-  // （tavern.js の openTavern で判定する）。
+  // その料理が本日のおすすめとして出された日（tavern.js の openTavern）か、
+  // 冒険者に出されて食べられた日（serveDishDecision）に達成になる。
 }
 
 // 特殊タグの一覧を比べる（並び順は見ない）
@@ -359,13 +412,19 @@ function dishTagsEqual(a, b) {
   );
 }
 
-// 2つの料理の、4つの項目＋レア度・利益がすべて同じか
+// 2つの料理の、4つの項目＋新パラメータ＋レア度・利益がすべて同じか
 function dishValuesEqual(a, b) {
   const fieldsEqual = Object.keys(dishFieldLabels).every(function (field) {
     return a[field] === b[field];
   });
+  normalizeDish(a);
+  normalizeDish(b);
+  const paramsEqual = DISH_PARAM_KEYS.every(function (key) {
+    return a[key] === b[key];
+  });
   return (
     fieldsEqual &&
+    paramsEqual &&
     getDishRarity(a) === getDishRarity(b) &&
     getDishProfit(a) === getDishProfit(b) &&
     dishTagsEqual(a, b)
@@ -527,7 +586,9 @@ function renderDishSelect() {
   const note = document.getElementById("dishSelectNote");
   if (note) {
     note.textContent =
-      "出す料理は、持っている料理から最大で" + slots + "種類まで選べます。";
+      "本日のおすすめ（一般客向け）は、持っている料理から最大で" +
+      slots +
+      "種類まで選べます。大衆向け度が高いほど、一般客に注文されやすくなります。";
   }
 
   const box = document.getElementById("dishSelectBox");
@@ -563,7 +624,9 @@ function renderDishSelect() {
           getDishRarity(dish) +
           "・利益" +
           getDishProfit(dish) +
-          " G）";
+          " G・大衆向け度" +
+          dish.popularity +
+          "）";
         // 他の枠で選択中の料理は選べないようにする（この枠で選択中のものは除く）
         if (
           selectedDishIds.includes(dish.id) &&
@@ -622,6 +685,8 @@ function dishToText(dish) {
     "\n" +
     "レア度：" +
     getDishRarity(dish) +
+    "\n" +
+    dishParamsToText(dish) +
     (Array.isArray(dish.tags) && dish.tags.length > 0
       ? "\n" + "特殊タグ：" + dish.tags.join("、")
       : "") +
@@ -673,7 +738,9 @@ function renderOwnedDishList() {
               getDishRarity(d) +
               "・利益" +
               getDishProfit(d) +
-              " G）"
+              " G・" +
+              dishParamsToText(d) +
+              "）"
             );
           })
           .join("\n")
@@ -710,6 +777,7 @@ function showCookResult(dish, fixedFields, headline) {
   });
 
   lines.push("レア度：" + getDishRarity(dish));
+  lines.push(dishParamsToText(dish));
   if (Array.isArray(dish.tags) && dish.tags.length > 0) {
     lines.push("特殊タグ：" + dish.tags.join("、"));
   }
@@ -784,6 +852,11 @@ function startDishChoice(existing, result) {
       label: "利益",
       oldValue: getDishProfit(existing) + " G",
       newValue: getDishProfit(result.dish) + " G",
+    },
+    {
+      label: "速さ・量・温度・大衆向け度",
+      oldValue: dishParamsToText(existing),
+      newValue: dishParamsToText(result.dish),
     },
     {
       label: "特殊タグ",
@@ -942,7 +1015,7 @@ function cookDish() {
         dish.name +
         "」と同じ料理ができた。（増えなかった）",
     );
-    // 店主への依頼は生成では達成にならない（出した日に達成）ので、ここでは何もしない
+    // 店主への依頼は生成では達成にならない（出された日に達成）ので、ここでは何もしない
     updateCookingControls();
     return;
   }
