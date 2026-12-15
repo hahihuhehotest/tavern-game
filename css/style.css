@@ -653,10 +653,41 @@ label {
   padding: 4px 6px;
   font-size: 14px;
 }
-/* 列が多いので、狭い画面では表だけ横スクロールさせる */
+/* 選択済み料理の簡潔な表示（営業準備画面の普段の姿） */
+.dish-selected-list {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+}
+.dish-selected-list li {
+  border: 1px solid #5a3d1e;
+  background: rgba(232, 163, 61, 0.12);
+  border-radius: 4px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+.dish-selected-name {
+  display: block;
+  font-weight: bold;
+  color: var(--heading);
+}
+.dish-selected-detail {
+  display: block;
+  font-size: 12px;
+  color: var(--muted, #bfa77f);
+}
+.dish-selected-none {
+  color: var(--muted, #bfa77f);
+  margin: 4px 0 8px;
+}
+/* 列・行が多いので、表の領域だけ縦横スクロールさせる */
 .dish-table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 60vh;
   -webkit-overflow-scrolling: touch;
+  border: 1px solid #5a3d1e;
+  margin-bottom: 8px;
 }
 .dish-select-table {
   width: 100%;
@@ -676,6 +707,9 @@ label {
 .dish-select-table th {
   background: #3a2410;
   color: var(--heading);
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 .dish-select-table th.dish-sortable {
   cursor: pointer;
