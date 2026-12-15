@@ -171,7 +171,7 @@
       <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。</p>
       <div id="commerceRareSeasonings"></div>
 
-      <h3>少しレアな酒</h3>
+      <h3>少しレアな飲み物</h3>
       <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。</p>
       <div id="commerceRareDrinks"></div>
 
@@ -250,13 +250,13 @@
     <section id="preparationSection" hidden>
       <h2>営業準備</h2>
       <p>
-        本日のおすすめ料理（一般客向け）と、出す酒を決めましょう。冒険者は注文条件を出し、条件に合う料理を出してもらいます。
+        本日のおすすめ料理（一般客向け）と、出す飲み物を決めましょう。冒険者は注文条件を出し、条件に合う料理を出してもらいます。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
       <div id="roadEventScenesPrep" class="info-box" hidden></div>
       <p id="prepMessage" class="error" hidden></p>
 
-      <!-- ステップ1：本日のおすすめ料理の選択（決定するまで酒の選択は出さない。
+      <!-- ステップ1：本日のおすすめ料理の選択（決定するまで飲み物の選択は出さない。
            ステップの切り替えは tavern.js の setPrepStep が行う） -->
       <div id="prepStepDish">
         <h3>本日のおすすめ料理の選択（1 / 2）</h3>
@@ -268,19 +268,19 @@
         <button id="confirmDishButton" type="button">おすすめ料理を決定</button>
       </div>
 
-      <!-- ステップ2：酒の選択 -->
+      <!-- ステップ2：飲み物の選択 -->
       <div id="prepStepDrink" hidden>
-        <h3>酒の選択（2 / 2）</h3>
+        <h3>飲み物の選択（2 / 2）</h3>
         <p id="drinkSelectNote">
-          出す酒は、持っている種類から最大で1種類まで選べます。
+          出す飲み物は、持っている種類から最大で1種類まで選べます。
         </p>
         <div id="drinkSelectBox"></div>
-        <h4>持っている酒</h4>
+        <h4>持っている飲み物</h4>
         <div id="drinkDetail" class="info-box"></div>
         <button id="backToDishStepButton" type="button">
           おすすめ料理の選択に戻る
         </button>
-        <button id="confirmDrinkButton" type="button">酒を決定</button>
+        <button id="confirmDrinkButton" type="button">飲み物を決定</button>
       </div>
 
       <!-- 両方決めたあと：本日のメニューの確認と営業開始 -->
@@ -288,7 +288,7 @@
         <h3>本日のメニュー</h3>
         <div id="menuPreview" class="menu-box"></div>
         <button id="backToDrinkStepButton" type="button">
-          酒の選択に戻る
+          飲み物の選択に戻る
         </button>
         <button id="openTavernButton" type="button">
           このメニューで酒場を営業する
