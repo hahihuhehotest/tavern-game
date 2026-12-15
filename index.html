@@ -250,22 +250,22 @@
     <section id="preparationSection" hidden>
       <h2>営業準備</h2>
       <p>
-        今日のお客に出す料理と酒を決めましょう。冒険者は、選んだ中から好みのものを自分で頼みます。
+        本日のおすすめ料理（一般客向け）と、出す酒を決めましょう。冒険者は注文条件を出し、条件に合う料理を出してもらいます。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
       <div id="roadEventScenesPrep" class="info-box" hidden></div>
       <p id="prepMessage" class="error" hidden></p>
 
-      <!-- ステップ1：料理の選択（決定するまで酒の選択は出さない。
+      <!-- ステップ1：本日のおすすめ料理の選択（決定するまで酒の選択は出さない。
            ステップの切り替えは tavern.js の setPrepStep が行う） -->
       <div id="prepStepDish">
-        <h3>料理の選択（1 / 2）</h3>
+        <h3>本日のおすすめ料理の選択（1 / 2）</h3>
         <p id="dishSelectNote">
-          出す料理は、持っている料理から最大で1種類まで選べます。
+          本日のおすすめ（一般客向け）は、持っている料理から最大で1種類まで選べます。
         </p>
         <div id="dishSelectBox"></div>
         <div id="dishDetail" class="info-box"></div>
-        <button id="confirmDishButton" type="button">料理を決定</button>
+        <button id="confirmDishButton" type="button">おすすめ料理を決定</button>
       </div>
 
       <!-- ステップ2：酒の選択 -->
@@ -278,7 +278,7 @@
         <h4>持っている酒</h4>
         <div id="drinkDetail" class="info-box"></div>
         <button id="backToDishStepButton" type="button">
-          料理選択に戻る
+          おすすめ料理の選択に戻る
         </button>
         <button id="confirmDrinkButton" type="button">酒を決定</button>
       </div>
