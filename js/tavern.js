@@ -61,6 +61,13 @@ var todaysItemSales = {};
 // その日に来た一般客（冒険者以外）の人数
 var todaysGeneralCustomers = 0;
 
+// その日の一般客の注文件数（料理＋酒の品目数。日次評判②の判定用）
+var todaysGeneralOrderCount = 0;
+
+// その日の日次評判の精算結果（営業結果の表示用。保存しない）
+// { gain, reasons: [成立した条件の文], satisfactionAverage }。精算前は null
+var todaysDailyReputation = null;
+
 // 営業の締めのステップ（保存しない）
 //   null    ：営業中（冒険者への対応）
 //   "pair"  ：冒険者同士のイベント画面
@@ -77,6 +84,8 @@ var settledDayTotal = 0;
 function resetTodaysItemSales() {
   todaysItemSales = {};
   todaysGeneralCustomers = 0;
+  todaysGeneralOrderCount = 0;
+  todaysDailyReputation = null;
 }
 
 // 売れた品目を1件ぶん記録する
@@ -677,9 +686,15 @@ function orderConditionToPhrase(condition) {
   if (condition.kind === "pref") {
     if (condition.field === "main") return condition.value + "料理";
     if (condition.field === "richness") {
-      return condition.value === "普通"
-        ? "普通の味付けのやつ"
-        : condition.value + "したやつ";
+      // 濃さの値ごとに自然な言い方にする
+      // （「濃いめしたやつ」ではなく「濃いめのやつ」）
+      const richnessPhrases = {
+        こってり: "こってりしたやつ",
+        濃いめ: "濃いめのやつ",
+        普通: "普通の味付けのやつ",
+        あっさり: "あっさりしたやつ",
+      };
+      return richnessPhrases[condition.value] || condition.value + "のやつ";
     }
     if (condition.field === "cooking") return condition.value;
     return condition.value + "な料理";
@@ -2084,6 +2099,7 @@ function rollGeneralCustomerCount() {
 // （buildDaySummary / renderDaySummary）。
 function processGeneralCustomers() {
   todaysGeneralCustomers = rollGeneralCustomerCount();
+  todaysGeneralOrderCount = 0;
 
   const effect =
     typeof todaysGeneralOrderEffect !== "undefined"
@@ -2127,6 +2143,7 @@ function processGeneralCustomers() {
       todaysSales.dish += profit;
       todaysSales.total += profit;
       todaysSales.dishOrders++;
+      todaysGeneralOrderCount++;
       recordItemSale("dish", adoptedDish, profit);
     }
 
@@ -2139,6 +2156,7 @@ function processGeneralCustomers() {
         todaysSales.drink += profit;
         todaysSales.total += profit;
         todaysSales.drinkOrders++;
+        todaysGeneralOrderCount++;
         recordItemSale("drink", drink, profit);
       }
     }
@@ -2148,6 +2166,109 @@ function processGeneralCustomers() {
     updateStatus();
     if (typeof saveGame === "function") saveGame();
   }
+}
+
+// ===== 日次評判（2026-12-15）=====
+// 営業終了時の精算で、3条件をそれぞれ満たしたら評判+1（1日最大+3）。
+// 数値・条件の定義は config.js の「日次評判」の節を見ること。
+// 険悪な日でも半減はしない（一般客の注文減として②に反映される）。
+// 既存の評判源（クエスト達成・店主依頼・ペアイベント主効果等）とは別枠で、
+// ③はペアイベント主効果の評判+1とは別に加算される。
+
+// ① 来店した冒険者の満足度の平均を返す（来店者0人の日は null）
+// 冒険者ごとに（料理の評価平均＋酒の評価平均）÷2 を求め、来店者全員で平均する。
+// 料理を出せなかった冒険者は料理分0（拒否された場合は出した料理の評価平均）、
+// 酒を出していない場合は酒分0（注文しなかった場合も、出した酒の評価平均を使う）
+function getTodaysSatisfactionAverage() {
+  const visitors = Array.isArray(todaysVisitorIndexes)
+    ? todaysVisitorIndexes
+    : [];
+  if (visitors.length === 0) return null;
+
+  let sum = 0;
+  visitors.forEach(function (index) {
+    const stored = todaysDrinkOrders[index];
+    const evaluation = stored ? stored.evaluation : null;
+    const dishAverage =
+      stored && stored.dish && evaluation ? evaluation.dishAverage : 0;
+    const drinkAverage =
+      stored && stored.drink && evaluation ? evaluation.drinkAverage : 0;
+    sum += (dishAverage + drinkAverage) / 2;
+  });
+
+  return sum / visitors.length;
+}
+
+// 日次評判の3条件を判定し、結果を返す（評判への加算はしない）
+// 戻り値：{ gain, reasons, satisfactionAverage }
+function evaluateDailyReputation() {
+  const reasons = [];
+
+  // ① 冒険者の満足度平均がしきい値以上（来店者0人は不成立）
+  const satisfactionAverage = getTodaysSatisfactionAverage();
+  if (
+    satisfactionAverage !== null &&
+    satisfactionAverage >= DAILY_REPUTATION_SATISFACTION_THRESHOLD - 1e-9
+  ) {
+    reasons.push(
+      "冒険者の満足度が高かった（平均" +
+        satisfactionAverage.toFixed(2) +
+        "）",
+    );
+  }
+
+  // ② 一般客の注文件数が来客数の過半数を超えた（一般客0人は不成立）
+  if (
+    todaysGeneralCustomers > 0 &&
+    todaysGeneralOrderCount > todaysGeneralCustomers / 2
+  ) {
+    reasons.push(
+      "一般客がよく注文した（" +
+        todaysGeneralOrderCount +
+        "件／" +
+        todaysGeneralCustomers +
+        "人）",
+    );
+  }
+
+  // ③ 冒険者同士イベントが良イベントだった（和らいだ日は不成立）
+  if (
+    typeof todaysPairEventOutcome !== "undefined" &&
+    todaysPairEventOutcome === "good"
+  ) {
+    reasons.push("冒険者同士が意気投合した");
+  }
+
+  return {
+    gain: reasons.length,
+    reasons: reasons,
+    satisfactionAverage: satisfactionAverage,
+  };
+}
+
+// 日次評判を精算して評判に加算し、結果を todaysDailyReputation に控える
+// （営業結果の表示・記録・テロップ用）。精算結果を返す
+function settleDailyReputation() {
+  const result = evaluateDailyReputation();
+  todaysDailyReputation = result;
+
+  if (result.gain > 0) {
+    reputation += result.gain;
+    addLog(
+      day +
+        "日目：今日の営業で評判が上がった（評判 +" +
+        result.gain +
+        "）。内訳：" +
+        result.reasons.join("／") +
+        "。",
+    );
+    pushTelop("今日の営業で評判が上がった（評判 +" + result.gain + "）");
+    if (typeof saveGame === "function") saveGame();
+  } else {
+    addLog(day + "日目：今日の営業では評判は上がらなかった。");
+  }
+
+  return result;
 }
 
 // ===== 本日の営業結果 =====
@@ -2200,8 +2321,28 @@ function buildDaySummary() {
   if (orderEffectNote) {
     lines.push(orderEffectNote);
   }
+  const reputationLine = getDailyReputationSummaryLine();
+  if (reputationLine) {
+    lines.push(reputationLine);
+  }
 
   return lines.join("\n");
+}
+
+// 日次評判の精算結果を表す1行を返す（精算前は null）
+function getDailyReputationSummaryLine() {
+  if (!todaysDailyReputation) return null;
+
+  if (todaysDailyReputation.gain <= 0) {
+    return "今日の営業では評判は上がらなかった";
+  }
+
+  return (
+    "今日の営業で評判が上がった（+" +
+    todaysDailyReputation.gain +
+    "）：\n　" +
+    todaysDailyReputation.reasons.join("\n　")
+  );
 }
 
 // 一般客の注文への、冒険者同士の出来事の影響を表す注記を返す（影響が無い日は null）
@@ -2241,6 +2382,13 @@ function renderDaySummary(container) {
     const effectNote = document.createElement("p");
     effectNote.textContent = orderEffectNote;
     container.appendChild(effectNote);
+  }
+
+  const reputationLine = getDailyReputationSummaryLine();
+  if (reputationLine) {
+    const reputationNote = document.createElement("p");
+    reputationNote.textContent = reputationLine;
+    container.appendChild(reputationNote);
   }
 
   const table = document.createElement("table");
@@ -2373,6 +2521,9 @@ function showDayResult() {
 
     // 冒険者の対応が終わったら、一般客のぶんを精算する
     processGeneralCustomers();
+
+    // 日次評判を精算する（一般客の注文件数が確定してから）
+    settleDailyReputation();
 
     // 宣伝の効果の残り期間を1日ぶん減らす（市場の宣伝は今日の一般客に
     // 効かせたあと、広場の宣伝は今日の来客抽選に効かせたあと。morning.js）

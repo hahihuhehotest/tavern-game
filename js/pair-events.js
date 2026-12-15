@@ -44,6 +44,14 @@ var todaysPairEventFired = false;
 //   "double"：良い出来事で、料理・酒それぞれ2回判定する（2回とも当たれば2つ注文）
 var todaysGeneralOrderEffect = null;
 
+// その日の出来事の結果（日次評判③の判定用。保存しない）
+//   null      ：未発生／ペアが組めなかった
+//   "good"    ：良イベント（合計4以上）
+//   "normal"  ：挨拶のみ（合計2〜3）
+//   "bad"     ：険悪（合計1以下）
+//   "softened"：険悪になるはずが装飾品で和らいだ
+var todaysPairEventOutcome = null;
+
 // ===== 店主と冒険者の友好度 =====
 // state.adventurerFriendship に、冒険者IDごとに保存する（0〜100）。
 // 上がり方は config の「店主と冒険者の友好度の設定」を見ること（下がることはない）。
@@ -257,6 +265,7 @@ function setupTodaysPair() {
   todaysGeneralOrderEffect = null;
   todaysPairEventFired = false;
   todaysPairIndexes = null;
+  todaysPairEventOutcome = null;
 
   const visitors = Array.isArray(todaysVisitorIndexes)
     ? todaysVisitorIndexes
@@ -1499,6 +1508,16 @@ function runPairEvent(indexA, indexB, drawnDefs) {
       }
     }
   }
+
+  // その日の結果を控える（日次評判③：良イベントのときだけ成立。
+  // 和らいだ日は良イベントではないので不成立）
+  todaysPairEventOutcome = softened
+    ? "softened"
+    : total >= 4
+      ? "good"
+      : total >= 2
+        ? "normal"
+        : "bad";
 
   // 結果文：判明の旨を先に、効果の文をあとに並べる
   const resultLines = conversation.revealNote
