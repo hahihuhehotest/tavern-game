@@ -1352,5 +1352,145 @@
       "rawMaterial": "風の平野の薬草"
     },
     "price": 1000
+  },
+  {
+    "id": "drink_039_event",
+    "area": "中央",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 4,
+        "min": 80
+      }
+    ],
+    "text": "見晴らしの丘で大麦の原酒のもと麦を見つけた。持ち帰って醸造してもらうと、大麦の原酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_039",
+      "rawMaterial": "大麦の原酒のもと麦"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_040_event",
+    "area": "東",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 4,
+        "min": 80
+      }
+    ],
+    "text": "大樹の根元で麦芽の雫のもと麦を見つけた。持ち帰って醸造してもらうと、麦芽の雫が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_040",
+      "rawMaterial": "麦芽の雫のもと麦"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_048_event",
+    "area": "北",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "北",
+        "placeIndex": 4,
+        "min": 80
+      }
+    ],
+    "text": "静寂の雪原で原酒しぼりの酒米を見つけた。持ち帰って醸造してもらうと、原酒しぼりが店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_048",
+      "rawMaterial": "原酒しぼりの酒米"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_054_event",
+    "area": "東",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "東",
+        "placeIndex": 3,
+        "min": 80
+      }
+    ],
+    "text": "苔むした岩場で野苺を見つけた。持ち帰って醸造してもらうと、野苺酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_054",
+      "rawMaterial": "野苺"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_059_event",
+    "area": "南",
+    "placeIndex": 4,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南",
+        "placeIndex": 4,
+        "min": 80
+      }
+    ],
+    "text": "椰子の浜辺で樹上完熟の果実を見つけた。持ち帰って醸造してもらうと、樹上完熟酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_059",
+      "rawMaterial": "樹上完熟の果実"
+    },
+    "price": 1000
+  },
+  {
+    "id": "drink_066_event",
+    "area": "南西",
+    "placeIndex": 3,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "南西",
+        "placeIndex": 3,
+        "min": 80
+      }
+    ],
+    "text": "滝壺の淵で樹液を見つけた。持ち帰って醸造してもらうと、樹液酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_066",
+      "rawMaterial": "樹液"
+    },
+    "price": 600
+  },
+  {
+    "id": "drink_067_event",
+    "area": "中央",
+    "placeIndex": 5,
+    "conditions": [
+      {
+        "type": "placeSurvey",
+        "area": "中央",
+        "placeIndex": 5,
+        "min": 80
+      }
+    ],
+    "text": "雲の届く丘で草原の草花を見つけた。持ち帰って醸造してもらうと、草原の蒸留酒が店に並ぶようになった。",
+    "reward": {
+      "kind": "drink",
+      "id": "drink_067",
+      "rawMaterial": "草原の草花"
+    },
+    "price": 600
   }
 ]

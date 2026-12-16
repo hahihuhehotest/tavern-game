@@ -288,5 +288,81 @@
       "min": 60
     },
     "conditionText": "南東の情報度が60%以上"
+  },
+  {
+    "id": "drink_037",
+    "kind": "drink",
+    "name": "燻製麦酒",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "北東",
+      "min": 30
+    },
+    "conditionText": "北東の情報度が30%以上"
+  },
+  {
+    "id": "drink_038",
+    "kind": "drink",
+    "name": "麦の蒸留酒",
+    "price": 500,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "drink_045",
+    "kind": "drink",
+    "name": "古酒",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "中央",
+      "min": 30
+    },
+    "conditionText": "中央の情報度が30%以上"
+  },
+  {
+    "id": "drink_047",
+    "kind": "drink",
+    "name": "米焼酎",
+    "price": 500,
+    "condition": null,
+    "conditionText": ""
+  },
+  {
+    "id": "drink_056",
+    "kind": "drink",
+    "name": "赤葡萄酒",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南",
+      "min": 30
+    },
+    "conditionText": "南の情報度が30%以上"
+  },
+  {
+    "id": "drink_057",
+    "kind": "drink",
+    "name": "果実の蒸留酒",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南",
+      "min": 60
+    },
+    "conditionText": "南の情報度が60%以上"
+  },
+  {
+    "id": "drink_058",
+    "kind": "drink",
+    "name": "果実の蒸留酒",
+    "price": 500,
+    "condition": {
+      "type": "areaInfo",
+      "area": "南西",
+      "min": 30
+    },
+    "conditionText": "南西の情報度が30%以上"
   }
 ]

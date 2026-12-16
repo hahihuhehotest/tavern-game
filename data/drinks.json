@@ -3,10 +3,9 @@
     "id": "barley_ale",
     "name": "麦のエール",
     "type": "麦",
-    "alcohol": "普通",
-    "smell": "軽快",
-    "mouthfeel": "キレ",
+    "alcohol": 3,
     "rarity": 2,
+    "popularity": 3,
     "cost": 100,
     "profit": 15,
     "description": "泡立ちよく、すっと喉を通る定番の麦酒。料理の味を邪魔しない",
@@ -18,10 +17,9 @@
     "id": "forest_berry_wine",
     "name": "森の木苺酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "芳醇",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 4,
+    "popularity": 2,
     "cost": 300,
     "profit": 50,
     "description": "森で摘んだ木苺の甘酸っぱさが広がる、つややかな果実酒",
@@ -33,10 +31,9 @@
     "id": "mountain_spring_water",
     "name": "山の湧き水",
     "type": "その他",
-    "alcohol": "なし",
-    "smell": "繊細",
-    "mouthfeel": "ピュア",
+    "alcohol": 1,
     "rarity": 1,
+    "popularity": 3,
     "cost": 30,
     "profit": 5,
     "description": "山の岩間から汲んだ澄んだ水。ほのかな甘みで喉を潤す",
@@ -48,10 +45,9 @@
     "id": "rice_sake",
     "name": "米の清酒",
     "type": "米",
-    "alcohol": "普通",
-    "smell": "穏やか",
-    "mouthfeel": "コク",
+    "alcohol": 3,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "米の旨みを穏やかに引き出した清酒。後味に深いコクが残る",
@@ -65,10 +61,9 @@
     "id": "sun_honey_fruit_wine",
     "name": "太陽蜜の果実酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "芳醇",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 4,
+    "popularity": 1,
     "cost": 300,
     "profit": 50,
     "description": "太陽を浴びた果実と蜜の甘さが重なる、明るく芳醇な酒",
@@ -80,10 +75,9 @@
     "id": "stardust_spirit",
     "name": "星屑の蒸留酒",
     "type": "その他",
-    "alcohol": "高",
-    "smell": "芳醇",
-    "mouthfeel": "コク",
+    "alcohol": 5,
     "rarity": 5,
+    "popularity": 1,
     "cost": 500,
     "profit": 75,
     "description": "星明かりを閉じ込めたような煌めきと、重厚なコクを持つ蒸留酒",
@@ -95,10 +89,9 @@
     "id": "elder_hidden_sake",
     "name": "翁の秘蔵酒",
     "type": "米",
-    "alcohol": "高",
-    "smell": "穏やか",
-    "mouthfeel": "コク",
+    "alcohol": 5,
     "rarity": 5,
+    "popularity": 1,
     "cost": 500,
     "profit": 75,
     "description": "長年蔵で眠っていた秘蔵の米酒。穏やかな香りの奥に深いコクがある",
@@ -110,10 +103,9 @@
     "id": "drink_001",
     "name": "林檎酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "軽快",
-    "mouthfeel": "キレ",
+    "alcohol": 2,
     "rarity": 2,
+    "popularity": 2,
     "cost": 100,
     "profit": 15,
     "description": "林檎の爽やかな酸味と軽い甘さが楽しめる、飲みやすい酒",
@@ -125,10 +117,9 @@
     "id": "drink_002",
     "name": "薄麦酒",
     "type": "麦",
-    "alcohol": "低",
-    "smell": "軽快",
-    "mouthfeel": "キレ",
+    "alcohol": 2,
     "rarity": 1,
+    "popularity": 3,
     "cost": 30,
     "profit": 5,
     "description": "水のように軽く飲める薄い麦酒。喉の渇きにちょうどいい",
@@ -140,10 +131,9 @@
     "id": "drink_003",
     "name": "濁り酒",
     "type": "米",
-    "alcohol": "低",
-    "smell": "穏やか",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 2,
+    "popularity": 3,
     "cost": 100,
     "profit": 15,
     "description": "米の甘みがとろりと残る濁り酒。穏やかでつやのある口当たり",
@@ -155,10 +145,9 @@
     "id": "drink_004",
     "name": "木の実水",
     "type": "その他",
-    "alcohol": "なし",
-    "smell": "穏やか",
-    "mouthfeel": "ピュア",
+    "alcohol": 1,
     "rarity": 1,
+    "popularity": 3,
     "cost": 30,
     "profit": 5,
     "description": "木の実を浸した香ばしい水。酒が苦手な客にも出しやすい",
@@ -170,10 +159,9 @@
     "id": "drink_005",
     "name": "雪解け清酒",
     "type": "米",
-    "alcohol": "普通",
-    "smell": "繊細",
-    "mouthfeel": "ピュア",
+    "alcohol": 3,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "雪解け水で仕込んだ清酒。繊細な香りと澄んだ後味が涼やか",
@@ -187,10 +175,9 @@
     "id": "drink_006",
     "name": "湿地の濁り酒",
     "type": "米",
-    "alcohol": "低",
-    "smell": "穏やか",
-    "mouthfeel": "コク",
+    "alcohol": 2,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "湿地の米で醸した濁り酒。穏やかな香りの下にどっしりしたコク",
@@ -204,10 +191,9 @@
     "id": "drink_007",
     "name": "林の果実酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "芳醇",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 3,
+    "popularity": 1,
     "cost": 200,
     "profit": 30,
     "description": "林の果実をたっぷり使った酒。芳醇な甘さがつややかに広がる",
@@ -221,10 +207,9 @@
     "id": "drink_008",
     "name": "密林の麦酒",
     "type": "麦",
-    "alcohol": "普通",
-    "smell": "芳醇",
-    "mouthfeel": "コク",
+    "alcohol": 3,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "密林の香草が香る濃い麦酒。芳醇でコクのある飲み口",
@@ -238,10 +223,9 @@
     "id": "drink_009",
     "name": "噴煙エール",
     "type": "麦",
-    "alcohol": "高",
-    "smell": "芳醇",
-    "mouthfeel": "コク",
+    "alcohol": 4,
     "rarity": 4,
+    "popularity": 1,
     "cost": 300,
     "profit": 50,
     "description": "火山の熱を思わせる強いエール。芳醇な香りと重いコクが迫る",
@@ -253,10 +237,9 @@
     "id": "drink_010",
     "name": "雪稜の麦酒",
     "type": "麦",
-    "alcohol": "普通",
-    "smell": "軽快",
-    "mouthfeel": "キレ",
+    "alcohol": 3,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "雪稜の冷たい風のような麦酒。軽快な香りと鋭いキレがある",
@@ -268,10 +251,9 @@
     "id": "drink_011",
     "name": "氷河湖の清酒",
     "type": "米",
-    "alcohol": "普通",
-    "smell": "繊細",
-    "mouthfeel": "ピュア",
+    "alcohol": 3,
     "rarity": 4,
+    "popularity": 2,
     "cost": 300,
     "profit": 50,
     "description": "氷河湖の水で仕込んだ清酒。繊細で澄み切った味わい",
@@ -283,10 +265,9 @@
     "id": "drink_012",
     "name": "雪原の麦酒",
     "type": "麦",
-    "alcohol": "低",
-    "smell": "穏やか",
-    "mouthfeel": "コク",
+    "alcohol": 2,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "雪原の麦で醸した穏やかな麦酒。低めの度数でもコクはしっかり",
@@ -298,10 +279,9 @@
     "id": "drink_013",
     "name": "霜夜の蒸留酒",
     "type": "その他",
-    "alcohol": "高",
-    "smell": "繊細",
-    "mouthfeel": "ピュア",
+    "alcohol": 5,
     "rarity": 5,
+    "popularity": 1,
     "cost": 500,
     "profit": 75,
     "description": "霜の降りる夜に蒸留した酒。繊細な香りとは裏腹に度数は高い",
@@ -313,10 +293,9 @@
     "id": "drink_014",
     "name": "灰の麦酒",
     "type": "麦",
-    "alcohol": "普通",
-    "smell": "芳醇",
-    "mouthfeel": "コク",
+    "alcohol": 3,
     "rarity": 3,
+    "popularity": 1,
     "cost": 200,
     "profit": 30,
     "description": "灰で燻した麦の香ばしさが立つ麦酒。芳醇でコク深い",
@@ -328,10 +307,9 @@
     "id": "drink_015",
     "name": "温泉の米酒",
     "type": "米",
-    "alcohol": "低",
-    "smell": "穏やか",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 4,
+    "popularity": 2,
     "cost": 300,
     "profit": 50,
     "description": "温泉地の米で醸した酒。穏やかな甘みとつやのある口当たり",
@@ -343,10 +321,9 @@
     "id": "drink_016",
     "name": "毒霧の蒸留酒",
     "type": "その他",
-    "alcohol": "高",
-    "smell": "繊細",
-    "mouthfeel": "キレ",
+    "alcohol": 5,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "毒霧の名に反して澄んだ蒸留酒。繊細な香りの後に鋭いキレ",
@@ -358,10 +335,9 @@
     "id": "drink_017",
     "name": "葦原の果実酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "芳醇",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 4,
+    "popularity": 1,
     "cost": 300,
     "profit": 50,
     "description": "葦原の水辺で実る果実の酒。芳醇な甘さがつややかに残る",
@@ -373,10 +349,9 @@
     "id": "drink_018",
     "name": "花畑の蜂蜜酒",
     "type": "その他",
-    "alcohol": "低",
-    "smell": "芳醇",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 4,
+    "popularity": 1,
     "cost": 300,
     "profit": 50,
     "description": "花畑の蜜で醸した蜂蜜酒。花の香りとつややかな甘さがある",
@@ -388,10 +363,9 @@
     "id": "drink_019",
     "name": "朝露の果実酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "軽快",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "朝露を集めたように瑞々しい果実酒。軽快な甘酸っぱさ",
@@ -403,10 +377,9 @@
     "id": "drink_020",
     "name": "源流の清酒",
     "type": "米",
-    "alcohol": "普通",
-    "smell": "繊細",
-    "mouthfeel": "キレ",
+    "alcohol": 3,
     "rarity": 4,
+    "popularity": 2,
     "cost": 300,
     "profit": 50,
     "description": "源流の清らかな水で仕込んだ清酒。繊細な香りと鋭いキレ",
@@ -418,10 +391,9 @@
     "id": "drink_021",
     "name": "常夏の蜜酒",
     "type": "果実",
-    "alcohol": "普通",
-    "smell": "芳醇",
-    "mouthfeel": "コク",
+    "alcohol": 3,
     "rarity": 4,
+    "popularity": 2,
     "cost": 300,
     "profit": 50,
     "description": "常夏の果実と蜜を醸した酒。濃厚な甘さとコクが長く残る",
@@ -433,10 +405,9 @@
     "id": "drink_022",
     "name": "大空洞の蒸留酒",
     "type": "その他",
-    "alcohol": "高",
-    "smell": "芳醇",
-    "mouthfeel": "コク",
+    "alcohol": 5,
     "rarity": 5,
+    "popularity": 1,
     "cost": 500,
     "profit": 75,
     "description": "大空洞の奥で熟成した蒸留酒。芳醇で重厚なコクが深く沈む",
@@ -448,10 +419,9 @@
     "id": "drink_023",
     "name": "白砂の果実酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "軽快",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "白砂の浜で実る果実の酒。軽快な酸味とつやのある甘さ",
@@ -463,10 +433,9 @@
     "id": "drink_024",
     "name": "離れ小島の米酒",
     "type": "米",
-    "alcohol": "普通",
-    "smell": "穏やか",
-    "mouthfeel": "ピュア",
+    "alcohol": 3,
     "rarity": 4,
+    "popularity": 1,
     "cost": 300,
     "profit": 50,
     "description": "離れ小島の米で醸した清酒。穏やかで澄んだ味わい",
@@ -478,10 +447,9 @@
     "id": "drink_025",
     "name": "白波の麦酒",
     "type": "麦",
-    "alcohol": "普通",
-    "smell": "軽快",
-    "mouthfeel": "キレ",
+    "alcohol": 3,
     "rarity": 3,
+    "popularity": 1,
     "cost": 200,
     "profit": 30,
     "description": "白波のように泡立つ麦酒。軽快な香りとすっきりしたキレ",
@@ -493,10 +461,9 @@
     "id": "drink_026",
     "name": "珊瑚の果実酒",
     "type": "果実",
-    "alcohol": "低",
-    "smell": "芳醇",
-    "mouthfeel": "ツヤ",
+    "alcohol": 2,
     "rarity": 4,
+    "popularity": 1,
     "cost": 300,
     "profit": 50,
     "description": "珊瑚礁の島の果実で醸した酒。芳醇な甘さがつややかに広がる",
@@ -508,10 +475,9 @@
     "id": "drink_027",
     "name": "風の平野の蒸留酒",
     "type": "その他",
-    "alcohol": "普通",
-    "smell": "軽快",
-    "mouthfeel": "ピュア",
+    "alcohol": 3,
     "rarity": 4,
+    "popularity": 2,
     "cost": 300,
     "profit": 50,
     "description": "風の平野の草の香りを移した蒸留酒。軽快で澄んだ飲み口",
@@ -523,10 +489,9 @@
     "id": "drink_028",
     "name": "鬼火酒",
     "type": "米",
-    "alcohol": "高",
-    "smell": "芳醇",
-    "mouthfeel": "キレ",
+    "alcohol": 5,
     "rarity": 4,
+    "popularity": 2,
     "cost": 300,
     "profit": 50,
     "description": "火を吹くほど辛い酒",
@@ -538,10 +503,9 @@
     "id": "drink_029",
     "name": "狂犬エール",
     "type": "麦",
-    "alcohol": "高",
-    "smell": "軽快",
-    "mouthfeel": "キレ",
+    "alcohol": 4,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "泡が牙を剥くように弾け、喉の奥で唸るような苦みが暴れる酒",
@@ -553,10 +517,9 @@
     "id": "drink_030",
     "name": "血実酒",
     "type": "果実",
-    "alcohol": "高",
-    "smell": "芳醇",
-    "mouthfeel": "コク",
+    "alcohol": 4,
     "rarity": 4,
+    "popularity": 1,
     "cost": 300,
     "profit": 50,
     "description": "熟れすぎて黒ずんだ果実の酒。甘い香りの下に、生臭い余韻が潜む",
@@ -568,15 +531,934 @@
     "id": "drink_031",
     "name": "蟲蜜の蒸留酒",
     "type": "その他",
-    "alcohol": "高",
-    "smell": "繊細",
-    "mouthfeel": "ピュア",
+    "alcohol": 5,
     "rarity": 3,
+    "popularity": 2,
     "cost": 200,
     "profit": 30,
     "description": "得体の知れない蜜を蒸留した酒。澄んでいるのに、飲むと耳鳴りがする",
     "acquisition": {
       "route": "backAlley"
+    }
+  },
+  {
+    "id": "drink_032",
+    "name": "香ばし麦茶",
+    "type": "麦",
+    "alcohol": 1,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "麦を香ばしく煎じた、すっきりした麦茶。食事のお供に",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_033",
+    "name": "朝麦酒",
+    "type": "麦",
+    "alcohol": 2,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "朝の畑仕事のあとに飲む、軽い口当たりの麦酒",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_034",
+    "name": "農夫の麦酒",
+    "type": "麦",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 15,
+    "description": "農家で造られる素朴な麦酒。麦の甘みがほのかに残る",
+    "acquisition": {
+      "route": "market",
+      "area": "中央",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_035",
+    "name": "麦蜜酒",
+    "type": "麦",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "麦芽の蜜のような甘さが楽しめる、低めの度数の麦酒",
+    "acquisition": {
+      "route": "market",
+      "area": "南東",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_036",
+    "name": "黒麦酒",
+    "type": "麦",
+    "alcohol": 3,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "深く焙煎した麦の香ばしさと苦みが効いた黒い麦酒",
+    "acquisition": {
+      "route": "market",
+      "area": "北",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_037",
+    "name": "燻製麦酒",
+    "type": "麦",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "燻した麦芽の香りが個性的な、通好みの麦酒",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_038",
+    "name": "麦の蒸留酒",
+    "type": "麦",
+    "alcohol": 4,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "麦を蒸留した、きりっと強い香りの酒",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_039",
+    "name": "大麦の原酒",
+    "type": "麦",
+    "alcohol": 5,
+    "rarity": 4,
+    "popularity": 1,
+    "cost": 300,
+    "profit": 50,
+    "description": "割らずに飲む大麦の原酒。濃厚で力強い味わい",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_040",
+    "name": "麦芽の雫",
+    "type": "麦",
+    "alcohol": 2,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "麦芽の甘みを凝縮した、まろやかな低度数の酒",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_041",
+    "name": "甘酒",
+    "type": "米",
+    "alcohol": 1,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "米の甘みがやさしい、温かくても冷たくてもおいしい甘酒",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_042",
+    "name": "玄米酒",
+    "type": "米",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "玄米の香ばしさが残る、素朴な味わいの米酒",
+    "acquisition": {
+      "route": "market",
+      "area": "中央",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_043",
+    "name": "新米の新酒",
+    "type": "米",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 15,
+    "description": "新米で仕込んだ、みずみずしく軽やかな新酒",
+    "acquisition": {
+      "route": "market",
+      "area": "東",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_044",
+    "name": "棚田の清酒",
+    "type": "米",
+    "alcohol": 3,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "棚田の米と清らかな水で醸した、すっきりした清酒",
+    "acquisition": {
+      "route": "market",
+      "area": "西",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_045",
+    "name": "古酒",
+    "type": "米",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 1,
+    "cost": 200,
+    "profit": 30,
+    "description": "長く寝かせて琥珀色になった、深みのある古酒",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_046",
+    "name": "辛口清酒",
+    "type": "米",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "きりっと辛口で、料理の味を引き立てる清酒",
+    "acquisition": {
+      "route": "market",
+      "area": "北",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "drink_047",
+    "name": "米焼酎",
+    "type": "米",
+    "alcohol": 4,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "米の旨みを残した、すっきり強い焼酎",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_048",
+    "name": "原酒しぼり",
+    "type": "米",
+    "alcohol": 5,
+    "rarity": 4,
+    "popularity": 1,
+    "cost": 300,
+    "profit": 50,
+    "description": "しぼりたての原酒そのまま。濃く力強い米の味",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_049",
+    "name": "米の雫",
+    "type": "米",
+    "alcohol": 2,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "米の甘みだけを集めたような、軽くて飲みやすい酒",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_050",
+    "name": "葡萄の雫",
+    "type": "果実",
+    "alcohol": 1,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "葡萄の果汁そのままの、甘酸っぱいノンアルコール",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_051",
+    "name": "林檎の雫",
+    "type": "果実",
+    "alcohol": 1,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "林檎を絞っただけの、爽やかな甘さの雫",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_052",
+    "name": "桃酒",
+    "type": "果実",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 15,
+    "description": "桃の甘い香りが広がる、やわらかな果実酒",
+    "acquisition": {
+      "route": "market",
+      "area": "南",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_053",
+    "name": "梨酒",
+    "type": "果実",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "梨のみずみずしさが楽しめる、軽やかな果実酒",
+    "acquisition": {
+      "route": "market",
+      "area": "東",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_054",
+    "name": "野苺酒",
+    "type": "果実",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "野に実る小さな苺を漬けた、甘酸っぱい果実酒",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_055",
+    "name": "葡萄酒",
+    "type": "果実",
+    "alcohol": 3,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "葡萄の旨みが素直に出た、定番の葡萄酒",
+    "acquisition": {
+      "route": "market",
+      "area": "中央",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_056",
+    "name": "白葡萄酒",
+    "type": "果実",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "白葡萄の爽やかな酸味が心地よい葡萄酒",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_057",
+    "name": "赤葡萄酒",
+    "type": "果実",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "赤葡萄の渋みと深みが楽しめる葡萄酒",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_058",
+    "name": "果実の蒸留酒",
+    "type": "果実",
+    "alcohol": 4,
+    "rarity": 3,
+    "popularity": 1,
+    "cost": 200,
+    "profit": 30,
+    "description": "果実の香りを凝縮した、強い蒸留酒",
+    "acquisition": {
+      "route": "commerce"
+    }
+  },
+  {
+    "id": "drink_059",
+    "name": "樹上完熟酒",
+    "type": "果実",
+    "alcohol": 4,
+    "rarity": 4,
+    "popularity": 1,
+    "cost": 300,
+    "profit": 50,
+    "description": "樹の上で完熟した果実だけで仕込んだ、濃密な酒",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_060",
+    "name": "香草水",
+    "type": "その他",
+    "alcohol": 1,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "香草を浸した清らかな水。口の中がすっとする",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_061",
+    "name": "蜂蜜水",
+    "type": "その他",
+    "alcohol": 1,
+    "rarity": 1,
+    "popularity": 3,
+    "cost": 30,
+    "profit": 5,
+    "description": "蜂蜜を溶かした、やさしい甘さの水",
+    "acquisition": {
+      "route": "market"
+    }
+  },
+  {
+    "id": "drink_062",
+    "name": "花茶",
+    "type": "その他",
+    "alcohol": 1,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "花の香りがふわりと広がる、華やかなお茶",
+    "acquisition": {
+      "route": "market",
+      "area": "南東",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "drink_063",
+    "name": "薬草酒",
+    "type": "その他",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "薬草を漬け込んだ、ほろ苦く体に良さそうな酒",
+    "acquisition": {
+      "route": "market",
+      "area": "西",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_064",
+    "name": "蜂蜜酒",
+    "type": "その他",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 15,
+    "description": "蜂蜜の甘さがまろやかな、飲みやすい蜜酒",
+    "acquisition": {
+      "route": "market",
+      "area": "中央",
+      "minInfo": 30
+    }
+  },
+  {
+    "id": "drink_065",
+    "name": "木の実酒",
+    "type": "その他",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "木の実の香ばしさが溶け込んだ、素朴な酒",
+    "acquisition": {
+      "route": "market",
+      "area": "東",
+      "minInfo": 60
+    }
+  },
+  {
+    "id": "drink_066",
+    "name": "樹液酒",
+    "type": "その他",
+    "alcohol": 2,
+    "rarity": 3,
+    "popularity": 1,
+    "cost": 200,
+    "profit": 30,
+    "description": "木の樹液を発酵させた、森の香りのする酒",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_067",
+    "name": "草原の蒸留酒",
+    "type": "その他",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 30,
+    "description": "草原の草花の香りを閉じ込めた蒸留酒",
+    "acquisition": {
+      "route": "event"
+    }
+  },
+  {
+    "id": "drink_068",
+    "name": "岩塩酒",
+    "type": "その他",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 1,
+    "cost": 200,
+    "profit": 30,
+    "description": "岩塩の塩気が妙に癖になる、怪しい酒",
+    "acquisition": {
+      "route": "backAlley"
+    }
+  },
+  {
+    "id": "drink_069",
+    "name": "根の蒸留酒",
+    "type": "その他",
+    "alcohol": 4,
+    "rarity": 2,
+    "popularity": 2,
+    "cost": 100,
+    "profit": 15,
+    "description": "土の香りのする根を蒸留した、力強い酒",
+    "acquisition": {
+      "route": "backAlley"
+    }
+  },
+  {
+    "id": "drink_deriv_001",
+    "name": "薄麦酒の一番搾り",
+    "type": "麦",
+    "alcohol": 2,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 8,
+    "description": "薄麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_002"
+    }
+  },
+  {
+    "id": "drink_deriv_002",
+    "name": "沈澱濁り酒",
+    "type": "米",
+    "alcohol": 2,
+    "rarity": 3,
+    "popularity": 3,
+    "cost": 200,
+    "profit": 23,
+    "description": "濁り酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_003"
+    }
+  },
+  {
+    "id": "drink_deriv_003",
+    "name": "麦のエール・樽熟成",
+    "type": "麦",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 3,
+    "cost": 200,
+    "profit": 23,
+    "description": "麦のエールをさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "barley_ale"
+    }
+  },
+  {
+    "id": "drink_deriv_004",
+    "name": "林檎酒の雫",
+    "type": "果実",
+    "alcohol": 2,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 23,
+    "description": "林檎酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_001"
+    }
+  },
+  {
+    "id": "drink_deriv_005",
+    "name": "米の清酒・原酒",
+    "type": "米",
+    "alcohol": 3,
+    "rarity": 4,
+    "popularity": 2,
+    "cost": 300,
+    "profit": 45,
+    "description": "米の清酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "rice_sake"
+    }
+  },
+  {
+    "id": "drink_deriv_006",
+    "name": "山の湧き水・源泉",
+    "type": "その他",
+    "alcohol": 1,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 8,
+    "description": "山の湧き水をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "mountain_spring_water"
+    }
+  },
+  {
+    "id": "drink_deriv_007",
+    "name": "木の実水・濃縮",
+    "type": "その他",
+    "alcohol": 1,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 8,
+    "description": "木の実水をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_004"
+    }
+  },
+  {
+    "id": "drink_deriv_008",
+    "name": "雪解け清酒・氷温熟成",
+    "type": "米",
+    "alcohol": 3,
+    "rarity": 4,
+    "popularity": 2,
+    "cost": 300,
+    "profit": 45,
+    "description": "雪解け清酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_005"
+    }
+  },
+  {
+    "id": "drink_deriv_009",
+    "name": "林の果実酒・完熟",
+    "type": "果実",
+    "alcohol": 2,
+    "rarity": 4,
+    "popularity": 1,
+    "cost": 300,
+    "profit": 45,
+    "description": "林の果実酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_007"
+    }
+  },
+  {
+    "id": "drink_deriv_010",
+    "name": "密林の麦酒・深緑",
+    "type": "麦",
+    "alcohol": 3,
+    "rarity": 4,
+    "popularity": 2,
+    "cost": 300,
+    "profit": 45,
+    "description": "密林の麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_008"
+    }
+  },
+  {
+    "id": "drink_deriv_011",
+    "name": "白波の麦酒・大波",
+    "type": "麦",
+    "alcohol": 3,
+    "rarity": 4,
+    "popularity": 1,
+    "cost": 300,
+    "profit": 45,
+    "description": "白波の麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_025"
+    }
+  },
+  {
+    "id": "drink_deriv_012",
+    "name": "朝露の果実酒・夜明け前",
+    "type": "果実",
+    "alcohol": 2,
+    "rarity": 4,
+    "popularity": 2,
+    "cost": 300,
+    "profit": 45,
+    "description": "朝露の果実酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_019"
+    }
+  },
+  {
+    "id": "drink_deriv_013",
+    "name": "源流の清酒・一滴",
+    "type": "米",
+    "alcohol": 3,
+    "rarity": 5,
+    "popularity": 2,
+    "cost": 500,
+    "profit": 75,
+    "description": "源流の清酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_020"
+    }
+  },
+  {
+    "id": "drink_deriv_014",
+    "name": "常夏の蜜酒・真夏",
+    "type": "果実",
+    "alcohol": 3,
+    "rarity": 5,
+    "popularity": 2,
+    "cost": 500,
+    "profit": 75,
+    "description": "常夏の蜜酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_021"
+    }
+  },
+  {
+    "id": "drink_deriv_015",
+    "name": "花畑の蜂蜜酒・女王蜂",
+    "type": "その他",
+    "alcohol": 2,
+    "rarity": 5,
+    "popularity": 1,
+    "cost": 500,
+    "profit": 75,
+    "description": "花畑の蜂蜜酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_018"
+    }
+  },
+  {
+    "id": "drink_deriv_016",
+    "name": "風の平野の蒸留酒・疾風",
+    "type": "その他",
+    "alcohol": 3,
+    "rarity": 5,
+    "popularity": 2,
+    "cost": 500,
+    "profit": 75,
+    "description": "風の平野の蒸留酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_027"
+    }
+  },
+  {
+    "id": "drink_deriv_017",
+    "name": "香ばし麦茶・深煎り",
+    "type": "麦",
+    "alcohol": 1,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 8,
+    "description": "香ばし麦茶をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_032"
+    }
+  },
+  {
+    "id": "drink_deriv_018",
+    "name": "甘酒・濃厚",
+    "type": "米",
+    "alcohol": 1,
+    "rarity": 2,
+    "popularity": 3,
+    "cost": 100,
+    "profit": 8,
+    "description": "甘酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_041"
+    }
+  },
+  {
+    "id": "drink_deriv_019",
+    "name": "黒麦酒・炭焼き",
+    "type": "麦",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 23,
+    "description": "黒麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_036"
+    }
+  },
+  {
+    "id": "drink_deriv_020",
+    "name": "桃酒・完熟",
+    "type": "果実",
+    "alcohol": 2,
+    "rarity": 3,
+    "popularity": 3,
+    "cost": 200,
+    "profit": 23,
+    "description": "桃酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_052"
+    }
+  },
+  {
+    "id": "drink_deriv_021",
+    "name": "葡萄酒・樽熟成",
+    "type": "果実",
+    "alcohol": 3,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 23,
+    "description": "葡萄酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_055"
+    }
+  },
+  {
+    "id": "drink_deriv_022",
+    "name": "蜂蜜酒・巣蜜",
+    "type": "その他",
+    "alcohol": 2,
+    "rarity": 3,
+    "popularity": 3,
+    "cost": 200,
+    "profit": 23,
+    "description": "蜂蜜酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_064"
+    }
+  },
+  {
+    "id": "drink_deriv_023",
+    "name": "薬草酒・秘伝",
+    "type": "その他",
+    "alcohol": 2,
+    "rarity": 3,
+    "popularity": 2,
+    "cost": 200,
+    "profit": 23,
+    "description": "薬草酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_063"
+    }
+  },
+  {
+    "id": "drink_deriv_024",
+    "name": "辛口清酒・鬼辛",
+    "type": "米",
+    "alcohol": 3,
+    "rarity": 4,
+    "popularity": 2,
+    "cost": 300,
+    "profit": 45,
+    "description": "辛口清酒をさらに磨き上げた一品。元の味わいが一段と深い",
+    "acquisition": {
+      "route": "derivative",
+      "baseId": "drink_046"
     }
   }
 ]
