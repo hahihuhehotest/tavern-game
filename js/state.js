@@ -8,8 +8,9 @@
 //   items       ：食材・調味料・飲み物ごとの { unlocked（解禁）, owned（所持） }
 //                  飲み物は「種類を持っているか」だけで管理する（瓶・在庫は廃止）
 //   dishes      ：作った料理
-//   questStock  ：届いている依頼の一覧（questCounter は依頼IDの連番、
-//                  questProcessedDay は、その日に依頼の追加・期限処理をしたかの記録）
+//   todaysQuests：その日に提示されている依頼の一覧（questCounter は依頼IDの連番、
+//                  questProcessedDay は、その日の依頼を提示した日の記録。
+//                  旧セーブの questStock（依頼の在庫）は読み捨てる）
 //   activeQuests：冒険者が受けて、進行中の依頼の一覧
 //   adventurerProgress：冒険者ごとの冒険の実績（今のランク、同ランクでの成功数、
 //                  成功・受諾の累計、帰還直後で来店しない日の記録）
@@ -167,7 +168,7 @@ function createNewState() {
     expansionStage: 0,
     items: items,
     dishes: { counter: 0, list: [] },
-    questStock: [],
+    todaysQuests: [],
     questCounter: 0,
     questProcessedDay: 0,
     adventureProcessedDay: 0,
@@ -306,17 +307,30 @@ function normalizeState(saved) {
     list: Array.isArray(savedDishes.list) ? savedDishes.list : [],
   };
 
-  // 依頼のストック（無い古いセーブでは空にする）
-  result.questStock = Array.isArray(s.questStock)
-    ? s.questStock.filter(isPlainObject)
+  // その日の依頼（無い古いセーブでは空にする）。
+  // 旧仕様の依頼の在庫（questStock）は、仕組みの作り替えに伴い読み捨てる
+  // （進行中の依頼は下でそのまま引き継ぐ）
+  result.todaysQuests = Array.isArray(s.todaysQuests)
+    ? s.todaysQuests.filter(isPlainObject)
+    : [];
+
+  // 進行中の依頼（無い古いセーブでは空にする）
+  result.activeQuests = Array.isArray(s.activeQuests)
+    ? s.activeQuests.filter(isPlainObject)
     : [];
 
   // 依頼IDの連番（壊れていたら、残っている依頼のIDから一番大きい番号を引き継ぐ）
   if (Number.isInteger(s.questCounter) && s.questCounter >= 0) {
     result.questCounter = s.questCounter;
   } else {
-    result.questCounter = result.questStock.reduce(function (max, q) {
-      const match = typeof q.id === "string" ? /^q(\d+)$/.exec(q.id) : null;
+    const remainingQuests = result.todaysQuests.concat(
+      result.activeQuests.map(function (active) {
+        return active.quest;
+      }),
+    );
+    result.questCounter = remainingQuests.reduce(function (max, q) {
+      const match =
+        q && typeof q.id === "string" ? /^q(\d+)$/.exec(q.id) : null;
       return match ? Math.max(max, Number(match[1])) : max;
     }, 0);
   }
@@ -326,16 +340,17 @@ function normalizeState(saved) {
       ? s.questProcessedDay
       : 0;
 
+  // 旧仕様（依頼の在庫）のセーブでは、その日の依頼がまだ提示されていないので、
+  // 次の営業準備で新しく提示されるよう、提示済みの記録を戻す
+  if (Array.isArray(s.questStock) && !Array.isArray(s.todaysQuests)) {
+    result.questProcessedDay = 0;
+  }
+
   // 冒険の進行処理をした日の記録（依頼の追加処理とは別に数える）
   result.adventureProcessedDay =
     Number.isInteger(s.adventureProcessedDay) && s.adventureProcessedDay >= 0
       ? s.adventureProcessedDay
       : 0;
-
-  // 進行中の依頼（無い古いセーブでは空にする）
-  result.activeQuests = Array.isArray(s.activeQuests)
-    ? s.activeQuests.filter(isPlainObject)
-    : [];
 
   // 依頼タグの改名（2026-12-08）：旧セーブに残っている旧タグ名を新タグ名に置き換える
   // （値の置換のみで、セーブの形式は変えない）
@@ -353,7 +368,7 @@ function normalizeState(saved) {
       });
     }
   };
-  result.questStock.forEach(renameQuestTags);
+  result.todaysQuests.forEach(renameQuestTags);
   result.activeQuests.forEach(function (active) {
     renameQuestTags(active.quest);
   });

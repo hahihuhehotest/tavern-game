@@ -1,6 +1,6 @@
 // ===== このファイルについて =====
 // 依頼（クエスト）の土台：依頼の生成、ランクと報酬の計算、
-// ストックの管理（追加・期限）、依頼一覧の表示、
+// その日の依頼の提示（在庫管理は廃止。2026-12-17）、依頼一覧の表示、
 // 冒険者への紹介と受諾判定、冒険の進行（日数経過・中間イベント・
 // 最終結果の判定と支払い、冒険者ランクの上昇）。
 
@@ -76,10 +76,11 @@ function questRandomInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
-// 依頼のストックを返す（state がまだ無いときは空）
-function getQuestStock() {
-  if (!state || !Array.isArray(state.questStock)) return [];
-  return state.questStock;
+// その日に提示されている依頼の一覧を返す（state がまだ無いときは空）
+// 受けられた依頼はこの一覧から消え、残りは翌日に新しい依頼へ入れ替わる
+function getTodaysQuests() {
+  if (!state || !Array.isArray(state.todaysQuests)) return [];
+  return state.todaysQuests;
 }
 
 // ===== 依頼ランクの算出 =====
@@ -285,7 +286,6 @@ function buildQuestOnce() {
     category: category,
     difficulty: pickRandom(["低", "普通", "高"]),
     durationTurns: questRandomInt(3, 8),
-    deadlineTurns: questRandomInt(3, 7),
     recommendedAbilities: buildRecommendedAbilities(),
     tags: {
       area: area,
@@ -324,64 +324,33 @@ function generateQuest() {
   return generateQuestWithRank("F");
 }
 
-// 今日新しく届く依頼を作る（まだストックに入れない）
-// 件数は評判が高いほど上限（QUEST_NEW_PER_TURN_MAX）に近づく：
-//   追加の1件ごとに、確率 min(1, 評判 / QUEST_NEW_CHANCE_DIVISOR) で成功したら +1 件（仮の目安）
-// ストックの空きが足りなければ、その分だけ少なく作る
+// その日に提示する依頼を作る（まだ state には入れない）
+// 件数は QUEST_DAILY_COUNT 件【仮置き】。うち QUEST_GUARANTEED_RANKS の
+// ランクの依頼を1件ずつ混ぜ、残りは通常の生成（ランク上限つき）で作る。
+// 並び順はシャッフルして、保証ぶんがいつも同じ位置に来ないようにする
 function generateDailyQuests() {
-  let count = QUEST_NEW_PER_TURN_MIN;
-
-  const chance = Math.min(1, Math.max(0, reputation / QUEST_NEW_CHANCE_DIVISOR));
-  for (let i = QUEST_NEW_PER_TURN_MIN; i < QUEST_NEW_PER_TURN_MAX; i++) {
-    if (Math.random() < chance) count++;
-  }
-
-  const space = Math.max(0, QUEST_STOCK_MAX - getQuestStock().length);
-  count = Math.min(count, space);
-
   const quests = [];
-  for (let i = 0; i < count; i++) {
-    quests.push(generateQuest());
-  }
-  return quests;
-}
 
-// 新しい依頼をストックに加え、届いたことを記録に残す。加えた依頼を返す
-function addDailyQuests() {
-  if (!state) return [];
-
-  const newQuests = generateDailyQuests();
-
-  newQuests.forEach(function (quest) {
-    state.questStock.push(quest);
-    addLog(
-      day +
-        "日目：新しい依頼「" +
-        quest.name +
-        "」（依頼人：" +
-        quest.client +
-        "、ランク" +
-        quest.rank +
-        "、報酬" +
-        quest.reward +
-        "G）が届いた。",
-    );
+  QUEST_GUARANTEED_RANKS.forEach(function (rank) {
+    if (quests.length < QUEST_DAILY_COUNT) {
+      quests.push(generateQuestWithRank(rank));
+    }
   });
 
-  if (newQuests.length > 0) {
-    saveGame();
+  while (quests.length < QUEST_DAILY_COUNT) {
+    quests.push(generateQuest());
   }
 
-  return newQuests;
+  return quests.sort(function () {
+    return Math.random() - 0.5;
+  });
 }
 
 // ===== 低ランクの依頼の保証 =====
 // 届く依頼のランクは偏りやすく、そのままだとランクの低い冒険者が
-// 受けられる依頼がほとんど無くなる。そこで、ストックには
-// QUEST_GUARANTEED_RANKS のランクの依頼を最低1件ずつ置いておく。
-// 保証ぶんはストック上限（QUEST_STOCK_MAX）の枠の外で、上限に達していても加える
-// （通常の追加は、generateDailyQuests の中で上限を守る）。
-// 期限切れや受諾で無くなったら、翌日の processDailyQuests で補充される。
+// 受けられる依頼がほとんど無くなる。そこで、その日の依頼
+// （QUEST_DAILY_COUNT 件）の中に QUEST_GUARANTEED_RANKS のランクの依頼を
+// 最低1件ずつ混ぜる（generateDailyQuests）。
 
 // 合計点が targetPoints（0 か 1）になるように狙って、依頼を1件作る
 // 点数になる要素（難易度・期間6ターン以上・推奨能力のランクB／C・対象タグの
@@ -436,7 +405,6 @@ function buildLowRankQuest(targetPoints) {
     category: category,
     difficulty: difficulty,
     durationTurns: durationTurns,
-    deadlineTurns: questRandomInt(3, 7),
     recommendedAbilities: recommendedAbilities,
     tags: {
       area: area,
@@ -488,88 +456,30 @@ function generateQuestWithRank(targetRank) {
   return quest;
 }
 
-// 保証対象のランクの依頼がストックに無ければ、1件ずつ補充する
-// 補充した依頼を返す（記録は通常の追加と同じ文にする）
-function ensureGuaranteedLowRankQuests() {
-  if (!state) return [];
-
-  const added = [];
-
-  QUEST_GUARANTEED_RANKS.forEach(function (rank) {
-    const exists = getQuestStock().some(function (quest) {
-      return quest.rank === rank;
-    });
-    if (exists) return;
-
-    const quest = generateQuestWithRank(rank);
-    state.questStock.push(quest);
-    added.push(quest);
-
-    addLog(
-      day +
-        "日目：新しい依頼「" +
-        quest.name +
-        "」（依頼人：" +
-        quest.client +
-        "、ランク" +
-        quest.rank +
-        "、報酬" +
-        quest.reward +
-        "G）が届いた。",
-    );
-  });
-
-  return added;
-}
-
-// ストックの依頼の期限を1ターン進める。期限切れの依頼は消える（ペナルティなし）
-// deadlineTurns が数値でない依頼（期限なし）は、そのまま残す
-function tickQuestDeadlines() {
-  if (!state || !Array.isArray(state.questStock)) return;
-
-  const remaining = [];
-
-  state.questStock.forEach(function (quest) {
-    if (typeof quest.deadlineTurns !== "number") {
-      remaining.push(quest);
-      return;
-    }
-
-    quest.deadlineTurns--;
-
-    if (quest.deadlineTurns <= 0) {
-      addLog(
-        day + "日目：依頼「" + quest.name + "」は、期限を過ぎたので消えた。",
-      );
-    } else {
-      remaining.push(quest);
-    }
-  });
-
-  state.questStock = remaining;
-}
-
-// 1日に1回だけ、依頼の期限処理と新しい依頼の追加を行う
+// 1日に1回だけ、その日の依頼を新しく提示する
 // 呼ぶタイミングは「朝の行動が終わって、営業準備へ進むとき」
-// （morning.js の morning()／finishMarket()／finishCommerce()、dishes.js の finishCooking()）
-// 先に期限を進めてから新しい依頼を足すので、届いたばかりの依頼の期限は減らない
+// （morning.js の morning()／finishMarket()／finishCommerce() など、dishes.js の finishCooking()）
+// 前日の依頼のうち受け手がいなかったものは、ここで消えて入れ替わる
 function processDailyQuests() {
   if (!state) return;
   if (state.questProcessedDay === day) return;
 
   state.questProcessedDay = day;
+  state.todaysQuests = generateDailyQuests();
 
-  tickQuestDeadlines();
-  const addedDaily = addDailyQuests();
-
-  // 低ランクの依頼の保証（ストック上限の枠の外で補充する）
-  const addedGuaranteed = ensureGuaranteedLowRankQuests();
-
-  // 新しい依頼が届いたら、テロップで知らせる
-  const addedCount = addedDaily.length + addedGuaranteed.length;
-  if (addedCount > 0) {
-    pushTelop("新しい依頼が" + addedCount + "件追加された");
-  }
+  addLog(
+    day +
+      "日目：今日の依頼が" +
+      state.todaysQuests.length +
+      "件届いた（" +
+      state.todaysQuests
+        .map(function (quest) {
+          return "「" + quest.name + "」ランク" + quest.rank;
+        })
+        .join("、") +
+      "）。",
+  );
+  pushTelop("今日の依頼が" + state.todaysQuests.length + "件届いた");
 
   saveGame();
 }
@@ -589,8 +499,6 @@ function questToText(quest) {
     quest.reward +
     "G／期間" +
     quest.durationTurns +
-    "ターン／あと" +
-    quest.deadlineTurns +
     "ターン）"
   );
 }
@@ -624,17 +532,21 @@ function formatQuestTags(quest) {
   return text || "―";
 }
 
-// 依頼ストックを、表として表示する（営業結果の表と同じ summary-table を使う）
-function renderQuestStock(container) {
+// その日の依頼を、表として表示する（営業結果の表と同じ summary-table を使う）
+function renderTodaysQuests(container) {
   if (!container) return;
 
   container.replaceChildren();
 
-  const stock = getQuestStock();
+  // その日の依頼は営業準備へ進むときに届くので、それまでは前日の分を出さない
+  const presented = state && state.questProcessedDay === day;
+  const quests = presented ? getTodaysQuests() : [];
 
-  if (stock.length === 0) {
+  if (quests.length === 0) {
     const empty = document.createElement("p");
-    empty.textContent = "現在、依頼はありません。";
+    empty.textContent = presented
+      ? "今日の依頼は、すべて受けられました。"
+      : "今日の依頼は、営業準備のときに届きます。";
     container.appendChild(empty);
     return;
   }
@@ -666,14 +578,13 @@ function renderQuestStock(container) {
       { text: "ランク" },
       { text: "報酬", num: true },
       { text: "期間", num: true },
-      { text: "期限", num: true },
       { text: "推奨能力" },
       { text: "タグ" },
     ],
     true,
   );
 
-  stock.forEach(function (quest) {
+  quests.forEach(function (quest) {
     addRow(
       [
         { text: quest.name },
@@ -681,13 +592,6 @@ function renderQuestStock(container) {
         { text: quest.rank },
         { text: String(quest.reward), num: true },
         { text: String(quest.durationTurns), num: true },
-        {
-          text:
-            typeof quest.deadlineTurns === "number"
-              ? String(quest.deadlineTurns)
-              : "期限なし",
-          num: true,
-        },
         { text: formatRecommendedAbilities(quest) },
         { text: formatQuestTags(quest) },
       ],
@@ -1085,7 +989,7 @@ function isAdventurerOnQuest(adventurerId) {
 // 戻り値：{ ok, accepted, impossible, message, result（受諾判定）, quest }
 // - ランク不足で受注できない依頼は「紹介できない」として返し、
 //   紹介回数（attempts）は数えない（選ぶ前に分かることなので）
-// - 受けた場合：ストックから消え、state.activeQuests に入る
+// - 受けた場合：その日の依頼一覧から消え、state.activeQuests に入る
 //   （冒険の進行は processActiveQuests() が担当する）
 // options（朝の広場から呼ぶときだけ使う。省略時は営業中の従来動作）：
 //   allowedPhases：紹介できるフェイズの一覧（既定は ["tavern"]）
@@ -1148,16 +1052,16 @@ function introduceQuest(adventurerIndex, questId, options) {
     };
   }
 
-  const stock = getQuestStock();
-  const stockIndex = stock.findIndex(function (quest) {
+  const todaysQuests = getTodaysQuests();
+  const questIndex = todaysQuests.findIndex(function (quest) {
     return quest.id === questId;
   });
 
-  if (stockIndex === -1) {
+  if (questIndex === -1) {
     return { ok: false, message: "その依頼は、もうありません。" };
   }
 
-  const quest = stock[stockIndex];
+  const quest = todaysQuests[questIndex];
   const result = calculateAcceptancePoints(adventurer, quest, mood);
 
   if (result.impossible) {
@@ -1183,7 +1087,7 @@ function introduceQuest(adventurerIndex, questId, options) {
   const breakdownText = formatAcceptanceBreakdown(result);
 
   if (result.accept) {
-    stock.splice(stockIndex, 1);
+    todaysQuests.splice(questIndex, 1);
 
     if (!Array.isArray(state.activeQuests)) state.activeQuests = [];
     state.activeQuests.push({
@@ -1287,7 +1191,7 @@ function introduceQuest(adventurerIndex, questId, options) {
 // ===== 冒険の進行（「⑬ 依頼の進行・道中イベント・報酬評価」）=====
 // 受けた依頼は、1日に1ターンずつ進む。処理のタイミングは依頼の追加と同じ
 // 「朝の行動が終わって、営業準備へ進むとき」で、順番は
-// 1. processDailyQuests()（依頼の期限・追加）
+// 1. processDailyQuests()（その日の依頼の提示）
 // 2. processActiveQuests()（冒険の進行）
 // の順に呼ぶ（morning.js／dishes.js の4か所）。
 // 進行中の冒険者は来店しない。結果が出た日も帰還直後として来店せず、

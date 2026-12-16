@@ -1567,7 +1567,7 @@ function showAdventurer(index) {
     nextButton.hidden = false;
   }
 
-  // 依頼の紹介エリア（ストックと、その冒険者の紹介状況を反映する）
+  // 依頼の紹介エリア（その日の依頼と、その冒険者の紹介状況を反映する）
   renderQuestIntro(index);
 
   // 情報交換エリア（今日すでに交換したかどうかを反映する）
@@ -1982,8 +1982,8 @@ function nextAdventurer(index) {
 }
 
 // 依頼の紹介エリアを表示する
-// 選択欄にはストックの依頼（名前・分類・ランク・報酬）を入れ、
-// 紹介できない状態（受け済み・冒険中・紹介の回数を使い切った・ストックなし・
+// 選択欄にはその日の依頼（名前・分類・ランク・報酬）を入れ、
+// 紹介できない状態（受け済み・冒険中・紹介の回数を使い切った・依頼なし・
 // 今日のやりとりを他で使った）ではボタンを押せなくする
 function renderQuestIntro(index) {
   const container = document.getElementById("questIntro" + index);
@@ -2001,15 +2001,15 @@ function renderQuestIntro(index) {
   const currentValue = select.value;
   select.replaceChildren();
 
-  const stock = getQuestStock();
+  const todaysQuests = getTodaysQuests();
 
-  if (stock.length === 0) {
+  if (todaysQuests.length === 0) {
     const option = document.createElement("option");
     option.value = "";
     option.textContent = "紹介できる依頼がありません";
     select.appendChild(option);
   } else {
-    stock.forEach(function (quest) {
+    todaysQuests.forEach(function (quest) {
       const option = document.createElement("option");
       option.value = quest.id;
       option.textContent =
@@ -2025,7 +2025,7 @@ function renderQuestIntro(index) {
     });
     if (
       currentValue &&
-      stock.some(function (quest) {
+      todaysQuests.some(function (quest) {
         return quest.id === currentValue;
       })
     ) {
@@ -2035,7 +2035,7 @@ function renderQuestIntro(index) {
 
   const introState = getIntroductionState(adventurer.id);
   button.disabled =
-    stock.length === 0 ||
+    todaysQuests.length === 0 ||
     introState.accepted ||
     introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS ||
     isAdventurerOnQuest(adventurer.id) ||
@@ -2044,7 +2044,7 @@ function renderQuestIntro(index) {
 
   // 今日のやりとりを使い終わった相手と、機嫌が悪い相手は、
   // 依頼の選択欄も選べなくする。
-  // 紹介が済んだ依頼はストックから消えて選択肢が作り直されるが、
+  // 紹介が済んだ依頼はその日の一覧から消えて選択肢が作り直されるが、
   // 結果文（紹介した依頼のもの）はそのまま残る
   select.disabled =
     hasUsedTodaysAction(adventurer.id) || isTodaysMoodBad(index);

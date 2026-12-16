@@ -78,8 +78,8 @@ function updateStatus() {
     renderMorningActions();
   }
 
-  // 依頼一覧（「依頼状況」のビューに出す）
-  renderQuestStock(document.getElementById("questStockMorning"));
+  // その日の依頼（「依頼状況」のビューに出す）
+  renderTodaysQuests(document.getElementById("questTodayMorning"));
 
   // 進行中の依頼（「依頼状況」のビューに出す）
   renderActiveQuests(document.getElementById("activeQuestsMorning"));
@@ -708,21 +708,21 @@ function showView(viewName) {
 }
 
 // ===== 依頼状況ビューのタブ切り替え =====
-// 所持依頼／進行中の依頼／店主への依頼を同時に出すと縦に長くなるので、
+// 今日の依頼／進行中の依頼／店主への依頼を同時に出すと縦に長くなるので、
 // タブで1つだけ出す（表示の切り替えだけ。内容の描画は updateStatus が
 // 各コンテナに対して常時行っている）。
 
-var questTab = "stock";
+var questTab = "today";
 
 const QUEST_TAB_PANELS = {
-  stock: "questPanelStock",
+  today: "questPanelToday",
   active: "questPanelActive",
   shop: "questPanelShop"
 };
 
 function showQuestTab(tabName) {
   if (!QUEST_TAB_PANELS[tabName]) {
-    tabName = "stock";
+    tabName = "today";
   }
   questTab = tabName;
 
