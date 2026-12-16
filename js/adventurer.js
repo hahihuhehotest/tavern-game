@@ -8,6 +8,117 @@ function getRating(adventurer, category, key, value) {
   return typeof rating === "number" ? rating : 3;
 }
 
+// ===== 飲み物の数値好み（2026-12-16 再設計）=====
+// 度数・香り・口当たりは「理想値」を持ち、理想値からの距離で評価する。
+// preferences.drink[key] には値ごとの評価点（距離から導出）を入れるので、
+// 平均計算や表示の汎用処理は従来どおり使える。理想値は評価5の値。
+
+// 理想値と実際の値の距離から評価点を返す【仮置き：差0→5、1→4、2→3、3以上→0】
+function drinkDistanceRating(ideal, value) {
+  const diff = Math.abs(ideal - value);
+  return DRINK_DISTANCE_RATINGS[Math.min(diff, DRINK_DISTANCE_RATINGS.length - 1)];
+}
+
+// 数値項目1つ分の、値ごとの評価点を作る
+function buildDrinkNumericRatings(key, ideal) {
+  const entry = {};
+  validDrinkValues[key].forEach(function (value) {
+    entry[value] = drinkDistanceRating(ideal, value);
+  });
+  return entry;
+}
+
+// 理想値を重み付きで抽選する（config の DRINK_IDEAL_WEIGHTS）
+function drawDrinkIdeal(key) {
+  const values = validDrinkValues[key];
+  const weights = DRINK_IDEAL_WEIGHTS[key] || values.map(function () { return 1; });
+  const total = weights.reduce(function (sum, w) { return sum + w; }, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < values.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return values[i];
+  }
+  return values[values.length - 1];
+}
+
+// その冒険者の数値項目の理想値（評価5の値）を返す。定まらなければ null
+function getDrinkIdeal(adventurer, key) {
+  const ratings =
+    adventurer && adventurer.preferences && adventurer.preferences.drink
+      ? adventurer.preferences.drink[key]
+      : null;
+  if (!ratings) return null;
+  let ideal = null;
+  validDrinkValues[key].forEach(function (value) {
+    if (ratings[value] === 5) ideal = value;
+  });
+  return ideal;
+}
+
+// 飲み物の好みを新方式（原料カテゴリ＋数値項目の理想値）にそろえる。
+// 旧方式（度数「なし/低/普通/高」・香り・口当たりのカテゴリ好み）の
+// セーブ／マスターでは、一番好きだった旧値から理想値を導く
+// （度数：なし1・低2・普通3・高4、香り：軽快1・繊細2・穏やか3・芳醇4、
+//   口当たり：ピュア1・キレ2・ツヤ3・コク4）。
+// すでに新方式ならそのまま。形が壊れていれば抽選で作り直す。
+function normalizeDrinkPreferences(adventurer) {
+  if (!adventurer || !adventurer.preferences) return adventurer;
+  if (!isPlainObject(adventurer.preferences.drink)) {
+    adventurer.preferences.drink = {};
+  }
+  const drink = adventurer.preferences.drink;
+
+  // 原料（カテゴリ好み）：全値に評価があればそのまま、無ければ作り直す
+  const typeOk =
+    isPlainObject(drink.type) &&
+    validDrinkValues.type.every(function (value) {
+      return VALID_RATINGS.includes(drink.type[value]);
+    });
+  if (!typeOk) {
+    const ratings = shuffledCopy([5, 4, 3, Math.random() < 0.5 ? -1 : -2]);
+    drink.type = {};
+    validDrinkValues.type.forEach(function (value, index) {
+      drink.type[value] = ratings[index];
+    });
+  }
+
+  const OLD_VALUE_TO_IDEAL = {
+    alcohol: { "なし": 1, "低": 2, "普通": 3, "高": 4 },
+    smell: { "軽快": 1, "繊細": 2, "穏やか": 3, "芳醇": 4 },
+    mouthfeel: { "ピュア": 1, "キレ": 2, "ツヤ": 3, "コク": 4 },
+  };
+
+  DRINK_NUMERIC_PREF_KEYS.forEach(function (key) {
+    const entry = isPlainObject(drink[key]) ? drink[key] : {};
+    // 新方式として整っているか（全値に数値評価があり、評価5がちょうど1つ）
+    const values = validDrinkValues[key];
+    const numericOk =
+      values.every(function (value) {
+        return typeof entry[value] === "number";
+      }) &&
+      values.filter(function (value) { return entry[value] === 5; }).length === 1;
+    if (numericOk) {
+      // 理想値から評価表を作り直して、距離評価と必ず一致させる
+      drink[key] = buildDrinkNumericRatings(key, getDrinkIdeal(adventurer, key));
+      return;
+    }
+    // 旧方式：一番好きだった旧値から理想値を導く
+    let ideal = null;
+    let bestRating = -Infinity;
+    Object.keys(OLD_VALUE_TO_IDEAL[key]).forEach(function (oldValue) {
+      const rating = entry[oldValue];
+      if (typeof rating === "number" && rating > bestRating) {
+        bestRating = rating;
+        ideal = OLD_VALUE_TO_IDEAL[key][oldValue];
+      }
+    });
+    if (ideal === null) ideal = drawDrinkIdeal(key);
+    drink[key] = buildDrinkNumericRatings(key, ideal);
+  });
+
+  return adventurer;
+}
+
 // 料理（または飲み物）の、各項目の評価点の平均を返す
 // item が無い（例：その日は飲み物を出していない）ときは 0
 function averageRating(adventurer, category, item) {
@@ -312,6 +423,8 @@ function buildReactionLine(evaluation, adventurer, served) {
     served && served.fallbackDrinkName ? served.fallbackDrinkName : null;
   const dishMissReason =
     served && served.dishMissReason ? served.dishMissReason : null;
+  const drinkMissReason =
+    served && served.drinkMissReason ? served.drinkMissReason : null;
 
   const dishOrdered = !!evaluation.dishOrdered;
   const drinkOrdered = !!(evaluation.drinkOrdered && drinkName);
@@ -366,7 +479,8 @@ function buildReactionLine(evaluation, adventurer, served) {
   if (dishOrdered) {
     let line = "は「" + (dishName || "料理") + "」を頼んだ";
     if (favoritePart) line += "。" + favoritePart;
-    if (fallbackPart) line += "が、" + fallbackPart;
+    if (drinkMissReason) line += "が、" + drinkMissReason;
+    else if (fallbackPart) line += "が、" + fallbackPart;
     else line += "が、飲み物は口に合わなかったようだ";
     return line + "。";
   }
@@ -380,7 +494,9 @@ function buildReactionLine(evaluation, adventurer, served) {
 
   // どちらも頼まなかった
   let line;
-  if (dishMissReason || evaluation.dishRarityBlocked || evaluation.dishTagHate) {
+  if (drinkMissReason) {
+    line = "は" + dishMiss + "。" + drinkMissReason;
+  } else if (dishMissReason || evaluation.dishRarityBlocked || evaluation.dishTagHate) {
     line = "は" + dishMiss + "し、飲み物も口に合わなかったようだ";
   } else {
     line = "は料理も飲み物も口に合わなかったようだ";
@@ -431,28 +547,12 @@ function getRevealableSpecialTags(adventurer, dish) {
 }
 
 // 飲み物の度数について、出した飲み物が「強すぎる(over)」か「物足りない(under)」かを返す
-// 冒険者が最も高く評価している値を基準にする（基準と同じ値なら null）
+// 理想度数より強ければ over、弱ければ under、同じなら null
 function getDrinkDirection(adventurer, key, served) {
-  const order = DRINK_ORDER[key];
-  const ratings = adventurer.preferences.drink[key];
-
-  let bestIndex = 0;
-  let bestRating = -Infinity;
-
-  order.forEach(function (value, i) {
-    if (ratings[value] > bestRating) {
-      bestRating = ratings[value];
-      bestIndex = i;
-    }
-  });
-
-  const servedIndex = order.indexOf(served);
-
-  if (servedIndex === bestIndex) {
-    return null;
-  }
-
-  return servedIndex > bestIndex ? "over" : "under";
+  const ideal = getDrinkIdeal(adventurer, key);
+  if (ideal === null || typeof served !== "number") return null;
+  if (served === ideal) return null;
+  return served > ideal ? "over" : "under";
 }
 
 // セリフを作る
@@ -580,6 +680,31 @@ function discoverPreference(adventurer, menu, evaluation) {
   const served = items[category][key];
   const rating = adventurer.preferences[category][key][served];
   const label = info.prefix + info.labels[key];
+
+  // 飲み物の数値項目は、値ごとの評価ではなく理想値そのものが判明する
+  // （理想値が分かれば全値の評価が分かるので、知識には全値分を入れる）
+  if (category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key)) {
+    const ideal = getDrinkIdeal(adventurer, key);
+    validDrinkValues[key].forEach(function (value) {
+      knowledge[adventurer.id][info.storeKey][key][value] =
+        adventurer.preferences.drink[key][value];
+    });
+    saveGame();
+
+    return {
+      category: category,
+      key: key,
+      text: buildHintText(
+        adventurer,
+        category,
+        key,
+        served,
+        rating,
+        orderedFlags[category],
+      ),
+      summary: label + "の理想は" + ideal + "だと分かった。",
+    };
+  }
 
   knowledge[adventurer.id][info.storeKey][key][served] = rating;
   saveGame();

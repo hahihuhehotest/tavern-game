@@ -34,12 +34,13 @@ let MORNING_BONUS_REPUTATION = 1;
 //   capacity：一般客の収容上限
 //   requiredReputation / cost：その段階へ増築するのに必要な評判と費用
 //     （段階0は初期状態なので、どちらも0）
+// 飲み物枠は2026-12-16の飲み物再設計で初期2枠→最終4枠に変更【仮置き】
 const EXPANSION_STAGES = [
-  { dishSlots: 2, drinkSlots: 1, capacity: 30, requiredReputation: 0, cost: 0 },
-  { dishSlots: 2, drinkSlots: 2, capacity: 45, requiredReputation: 100, cost: 2000 },
-  { dishSlots: 3, drinkSlots: 2, capacity: 70, requiredReputation: 250, cost: 5000 },
-  { dishSlots: 4, drinkSlots: 3, capacity: 100, requiredReputation: 450, cost: 12000 },
-  { dishSlots: 5, drinkSlots: 3, capacity: 100, requiredReputation: 700, cost: 25000 },
+  { dishSlots: 2, drinkSlots: 2, capacity: 30, requiredReputation: 0, cost: 0 },
+  { dishSlots: 2, drinkSlots: 3, capacity: 45, requiredReputation: 100, cost: 2000 },
+  { dishSlots: 3, drinkSlots: 3, capacity: 70, requiredReputation: 250, cost: 5000 },
+  { dishSlots: 4, drinkSlots: 4, capacity: 100, requiredReputation: 450, cost: 12000 },
+  { dishSlots: 5, drinkSlots: 4, capacity: 100, requiredReputation: 700, cost: 25000 },
 ];
 
 // 一般客の収容上限（キャパ）の一覧（増築の段階と対応させて、EXPANSION_STAGES から作る）
@@ -93,6 +94,8 @@ let INITIAL_OWNED_DISHES = "all";
 //             条件あり＝地域連動品）
 //   event   ：地域限定イベント（と商会④）でのみ入手（data/region-events.json）
 //   backAlley：裏路地でのみ購入（10の倍数日の朝。怪しい香辛料と飲み物）
+//   derivative：派生飲み物。元の飲み物（acquisition.baseId）を一定杯数
+//             提供すると商会で買えるようになる（2026-12-16 飲み物100種化）
 // 旧 commerceOnly / eventOnly の印は、読み込み時に route から導出する
 // （data-loader.js の normalizeAcquisition）
 
@@ -469,22 +472,23 @@ const GOSSIP_TOPIC_TEXTS = {
       "その他": "変わり種の飲み物"
     },
     alcohol: {
-      "高": "強い飲み物",
-      "普通": "ほどほどの強さの飲み物",
-      "低": "軽い飲み物",
-      "なし": "アルコールの入っていない飲み物"
+      1: "アルコールの入っていない飲み物",
+      2: "軽い飲み物",
+      3: "ほどほどの強さの飲み物",
+      4: "強い飲み物",
+      5: "とても強い飲み物"
     },
     smell: {
-      "芳醇": "芳醇な香りの飲み物",
-      "穏やか": "穏やかな香りの飲み物",
-      "軽快": "軽快な香りの飲み物",
-      "繊細": "繊細な香りの飲み物"
+      1: "香りの軽い飲み物",
+      2: "香りの控えめな飲み物",
+      3: "香りのしっかりした飲み物",
+      4: "香りの濃い飲み物"
     },
     mouthfeel: {
-      "キレ": "キレのある飲み物",
-      "コク": "コクのある飲み物",
-      "ツヤ": "ツヤのある口当たりの飲み物",
-      "ピュア": "ピュアな口当たりの飲み物"
+      1: "口当たりの軽い飲み物",
+      2: "口当たりのやわらかい飲み物",
+      3: "口当たりのしっかりした飲み物",
+      4: "口当たりの重い飲み物"
     }
   }
 };
@@ -530,12 +534,14 @@ const GOSSIP_PERSONALITY_TEXTS = {
 // ===== 好みの評価の設定 =====
 // 評価点（冒険者データ adventurers.json には、この数字を書く）
 // 大好き5、好き4、普通3、嫌い-1、大嫌い-2
-const VALID_RATINGS = [5, 4, 3, -1, -2];
+// 0 は飲み物の数値項目（度数・香り・口当たり）で理想値から3以上離れたときの評価
+const VALID_RATINGS = [5, 4, 3, 0, -1, -2];
 
 const RATING_LABELS = {
   "5": "大好き",
   "4": "好き",
   "3": "普通",
+  "0": "普通",
   "-1": "嫌い",
   "-2": "大嫌い"
 };
@@ -545,6 +551,7 @@ const RATING_TIERS = {
   "5": "love",
   "4": "like",
   "3": "neutral",
+  "0": "neutral",
   "-1": "dislike",
   "-2": "hate"
 };
@@ -717,10 +724,10 @@ const HINT_SUBJECTS = {
     style: "この料理のスタンス"
   },
   drink: {
-    type: "この種類の飲み物",
+    type: "この原料の飲み物",
     alcohol: "この度数",
-    smell: "この飲み物の香り",
-    mouthfeel: "この口当たり"
+    smell: "この香りの濃さ",
+    mouthfeel: "この口当たりの重さ"
   }
 };
 
@@ -752,10 +759,8 @@ const DRINK_DIRECTION_TEXTS = {
   }
 };
 
-// 飲み物の度数の順番（弱い→強い）。「強すぎる／物足りない」の判定に使う
-const DRINK_ORDER = {
-  alcohol: ["なし", "低", "普通", "高"]
-};
+// 飲み物の度数は1〜5の数値（2026-12-16 再設計）。「強すぎる／物足りない」は
+// 理想値との差で判定する（adventurer.js の getDrinkDirection）
 
 // ===== 冒険者の項目 =====
 // 能力の項目
@@ -837,20 +842,51 @@ const POPULARITY_WEIGHTS_BY_RARITY = {
   5: [7, 2, 1]
 };
 
-// 飲み物の値の一覧
-// type：種類、alcohol：アルコール度数、smell：香り、mouthfeel：口当たり
+// 飲み物の値の一覧（2026-12-16 再設計）
+// type：原料（カテゴリ好み）、alcohol：度数1〜5、
+// smell：香りの濃さ1〜4、mouthfeel：口当たりの重さ1〜4（数値項目は
+// 冒険者の理想値からの距離で評価する。adventurer.js 参照）
+// マスター固定は原料・度数・レア度・大衆向け度。香り・口当たり・温度は
+// 入手時にランダムで決まり、所持飲み物ごとに保存される（state.js）
 const validDrinkValues = {
   type: ["麦", "米", "果実", "その他"],
-  alcohol: ["高", "普通", "低", "なし"],
-  smell: ["芳醇", "穏やか", "軽快", "繊細"],
-  mouthfeel: ["キレ", "コク", "ツヤ", "ピュア"]
+  alcohol: [1, 2, 3, 4, 5],
+  smell: [1, 2, 3, 4],
+  mouthfeel: [1, 2, 3, 4]
 };
 
 const drinkFieldLabels = {
-  type: "種類",
-  alcohol: "アルコール度数",
+  type: "原料",
+  alcohol: "度数",
   smell: "香り",
   mouthfeel: "口当たり"
+};
+
+// 飲み物の数値好み項目（理想値を持つ項目）と、その理想値の抽選の重み【仮置き】
+// 度数は供給分布に寄せ、ノンアル派（理想1）が不利にならないようにする
+// （試算メモ drink-rework-sim-2026-12-16.md）
+const DRINK_NUMERIC_PREF_KEYS = ["alcohol", "smell", "mouthfeel"];
+const DRINK_IDEAL_WEIGHTS = {
+  alcohol: [10, 25, 30, 20, 15],
+  smell: [25, 25, 25, 25],
+  mouthfeel: [25, 25, 25, 25]
+};
+
+// 数値項目の距離→評価点【仮置き】（差0／1／2／3以上。和らげた数値）
+const DRINK_DISTANCE_RATINGS = [5, 4, 3, 0];
+
+// 飲み物の入手時ランダム項目の範囲（香り・口当たりは1〜4、温度は1〜3）
+const DRINK_INSTANCE_PARAM_RANGES = {
+  smell: [1, 4],
+  mouthfeel: [1, 4],
+  temperature: [1, 3]
+};
+
+const drinkParamLabels = {
+  alcohol: "度数",
+  temperature: "温度",
+  rarity: "レア度",
+  popularity: "大衆向け度"
 };
 
 // 好みの対象（料理と飲み物）
@@ -875,7 +911,7 @@ const PREF_CATEGORIES = {
     values: validDrinkValues,
     labels: drinkFieldLabels,
     tableLabels: {
-      type: "種類",
+      type: "原料",
       alcohol: "度数",
       smell: "香り",
       mouthfeel: "口当たり"
@@ -1249,6 +1285,47 @@ const DISH_PRICE_CUTOFF_CHEAP_CHANCE_BY_RANK = {
   B: 0.2,
   A: 0.2,
   S: 0.2
+};
+
+// 飲み物の足切り（2026-12-16 飲み物再設計）
+// 項目は度数・温度・レア度・大衆向け度の4つ。条件は
+//   度数：向きあり（「強いのがいい」は3以上、「弱いのがいい」は2以下）
+//   温度・大衆向け度：2以上、レア度：3以上
+// 項目数は料理より1段階遅らせる【仮置き】（日次評判①が落ちすぎないため）
+//   評判250未満0項目、250〜449で1項目、450以上で2項目
+const DRINK_CUTOFF_COUNT_BY_REPUTATION = [
+  { minReputation: 450, count: 2 },
+  { minReputation: 250, count: 1 },
+  { minReputation: 0, count: 0 }
+];
+
+const DRINK_CUTOFF_PARAM_KEYS = ["alcohol", "temperature", "rarity", "popularity"];
+
+// 度数の足切りが「弱いのがいい」（度数2以下）になる確率【仮置き】
+// 理想度数が低い冒険者ほど弱い方を望む形にする（理想1→0.9、理想5→0.1）
+const DRINK_ALCOHOL_CUTOFF_WEAK_CHANCE_BY_IDEAL = {
+  1: 0.9,
+  2: 0.75,
+  3: 0.5,
+  4: 0.25,
+  5: 0.1
+};
+
+// 派生飲み物（2026-12-16 飲み物100種化）
+// 元の飲み物を一定杯数提供すると商会で買えるようになる。
+// しきい値は元のレア度別【仮置き】、価格は派生のレア度別【仮置き】
+const DRINK_DERIVATIVE_SERVE_THRESHOLD_BY_BASE_RARITY = {
+  1: 300,
+  2: 250,
+  3: 200,
+  4: 150,
+  5: 150
+};
+const DRINK_DERIVATIVE_PRICE_BY_RARITY = {
+  2: 600,
+  3: 900,
+  4: 1500,
+  5: 2500
 };
 
 // ===== 日次評判（2026-12-15）=====

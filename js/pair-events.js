@@ -301,6 +301,21 @@ function revealRandomUnknownPreference(adventurer) {
     if (!isPlainObject(saved)) return;
 
     Object.keys(info.values).forEach(function (key) {
+      // 飲み物の数値項目は理想値が分かれば全値が分かるので、候補は1つだけ
+      if (category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key)) {
+        const ideal = getDrinkIdeal(adventurer, key);
+        if (isPlainObject(saved[key]) && saved[key][ideal] === null) {
+          candidates.push({
+            category: category,
+            key: key,
+            value: ideal,
+            rating: 5,
+            label: info.prefix + info.labels[key],
+            numericIdeal: true,
+          });
+        }
+        return;
+      }
       info.values[key].forEach(function (value) {
         if (isPlainObject(saved[key]) && saved[key][value] === null) {
           candidates.push({
@@ -319,12 +334,22 @@ function revealRandomUnknownPreference(adventurer) {
 
   const picked = pickRandom(candidates);
 
-  knowledge[adventurer.id][PREF_CATEGORIES[picked.category].storeKey][
-    picked.key
-  ][picked.value] = picked.rating;
+  if (picked.numericIdeal) {
+    validDrinkValues[picked.key].forEach(function (value) {
+      knowledge[adventurer.id].drinkPref[picked.key][value] =
+        adventurer.preferences.drink[picked.key][value];
+    });
+  } else {
+    knowledge[adventurer.id][PREF_CATEGORIES[picked.category].storeKey][
+      picked.key
+    ][picked.value] = picked.rating;
+  }
 
   if (typeof saveGame === "function") saveGame();
 
+  if (picked.numericIdeal) {
+    return picked.label + "の理想は" + picked.value + "だと分かった。";
+  }
   return (
     picked.label +
     "「" +
@@ -391,22 +416,23 @@ const PAIR_PREF_VALUE_PHRASES = {
       "その他": "変わった飲み物",
     },
     alcohol: {
-      "高": "強い飲み物",
-      "普通": "普通の強さの飲み物",
-      "低": "弱い飲み物",
-      "なし": "ノンアル",
+      1: "ノンアル",
+      2: "弱い飲み物",
+      3: "普通の強さの飲み物",
+      4: "強い飲み物",
+      5: "とても強い飲み物",
     },
     smell: {
-      "芳醇": "芳醇な香りの飲み物",
-      "穏やか": "穏やかな香りの飲み物",
-      "軽快": "軽快な香りの飲み物",
-      "繊細": "繊細な香りの飲み物",
+      1: "香りの軽い飲み物",
+      2: "香りの控えめな飲み物",
+      3: "香りのしっかりした飲み物",
+      4: "香りの濃い飲み物",
     },
     mouthfeel: {
-      "キレ": "キレのある飲み物",
-      "コク": "コクのある飲み物",
-      "ツヤ": "ツヤのある飲み物",
-      "ピュア": "ピュアな味わいの飲み物",
+      1: "口当たりの軽い飲み物",
+      2: "口当たりのやわらかい飲み物",
+      3: "口当たりのしっかりした飲み物",
+      4: "口当たりの重い飲み物",
     },
   },
 };
@@ -911,6 +937,27 @@ function revealPairPreference(adventurer, category, key, value) {
   if (!store || !isPlainObject(store[info.storeKey])) return null;
   if (!isPlainObject(store[info.storeKey][key])) return null;
   if (store[info.storeKey][key][value] !== null) return null;
+
+  // 飲み物の数値項目は、理想値が分かれば全値の評価が分かる
+  if (category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key)) {
+    const ideal = getDrinkIdeal(adventurer, key);
+    if (store[info.storeKey][key][ideal] !== null) return null;
+    validDrinkValues[key].forEach(function (v) {
+      store[info.storeKey][key][v] = adventurer.preferences.drink[key][v];
+    });
+    return {
+      kind: "pref",
+      fieldKey: category + ":" + key,
+      display: ideal,
+      clause:
+        adventurer.name +
+        "の" +
+        info.prefix +
+        info.labels[key] +
+        "の理想は" +
+        ideal,
+    };
+  }
 
   const rating = adventurer.preferences[category][key][value];
   store[info.storeKey][key][value] = rating;

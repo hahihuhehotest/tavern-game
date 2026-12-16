@@ -123,11 +123,36 @@ function recordItemSale(kind, item, unitProfit, amount) {
 var selectedDrinkIds = [];
 var drinkSelectionInitialized = false;
 
-// 所持している飲み物の一覧
+// 所持している飲み物の一覧（マスター固定の原料・度数・レア度・大衆向け度に、
+// 入手時に決まった個体パラメータ（香り・口当たり・温度）と提供杯数を重ねた形）
 function getOwnedDrinks() {
-  return drinks.filter(function (d) {
-    return ownedDrinkIds.includes(d.id);
-  });
+  return drinks
+    .filter(function (d) {
+      return ownedDrinkIds.includes(d.id);
+    })
+    .map(function (d) {
+      const record = state && state.items.drinks[d.id];
+      const merged = Object.assign({}, d);
+      if (record) {
+        ensureDrinkInstanceParams(record);
+        merged.smell = record.smell;
+        merged.mouthfeel = record.mouthfeel;
+        merged.temperature = record.temperature;
+        merged.servedCount = record.servedCount;
+      }
+      return merged;
+    });
+}
+
+// 飲み物のパラメータ表示（例：「度数3・香り2・口当たり3・温度2・大衆向け度2」）
+function drinkParamsToText(drink) {
+  return (
+    "度数" + drink.alcohol +
+    "・香り" + drink.smell +
+    "・口当たり" + drink.mouthfeel +
+    "・温度" + drink.temperature +
+    "・大衆向け度" + drink.popularity
+  );
 }
 
 // 今日出す飲み物の一覧（営業中は営業開始時に決めた todaysMenu.drinks、
@@ -261,26 +286,217 @@ function formatOwnedDrinkSummary() {
     .join("\n");
 }
 
-// 飲み物の選択UI（プルダウン）を、出せる種類数ぶん並べて作り直す
-// 各プルダウンの選択肢は「（出さない）」＋所持している種類すべて。
-// 他の枠で選択中の飲み物は、その枠では選べない（無効化する）ので、重複は起きない。
-// 選び直すたびにメニュー表示を更新する
+// ===== 飲み物の一覧表（営業準備の選択UI）=====
+// 料理と同じ作り：普段は選択済み表示＋「飲み物を入れ替える」ボタン、
+// ボタンを押すと一覧表（複数チェック・ソート・絞り込み）が開く。
+// チェック済みの飲み物は絞り込みの対象外でも常に表示する。
+var drinkTableOpen = false;
+var drinkTableSort = null;
+var drinkTableFilter = { type: "", alcohol: "", popularity: "", temperature: "" };
+
+const DRINK_TABLE_COLUMNS = [
+  { key: "name", label: "飲み物名" },
+  { key: "type", label: "原料" },
+  { key: "alcohol", label: "度数" },
+  { key: "smell", label: "香り" },
+  { key: "mouthfeel", label: "口当たり" },
+  { key: "temperature", label: "温度" },
+  { key: "rarity", label: "レア度" },
+  { key: "popularity", label: "大衆向け度" },
+  { key: "profit", label: "利益" },
+  { key: "servedCount", label: "提供杯数" },
+];
+
+function drinkMatchesFilter(drink) {
+  if (drinkTableFilter.type && drink.type !== drinkTableFilter.type) {
+    return false;
+  }
+  const alcoholFilter = drinkTableFilter.alcohol;
+  if (alcoholFilter === "weak" && drink.alcohol > 2) return false;
+  if (alcoholFilter === "strong" && drink.alcohol < 3) return false;
+  if (alcoholFilter === "none" && drink.alcohol !== 1) return false;
+  if (drinkTableFilter.popularity === "2+" && drink.popularity < 2) {
+    return false;
+  }
+  if (drinkTableFilter.temperature === "2+" && drink.temperature < 2) {
+    return false;
+  }
+  return true;
+}
+
+function getDrinkTableRows(owned) {
+  const rows = owned.filter(function (drink) {
+    return selectedDrinkIds.includes(drink.id) || drinkMatchesFilter(drink);
+  });
+  if (!drinkTableSort) return rows;
+  const direction = drinkTableSort.direction === "desc" ? -1 : 1;
+  return rows.slice().sort(function (a, b) {
+    const key = drinkTableSort.key;
+    let valueA = a[key];
+    let valueB = b[key];
+    if (key === "type") {
+      valueA = validDrinkValues.type.indexOf(a.type);
+      valueB = validDrinkValues.type.indexOf(b.type);
+    }
+    let compared;
+    if (typeof valueA === "number" && typeof valueB === "number") {
+      compared = valueA - valueB;
+    } else {
+      compared = String(valueA).localeCompare(String(valueB), "ja");
+    }
+    if (compared !== 0) return compared * direction;
+    return a.name.localeCompare(b.name, "ja");
+  });
+}
+
+function toggleDrinkSelection(drinkId, checked) {
+  const slots = getDrinkServeSlots();
+  if (checked) {
+    if (
+      !selectedDrinkIds.includes(drinkId) &&
+      selectedDrinkIds.length < slots
+    ) {
+      selectedDrinkIds = selectedDrinkIds.concat([drinkId]);
+    }
+  } else {
+    selectedDrinkIds = selectedDrinkIds.filter(function (id) {
+      return id !== drinkId;
+    });
+  }
+  renderDrinkSelect();
+  updateMenuPreview();
+}
+
+function createDrinkTableFilterBar() {
+  const bar = document.createElement("div");
+  bar.className = "dish-table-filter";
+
+  function addFilter(labelText, key, options) {
+    const label = document.createElement("label");
+    label.className = "dish-table-filter-item";
+    label.textContent = labelText;
+    const select = document.createElement("select");
+    select.className = "drink-filter-" + key;
+    options.forEach(function (def) {
+      const option = document.createElement("option");
+      option.value = def.value;
+      option.textContent = def.label;
+      select.appendChild(option);
+    });
+    select.value = drinkTableFilter[key];
+    select.addEventListener("change", function () {
+      drinkTableFilter[key] = select.value;
+      renderDrinkSelect();
+    });
+    label.appendChild(select);
+    bar.appendChild(label);
+  }
+
+  addFilter(
+    "原料",
+    "type",
+    [{ value: "", label: "すべて" }].concat(
+      validDrinkValues.type.map(function (type) {
+        return { value: type, label: type };
+      }),
+    ),
+  );
+  addFilter("度数", "alcohol", [
+    { value: "", label: "指定なし" },
+    { value: "none", label: "なし（1）" },
+    { value: "weak", label: "2以下" },
+    { value: "strong", label: "3以上" },
+  ]);
+  addFilter("温度", "temperature", [
+    { value: "", label: "指定なし" },
+    { value: "2+", label: "2以上" },
+  ]);
+  addFilter("大衆向け度", "popularity", [
+    { value: "", label: "指定なし" },
+    { value: "2+", label: "2以上" },
+  ]);
+
+  return bar;
+}
+
+function openDrinkTable() {
+  drinkTableOpen = true;
+  renderDrinkSelect();
+}
+
+function closeDrinkTable() {
+  drinkTableOpen = false;
+  renderDrinkSelect();
+}
+
+function createSelectedDrinkSummary(owned, slots) {
+  const fragment = document.createElement("div");
+  fragment.className = "dish-selected-summary";
+
+  const countLine = document.createElement("p");
+  countLine.className = "dish-select-count";
+  countLine.textContent =
+    "選択中 " + selectedDrinkIds.length + " / " + slots + "種";
+  fragment.appendChild(countLine);
+
+  const selected = owned.filter(function (drink) {
+    return selectedDrinkIds.includes(drink.id);
+  });
+
+  if (selected.length === 0) {
+    const none = document.createElement("p");
+    none.className = "dish-selected-none";
+    none.textContent = "飲み物を出さない（選択なし）";
+    fragment.appendChild(none);
+  } else {
+    const list = document.createElement("ul");
+    list.className = "dish-selected-list";
+    selected.forEach(function (drink) {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "dish-selected-name";
+      name.textContent = drink.name;
+      item.appendChild(name);
+      const detail = document.createElement("span");
+      detail.className = "dish-selected-detail";
+      detail.textContent =
+        drink.type +
+        "／レア度" + drink.rarity +
+        "・利益" + getDrinkProfit(drink) + " G／" +
+        drinkParamsToText(drink);
+      item.appendChild(detail);
+      list.appendChild(item);
+    });
+    fragment.appendChild(list);
+  }
+
+  const swapButton = document.createElement("button");
+  swapButton.type = "button";
+  swapButton.className = "dish-swap-button";
+  swapButton.textContent = "飲み物を入れ替える";
+  swapButton.addEventListener("click", openDrinkTable);
+  fragment.appendChild(swapButton);
+
+  return fragment;
+}
+
+// 飲み物の選択UIを作り直す（料理と同じ開閉式の一覧表）
 function renderDrinkSelect() {
   const owned = getOwnedDrinks();
   const slots = getDrinkServeSlots();
 
-  // 所持していない飲み物の選択は外す
   selectedDrinkIds = selectedDrinkIds.filter(function (id) {
     return owned.some(function (d) {
       return d.id === id;
     });
   });
-  // 初回だけ、先頭の所持飲み物を既定で選んでおく
-  // （このあとプレイヤーが全部「出さない」にしたら、その日は飲み物を出さない扱いになる）
+  // 初回だけ、先頭から出せる種類数ぶんを既定で選んでおく（初期2枠）
   if (!drinkSelectionInitialized) {
     drinkSelectionInitialized = true;
     if (selectedDrinkIds.length === 0 && owned.length > 0) {
-      selectedDrinkIds = [owned[0].id];
+      selectedDrinkIds = owned.slice(0, slots).map(function (drink) {
+        return drink.id;
+      });
     }
   }
   if (selectedDrinkIds.length > slots) {
@@ -290,7 +506,11 @@ function renderDrinkSelect() {
   const note = document.getElementById("drinkSelectNote");
   if (note) {
     note.textContent =
-      "出す飲み物は、持っている種類から最大で" + slots + "種類まで選べます。";
+      "出す飲み物は、持っている種類から最大で" + slots +
+      "種類まで選べます（チェックを全部外すと飲み物を出しません）。" +
+      "冒険者はこの中から好みのものを頼みます" +
+      "（評判が高いと、度数・温度・レア度・大衆向け度の足切りで" +
+      "選ばれない飲み物が出てきます）。";
   }
 
   const box = document.getElementById("drinkSelectBox");
@@ -301,38 +521,110 @@ function renderDrinkSelect() {
       const empty = document.createElement("p");
       empty.textContent = "持っている飲み物がありません。";
       box.appendChild(empty);
+    } else if (!drinkTableOpen) {
+      box.appendChild(createSelectedDrinkSummary(owned, slots));
     } else {
-      for (let slot = 0; slot < slots; slot++) {
-        const select = document.createElement("select");
-        select.className = "drink-slot-select";
+      const rows = getDrinkTableRows(owned);
+      const atCap = selectedDrinkIds.length >= slots;
 
-        const noneOption = document.createElement("option");
-        noneOption.value = "";
-        noneOption.textContent = "（出さない）";
-        select.appendChild(noneOption);
+      const countLine = document.createElement("p");
+      countLine.className = "dish-select-count";
+      countLine.textContent =
+        "選択中 " + selectedDrinkIds.length + " / " + slots + "種";
+      box.appendChild(countLine);
+      box.appendChild(createDrinkTableFilterBar());
 
-        owned.forEach(function (drink) {
-          const option = document.createElement("option");
-          option.value = drink.id;
-          option.textContent =
-            drink.name + "（利益 " + getDrinkProfit(drink) + "G）";
-          // 他の枠で選択中の飲み物は選べないようにする（この枠で選択中のものは除く）
-          if (
-            selectedDrinkIds.includes(drink.id) &&
-            selectedDrinkIds[slot] !== drink.id
-          ) {
-            option.disabled = true;
+      const wrap = document.createElement("div");
+      wrap.className = "dish-table-wrap";
+      const table = document.createElement("table");
+      table.className = "dish-select-table";
+
+      const header = document.createElement("tr");
+      const checkHeader = document.createElement("th");
+      checkHeader.textContent = "出す";
+      header.appendChild(checkHeader);
+      DRINK_TABLE_COLUMNS.forEach(function (column) {
+        const th = document.createElement("th");
+        th.className = "dish-sortable";
+        th.dataset.sortKey = column.key;
+        const active = drinkTableSort && drinkTableSort.key === column.key;
+        th.textContent =
+          column.label +
+          (active ? (drinkTableSort.direction === "desc" ? " ▼" : " ▲") : "");
+        if (active) th.classList.add("dish-sort-active");
+        th.addEventListener("click", function () {
+          if (!drinkTableSort || drinkTableSort.key !== column.key) {
+            drinkTableSort = { key: column.key, direction: "desc" };
+          } else if (drinkTableSort.direction === "desc") {
+            drinkTableSort = { key: column.key, direction: "asc" };
+          } else {
+            drinkTableSort = null;
           }
-          select.appendChild(option);
+          renderDrinkSelect();
         });
+        header.appendChild(th);
+      });
+      table.appendChild(header);
 
-        select.value = selectedDrinkIds[slot] || "";
-        select.addEventListener("change", function () {
-          setDrinkSlotSelection(slot, select.value);
-        });
-
-        box.appendChild(select);
+      if (rows.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = DRINK_TABLE_COLUMNS.length + 1;
+        cell.textContent = "絞り込み条件に合う飲み物がありません。";
+        row.appendChild(cell);
+        table.appendChild(row);
       }
+
+      rows.forEach(function (drink) {
+        const checked = selectedDrinkIds.includes(drink.id);
+        const row = document.createElement("tr");
+        if (checked) row.className = "dish-selected";
+
+        const checkCell = document.createElement("td");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "drink-check";
+        checkbox.dataset.drinkId = drink.id;
+        checkbox.checked = checked;
+        checkbox.disabled = !checked && atCap;
+        checkbox.setAttribute("aria-label", drink.name + "を出す");
+        checkbox.addEventListener("change", function () {
+          toggleDrinkSelection(drink.id, checkbox.checked);
+        });
+        checkCell.appendChild(checkbox);
+        row.appendChild(checkCell);
+
+        const values = {
+          name: drink.name,
+          type: drink.type,
+          alcohol: drink.alcohol,
+          smell: drink.smell,
+          mouthfeel: drink.mouthfeel,
+          temperature: drink.temperature,
+          rarity: drink.rarity,
+          popularity: drink.popularity,
+          profit: getDrinkProfit(drink) + " G",
+          servedCount: drink.servedCount || 0,
+        };
+        DRINK_TABLE_COLUMNS.forEach(function (column) {
+          const cell = document.createElement("td");
+          if (column.key === "name") cell.className = "dish-name";
+          cell.textContent = values[column.key];
+          row.appendChild(cell);
+        });
+
+        table.appendChild(row);
+      });
+
+      wrap.appendChild(table);
+      box.appendChild(wrap);
+
+      const closeButton = document.createElement("button");
+      closeButton.type = "button";
+      closeButton.className = "dish-table-close-button";
+      closeButton.textContent = "決定して戻る";
+      closeButton.addEventListener("click", closeDrinkTable);
+      box.appendChild(closeButton);
     }
   }
 
@@ -342,43 +634,14 @@ function renderDrinkSelect() {
   }
 }
 
-// 飲み物の選択枠（slotIndex 番目）の選択を、drinkId（"" は「出さない」）に変える
-// 枠の並びは選択リストの並びに対応させる。空いた枠は詰める
-function setDrinkSlotSelection(slotIndex, drinkId) {
-  const next = selectedDrinkIds.slice();
-
-  while (next.length <= slotIndex) {
-    next.push("");
-  }
-  next[slotIndex] = drinkId;
-
-  selectedDrinkIds = next.filter(function (id) {
-    return id !== "";
-  });
-
-  renderDrinkSelect();
-  updateMenuPreview();
-}
-
 function drinkToText(drink) {
   return (
     drink.name +
     "\n" +
-    "種類：" +
-    drink.type +
-    "系\n" +
-    "アルコール度数：" +
-    drink.alcohol +
-    "\n" +
-    "香り：" +
-    drink.smell +
-    "\n" +
-    "口当たり：" +
-    drink.mouthfeel +
-    "\n" +
-    "利益：" +
-    getDrinkProfit(drink) +
-    "G"
+    "原料：" + drink.type + "\n" +
+    "レア度：" + drink.rarity + "\n" +
+    drinkParamsToText(drink) + "\n" +
+    "利益：" + getDrinkProfit(drink) + "G"
   );
 }
 
@@ -714,6 +977,105 @@ function compareDishCandidates(a, b) {
 // 通知済みの項目数を記録する。評判が下がっても記録は戻さないので、
 // 同じ段階の通知は1回だけ。旧セーブでは記録が無いため、
 // すでに評判がしきい値以上なら最初の営業で1回だけ知らせる）
+// ===== 飲み物の足切り =====
+// 評判で項目数が決まる（料理より1段階遅い）：
+// 250未満0項目、250〜449で1項目、450以上で2項目【仮置き：config】
+// 項目は度数（向きあり）・温度・レア度・大衆向け度から重複なく抽選する
+function getDrinkCutoffCount(rep) {
+  const value = typeof rep === "number" ? rep : reputation;
+  for (const entry of DRINK_CUTOFF_COUNT_BY_REPUTATION) {
+    if (value >= entry.minReputation) return entry.count;
+  }
+  return 0;
+}
+
+// 度数の向き：理想値が低いほど「弱いのがいい」、高いほど「強いのがいい」
+function drawDrinkAlcoholCutoff(adventurer) {
+  const ideal = getDrinkIdeal(adventurer, "alcohol");
+  const weakChance =
+    DRINK_ALCOHOL_CUTOFF_WEAK_CHANCE_BY_IDEAL[ideal] !== undefined
+      ? DRINK_ALCOHOL_CUTOFF_WEAK_CHANCE_BY_IDEAL[ideal]
+      : 0.5;
+  if (Math.random() < weakChance) {
+    return { param: "alcohol", direction: "max", value: 2 };
+  }
+  return { param: "alcohol", direction: "min", value: 3 };
+}
+
+function drawDrinkCutoffParams(adventurer, count) {
+  const n =
+    typeof count === "number" ? count : getDrinkCutoffCount(reputation);
+  if (n <= 0) return [];
+  const keys = shuffledCopy(DRINK_CUTOFF_PARAM_KEYS).slice(0, n);
+  return keys.map(function (key) {
+    if (key === "alcohol") return drawDrinkAlcoholCutoff(adventurer);
+    if (key === "rarity") return { param: key, direction: "min", value: 3 };
+    return { param: key, direction: "min", value: 2 };
+  });
+}
+
+function drinkPassesCutoff(drink, cutoffParams) {
+  return (cutoffParams || []).every(function (cutoff) {
+    if (cutoff.direction === "max") {
+      return drink[cutoff.param] <= cutoff.value;
+    }
+    return drink[cutoff.param] >= cutoff.value;
+  });
+}
+
+// 足切り条件の自然な文（例：「弱い飲み物がいい」「温度2以上」）
+function drinkCutoffConditionText(cutoff) {
+  if (cutoff.param === "alcohol") {
+    return cutoff.direction === "max"
+      ? "弱い飲み物がいい"
+      : "強い飲み物がいい";
+  }
+  return drinkParamLabels[cutoff.param] + cutoff.value + "以上";
+}
+
+function drinkCutoffParamsToText(cutoffParams) {
+  return (cutoffParams || []).map(drinkCutoffConditionText).join("、");
+}
+
+// 足切りで飲めなかった理由文（反応・ログ用）
+function drinkCutoffMissReason(cutoffParams) {
+  const texts = (cutoffParams || []).map(function (cutoff) {
+    if (cutoff.param === "alcohol") {
+      return cutoff.direction === "max"
+        ? "強い飲み物ばかりだった"
+        : "弱い飲み物ばかりだった";
+    }
+    if (cutoff.param === "temperature") return "冷たい飲み物ばかりだった";
+    if (cutoff.param === "rarity") return "庶民的な飲み物ばかりだった";
+    return "大衆向けの飲み物がなかった";
+  });
+  return texts.join("し、");
+}
+
+// 飲み物の足切りが始まる／増える段階に達したら一度だけ知らせる
+function checkDrinkCutoffNotice() {
+  if (!state) return;
+  const count = getDrinkCutoffCount(reputation);
+  const known =
+    Number.isInteger(state.knownDrinkCutoffCount)
+      ? state.knownDrinkCutoffCount
+      : 0;
+  if (count <= known) return;
+
+  state.knownDrinkCutoffCount = count;
+  const message =
+    count === 1
+      ? "評判が上がり、客が飲み物にもこだわるようになった" +
+        "（度数・温度・レア度・大衆向け度のどれか1つの条件を満たさない飲み物は選ばれないことがある）。"
+      : "評判がさらに上がり、客の飲み物へのこだわりが強くなった" +
+        "（条件は2つになる）。";
+  addLog(day + "日目：" + message);
+  if (typeof pushTelop === "function") {
+    pushTelop("客が飲み物にもこだわるようになった（飲み物の足切り開始）");
+  }
+  saveGame();
+}
+
 function checkDishCutoffNotice() {
   if (!state) return;
 
@@ -745,10 +1107,17 @@ function checkDishCutoffNotice() {
 // 飲み物の平均がいちばん高いものを、その人の「一番の好み」とする
 // dish は、その人が選んだ料理（足切りで全滅した場合は null）
 // 出ている飲み物が無ければ null。評価でエラーになる飲み物は飛ばす
-function pickDrinkForAdventurer(adventurer, dish) {
-  let best = null;
+function pickDrinkForAdventurer(adventurer, dish, cutoffParams) {
+  const params = Array.isArray(cutoffParams)
+    ? cutoffParams
+    : drawDrinkCutoffParams(adventurer);
+  const served = getServedDrinks();
+  const passing = served.filter(function (drink) {
+    return drinkPassesCutoff(drink, params);
+  });
 
-  getServedDrinks().forEach(function (drink) {
+  let best = null;
+  passing.forEach(function (drink) {
     let evaluation = null;
     try {
       evaluation = evaluateMenu(adventurer, {
@@ -765,31 +1134,22 @@ function pickDrinkForAdventurer(adventurer, dish) {
     }
   });
 
-  return best;
+  return {
+    drink: best ? best.drink : null,
+    evaluation: best ? best.evaluation : null,
+    cutoffParams: params,
+    passingCount: passing.length,
+    cutoffBlocked: served.length > 0 && passing.length === 0,
+  };
 }
 
 // 出ている飲み物が飲めなかったときの、代わりの飲み物
 // 利益は0（いつでも出せる）
-// アルコールで一番好みなのが「なし」（ノンアルコール）の冒険者は、ただの水にする
+// 度数の理想値が1（ノンアルコール）の冒険者は、ただの水にする
 function getFallbackDrinkName(adventurer) {
-  const alcoholPrefs =
-    adventurer.preferences &&
-    adventurer.preferences.drink &&
-    adventurer.preferences.drink.alcohol;
-
-  if (alcoholPrefs && typeof alcoholPrefs["なし"] === "number") {
-    // 「なし」が他の度数より明確に好みなときだけ水にする（同点ならビール）
-    const others = Object.keys(alcoholPrefs).filter(function (value) {
-      return value !== "なし";
-    });
-    const isNonAlcoholFavorite = others.every(function (value) {
-      return alcoholPrefs["なし"] > alcoholPrefs[value];
-    });
-    if (isNonAlcoholFavorite) {
-      return "ただの水";
-    }
+  if (getDrinkIdeal(adventurer, "alcohol") === 1) {
+    return "ただの水";
   }
-
   return "ただのビール";
 }
 
@@ -801,7 +1161,7 @@ function evaluateWithoutDrink(adventurer, dish) {
   } catch (error) {
     const fallback = evaluateMenu(adventurer, {
       dish: dish,
-      drink: drinks[0],
+      drink: { type: "その他", alcohol: 3, smell: 2, mouthfeel: 2 },
     });
     fallback.drinkOrdered = false;
     fallback.canTalk = !!fallback.dishOrdered;
@@ -832,9 +1192,9 @@ function menuToText(menu) {
     servedDrinks.length > 0
       ? servedDrinks
           .map(function (d) {
-            return d.name;
+            return drinkToText(d);
           })
-          .join("、")
+          .join("\n\n")
       : "（飲み物が未選択）";
 
   return (
@@ -844,8 +1204,9 @@ function menuToText(menu) {
     "出す飲み物\n" +
     drinkText +
     "\n（冒険者はこの中から好みのものを自分で頼みます。" +
-    "評判が高いと、量・温度・大衆向け度・価格帯の足切りで" +
-    "選ばれない料理が出てきます）"
+    "評判が高いと料理の足切り（量・温度・大衆向け度・価格帯）、" +
+    "さらに高いと飲み物の足切り（度数・温度・レア度・大衆向け度）で" +
+    "選ばれないものが出てきます）"
   );
 }
 
@@ -1060,12 +1421,18 @@ function showAdventurer(index) {
   const pickDish = pickDishForAdventurer(adventurer, getServedDishes());
   const chosenDish = pickDish.dish;
 
-  // 飲み物は冒険者が自分で選ぶ。出ている飲み物の中で一番好みのものを評価の対象にする
+  // 飲み物は冒険者が自分で選ぶ。足切りを通った中で一番好みのものを評価の対象にする
   const pick = pickDrinkForAdventurer(adventurer, chosenDish);
-  const chosenDrink = pick ? pick.drink : null;
-  const evaluation = pick
-    ? pick.evaluation
-    : evaluateWithoutDrink(adventurer, chosenDish);
+  const chosenDrink = pick.drink;
+  let evaluation = pick.evaluation;
+  if (!evaluation) {
+    // 足切りで全部外れた／飲み物が出ていない：飲み物なしの評価にする
+    evaluation = evaluateWithoutDrink(adventurer, chosenDish);
+    evaluation.drinkAverage = 0;
+    evaluation.drinkOrdered = false;
+    evaluation.drinkFavorite = false;
+    evaluation.canTalk = !!evaluation.dishOrdered;
+  }
   const adventurerMenu = { dish: chosenDish, drink: chosenDrink };
 
   // 飲み物の注文は1回だけ数える（飲み物は減らないので、出せないことはない）
@@ -1077,6 +1444,8 @@ function showAdventurer(index) {
   todaysDrinkOrders[index] = {
     cutoffParams: pickDish.cutoffParams,
     cutoffBlocked: pickDish.cutoffBlocked,
+    drinkCutoffParams: pick.cutoffParams,
+    drinkCutoffBlocked: pick.cutoffBlocked,
     dish: chosenDish,
     drink: chosenDrink,
     evaluation: evaluation,
@@ -1125,6 +1494,9 @@ function showAdventurer(index) {
   }
   if (drinkServed && chosenDrink) {
     recordItemSale("drink", chosenDrink, sales.drinkProfit);
+    // 提供杯数を数える（派生飲み物の解禁判定用）
+    addDrinkServedCount(chosenDrink.id, 1);
+    if (typeof saveGame === "function") saveGame();
   }
 
   // 好みの調査
@@ -1146,6 +1518,9 @@ function showAdventurer(index) {
         ? buildCutoffMissReason(pickDish.cutoffParams)
         : null,
       drinkName: drinkServed && chosenDrink ? chosenDrink.name : null,
+      drinkMissReason: pick.cutoffBlocked
+        ? drinkCutoffMissReason(pick.cutoffParams)
+        : null,
       fallbackDrinkName: fallbackDrinkName,
     });
 
@@ -1209,7 +1584,13 @@ function showAdventurer(index) {
       cutoffParamsToText(pickDish.cutoffParams) +
       "（通った料理" +
       pickDish.passingCount +
-      "品）。料理の平均：" +
+      "品）、飲み物の足切り：" +
+      (pick.cutoffParams.length > 0
+        ? drinkCutoffParamsToText(pick.cutoffParams)
+        : "なし") +
+      "（通った飲み物" +
+      pick.passingCount +
+      "種）。料理の平均：" +
       evaluation.dishAverage.toFixed(2) +
       "（" +
       getItemStateLabel(evaluation.dishOrdered, evaluation.dishFavorite) +
@@ -1239,9 +1620,14 @@ function showAdventurer(index) {
                 : " メニュー料理が無く、料理は食べなかった。") +
           (drinkServed && chosenDrink
             ? " 「" + chosenDrink.name + "」を注文。"
-            : fallbackDrinkName
-              ? " " + fallbackDrinkName + "を渋々飲んだ。"
-              : "")) +
+            : pick.cutoffBlocked
+              ? " 足切り（" +
+                drinkCutoffParamsToText(pick.cutoffParams) +
+                "）で飲み物には手をつけず、" +
+                fallbackDrinkName + "を渋々飲んだ。"
+              : fallbackDrinkName
+                ? " " + fallbackDrinkName + "を渋々飲んだ。"
+                : "")) +
       (evaluation.dishRarityBlocked
         ? " 料理は庶民的すぎて、注文されなかった。"
         : "") +
@@ -1456,6 +1842,7 @@ function openTavern() {
     // 評判が足切りのしきい値に初めて達していたら、ここで知らせる
     // （クエスト達成・店主依頼で評判が上がった分も拾う）
     checkDishCutoffNotice();
+    checkDrinkCutoffNotice();
 
     // 画面を営業中に切り替えてから、最初の冒険者を迎える
     updateStatus();
@@ -2009,6 +2396,7 @@ function processGeneralCustomers() {
         todaysSales.drinkOrders++;
         todaysGeneralOrderCount++;
         recordItemSale("drink", drink, profit);
+        addDrinkServedCount(drink.id, 1);
       }
     }
   }
@@ -2118,6 +2506,7 @@ function settleDailyReputation() {
     if (typeof saveGame === "function") saveGame();
     // 足切りのしきい値に初めて達したら知らせる
     checkDishCutoffNotice();
+    checkDrinkCutoffNotice();
   } else {
     addLog(day + "日目：今日の営業では評判は上がらなかった。");
   }

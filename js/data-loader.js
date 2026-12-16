@@ -250,6 +250,12 @@ async function loadAdventurers() {
       throw new Error(a.name + "の判断傾向の設定が不正です。");
     }
 
+    // 飲み物の好みを新方式（理想値）にそろえる
+    // （マスターの旧カテゴリ好みは、一番好きな旧値から理想値へ移行する）
+    if (typeof normalizeDrinkPreferences === "function") {
+      normalizeDrinkPreferences(a);
+    }
+
     // 料理・飲み物の好み（各項目の、すべての値に評価点が必要）
     if (
       !a.preferences ||
@@ -280,7 +286,7 @@ async function loadAdventurers() {
             throw new Error(
               a.name + "の" + info.heading + "（" + info.labels[key] +
               "「" + value + "」）の評価点が不正です：" + ratings[value] +
-              "（5、4、3、-1、-2のいずれか）"
+              "（5、4、3、0、-1、-2のいずれか）"
             );
           }
         });
@@ -1030,13 +1036,24 @@ async function loadPersonalities() {
 // 読み込んだあとの loadRegionEvents で行う）
 function normalizeAcquisition(item, where) {
   const acq = item.acquisition;
-  const routes = ["initial", "market", "commerce", "event", "backAlley"];
+  const routes = ["initial", "market", "commerce", "event", "backAlley", "derivative"];
 
   if (!isPlainObject(acq) || !routes.includes(acq.route)) {
     throw new Error(
       where + "の「" + item.name + "」には acquisition（入手経路）が必要です" +
-      "（route は initial／market／commerce／event／backAlley のいずれか）。"
+      "（route は initial／market／commerce／event／backAlley／derivative のいずれか）。"
     );
+  }
+
+  // 派生飲み物は、元の飲み物のID（baseId）が必要
+  if (acq.route === "derivative") {
+    if (typeof acq.baseId !== "string" || acq.baseId === "") {
+      throw new Error(
+        where + "の「" + item.name + "」は派生飲み物ですが、" +
+        "acquisition.baseId（元の飲み物のID）がありません。"
+      );
+    }
+    return { route: "derivative", baseId: acq.baseId };
   }
 
   if (acq.route === "market" && acq.area !== undefined) {
@@ -1229,12 +1246,16 @@ async function loadDrinks() {
   const ids = new Set();
 
   data.forEach(function(d) {
+    // マスター固定は原料（type）・度数（alcohol 1〜5）・レア度・大衆向け度。
+    // 香り・口当たり・温度は入手時ランダムなのでマスターには持たない
     if (
       !d.id || !d.name || !d.type ||
-      !d.alcohol || !d.smell || !d.mouthfeel
+      !Number.isInteger(d.alcohol) ||
+      !Number.isInteger(d.rarity) ||
+      !Number.isInteger(d.popularity)
     ) {
       throw new Error(
-        "飲み物に id、name、type、alcohol、smell、mouthfeel が必要です。"
+        "飲み物に id、name、type、alcohol（度数1〜5）、rarity、popularity（大衆向け度1〜3）が必要です。"
       );
     }
 
@@ -1243,14 +1264,21 @@ async function loadDrinks() {
     }
     ids.add(d.id);
 
-    Object.keys(validDrinkValues).forEach(function(key) {
-      if (!validDrinkValues[key].includes(d[key])) {
-        throw new Error(
-          d.name + "の " + key + " が不正です：" + d[key] +
-          "（" + validDrinkValues[key].join("、") + "のいずれか）"
-        );
-      }
-    });
+    if (!validDrinkValues.type.includes(d.type)) {
+      throw new Error(
+        d.name + "の type（原料）が不正です：" + d.type +
+        "（" + validDrinkValues.type.join("、") + "のいずれか）"
+      );
+    }
+    if (!validDrinkValues.alcohol.includes(d.alcohol)) {
+      throw new Error(d.name + "の alcohol（度数）が不正です：" + d.alcohol + "（1〜5）");
+    }
+    if (d.rarity < 1 || d.rarity > 5) {
+      throw new Error(d.name + "の rarity が不正です：" + d.rarity + "（1〜5）");
+    }
+    if (d.popularity < 1 || d.popularity > 3) {
+      throw new Error(d.name + "の popularity が不正です：" + d.popularity + "（1〜3）");
+    }
 
     // 入手経路（acquisition）。旧 commerceOnly / eventOnly の印は route から導出する
     d.acquisition = normalizeAcquisition(d, "飲み物");
@@ -1268,6 +1296,19 @@ async function loadDrinks() {
       d.backAlleyOnly = true;
     } else {
       delete d.backAlleyOnly;
+    }
+  });
+
+  // 派生飲み物の元の飲み物が実在すること
+  data.forEach(function(d) {
+    if (
+      d.acquisition.route === "derivative" &&
+      !ids.has(d.acquisition.baseId)
+    ) {
+      throw new Error(
+        "派生飲み物「" + d.name + "」の元の飲み物（" +
+        d.acquisition.baseId + "）がマスターにありません。"
+      );
     }
   });
 

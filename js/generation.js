@@ -165,6 +165,16 @@ function generatePreferences() {
     const info = PREF_CATEGORIES[category];
 
     Object.keys(info.values).forEach(function (key) {
+      // 飲み物の数値項目（度数・香り・口当たり）は理想値を抽選し、
+      // 距離で評価する（2026-12-16 飲み物再設計）
+      if (category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key)) {
+        preferences[category][key] = buildDrinkNumericRatings(
+          key,
+          drawDrinkIdeal(key),
+        );
+        return;
+      }
+
       const ratings = shuffledCopy([
         5,
         4,

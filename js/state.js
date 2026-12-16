@@ -30,6 +30,12 @@
 //   knownDishCutoffCount：料理の足切り項目数のうち、通知済みの段階
 //                  （評判100で1項目、250で2項目。初めて達したときの
 //                  通知に使う。tavern.js の checkDishCutoffNotice が更新する）
+//   knownDrinkCutoffCount：飲み物の足切り項目数のうち、通知済みの段階
+//                  （評判250で1項目、450で2項目。tavern.js が更新する）
+//   items.drinks[id]：{ unlocked, owned, smell, mouthfeel, temperature,
+//                  servedCount }。香り・口当たり・温度は入手時にランダムで
+//                  決まる個体パラメータ、servedCount は提供杯数
+//                  （派生飲み物の解禁判定に使う）
 //   knownUnlockedPlaces：見つけたとして把握している「条件つき場所」の一覧
 //                  （"地方:番号" の文字列。発見の通知に使う。発見自体は
 //                  regionProgress から導出する。regions.js の
@@ -91,6 +97,38 @@ let ownedDishIds = [];
 
 // ===== 状態の作成 =====
 
+// 飲み物の入手時ランダム項目（香り・口当たり・温度）を1つ分抽選する
+// 入手経路によらず、入手した時点で決まる（2026-12-16 飲み物再設計）
+function rollDrinkInstanceParams() {
+  const params = {};
+  Object.keys(DRINK_INSTANCE_PARAM_RANGES).forEach(function (key) {
+    const range = DRINK_INSTANCE_PARAM_RANGES[key];
+    params[key] =
+      range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+  });
+  return params;
+}
+
+// 飲み物の所持記録に個体パラメータが無ければ抽選して付ける
+function ensureDrinkInstanceParams(record) {
+  if (!record) return record;
+  const rolled = rollDrinkInstanceParams();
+  Object.keys(DRINK_INSTANCE_PARAM_RANGES).forEach(function (key) {
+    const range = DRINK_INSTANCE_PARAM_RANGES[key];
+    if (
+      !Number.isInteger(record[key]) ||
+      record[key] < range[0] ||
+      record[key] > range[1]
+    ) {
+      record[key] = rolled[key];
+    }
+  });
+  if (!Number.isInteger(record.servedCount) || record.servedCount < 0) {
+    record.servedCount = 0;
+  }
+  return record;
+}
+
 // 新しいゲームの、最初の状態を作る
 function createNewState() {
   const items = { ingredients: {}, seasonings: {}, drinks: {} };
@@ -105,12 +143,17 @@ function createNewState() {
     ["drinks", drinks],
   ].forEach(function (pair) {
     pair[1].forEach(function (item) {
+      const owned = !!(
+        item.acquisition && item.acquisition.route === "initial"
+      );
       items[pair[0]][item.id] = {
         unlocked: true,
-        owned: !!(
-          item.acquisition && item.acquisition.route === "initial"
-        ),
+        owned: owned,
       };
+      // 初期所有の飲み物も、入手時パラメータを抽選して持たせる
+      if (pair[0] === "drinks") {
+        ensureDrinkInstanceParams(items[pair[0]][item.id]);
+      }
     });
   });
 
@@ -161,6 +204,8 @@ function createNewState() {
     unlockedRanks: computeUnlockedRanks(INITIAL_REPUTATION),
     // 料理の足切りの通知済み段階（新しいゲームでは未通知）
     knownDishCutoffCount: 0,
+    // 飲み物の足切りの通知済み段階（新しいゲームでは未通知）
+    knownDrinkCutoffCount: 0,
     adventurers: {},
     // 名簿は、データ読み込みのあとで applyRosterToGame が用意する
     // （この関数は data-loader.js より先に読み込まれるので、ここでは生成しない）
@@ -218,6 +263,24 @@ function normalizeState(saved) {
         unlocked: typeof record.unlocked === "boolean" ? record.unlocked : true,
         owned: typeof record.owned === "boolean" ? record.owned : false,
       };
+
+      // 飲み物の個体パラメータ（香り・口当たり・温度）と提供杯数。
+      // 旧セーブの所持飲み物には、読み込み時にランダム付与する
+      if (kind === "drinks") {
+        const drinkRecord = result.items[kind][item.id];
+        ["smell", "mouthfeel", "temperature"].forEach(function (key) {
+          if (Number.isInteger(record[key])) {
+            drinkRecord[key] = record[key];
+          }
+        });
+        drinkRecord.servedCount =
+          Number.isInteger(record.servedCount) && record.servedCount >= 0
+            ? record.servedCount
+            : 0;
+        if (drinkRecord.owned) {
+          ensureDrinkInstanceParams(drinkRecord);
+        }
+      }
     });
   });
 
@@ -503,6 +566,12 @@ function normalizeState(saved) {
       ? Math.min(s.knownDishCutoffCount, 2)
       : 0;
 
+  // 飲み物の足切りの通知済み段階（旧セーブでは未通知）
+  result.knownDrinkCutoffCount =
+    Number.isInteger(s.knownDrinkCutoffCount) && s.knownDrinkCutoffCount >= 0
+      ? Math.min(s.knownDrinkCutoffCount, 2)
+      : 0;
+
   result.adventurers = isPlainObject(s.adventurers) ? s.adventurers : {};
 
   // 旧セーブの移行（形式バージョン2、2026-12-11）：
@@ -685,6 +754,9 @@ function ensureAdventurerState(a) {
     }
   });
 
+  // 旧方式の飲み物好みの知識（移行判定用に、作り直す前の形を控える）
+  const oldDrinkPrefKnowledge = isPlainObject(k.drinkPref) ? k.drinkPref : null;
+
   // 料理・飲み物の好みの調査状況
   // 項目ごと・値ごとに、判明した評価点を保存する（未判明は null）
   // 例：foodPref.main = { "肉": 5, "魚": null, "穀物": null, "野菜": null }
@@ -715,6 +787,23 @@ function ensureAdventurerState(a) {
 
     k[info.storeKey] = store;
   });
+
+  // 旧方式の飲み物好みの知識の移行（2026-12-16 再設計）：
+  // 旧カテゴリ値で評価5（大好き）が判明していた数値項目は、理想値が
+  // 分かっていたものとして、新方式の全値の評価を判明済みにする
+  if (oldDrinkPrefKnowledge) {
+    DRINK_NUMERIC_PREF_KEYS.forEach(function (key) {
+      const oldEntry = oldDrinkPrefKnowledge[key];
+      if (!isPlainObject(oldEntry)) return;
+      const idealKnown = Object.keys(oldEntry).some(function (oldValue) {
+        return oldEntry[oldValue] === 5;
+      });
+      if (!idealKnown) return;
+      validDrinkValues[key].forEach(function (value) {
+        k.drinkPref[key][value] = a.preferences.drink[key][value];
+      });
+    });
+  }
 
   // 特殊な好み（特殊タグ）の調査状況
   // タグごとに、判明したら true、未判明は null を保存する
@@ -811,9 +900,32 @@ function giveItem(kind, id) {
   record.owned = true;
   record.unlocked = true;
 
+  // 飲み物は入手した時点で香り・口当たり・温度が決まる
+  // （入手経路によらない。すでに決まっている場合はそのまま）
+  if (kind === "drinks") {
+    ensureDrinkInstanceParams(record);
+  }
+
   refreshOwnedLists();
   saveGame();
   return true;
+}
+
+// 飲み物の提供杯数を返す（派生飲み物の解禁判定用）
+function getDrinkServedCount(id) {
+  const record = state && state.items.drinks[id];
+  return record && Number.isInteger(record.servedCount)
+    ? record.servedCount
+    : 0;
+}
+
+// 飲み物の提供杯数を加算する（冒険者・一般客の注文成立分）
+function addDrinkServedCount(id, amount) {
+  if (!state) return;
+  const record = state.items.drinks[id];
+  if (!record) return;
+  ensureDrinkInstanceParams(record);
+  record.servedCount += typeof amount === "number" ? amount : 1;
 }
 
 // 保存してある、作った料理を読み込んで、手持ちに加える
@@ -950,6 +1062,12 @@ function applyRosterToGame(isNewGame) {
     state.rosterAdventurers = isNewGame
       ? generateRunRoster()
       : cloneGameData(adventurerMaster);
+  }
+
+  // 飲み物の好みを新方式（理想値）にそろえる
+  // （旧セーブの名簿・固定コアの旧カテゴリ好みは理想値へ移行する）
+  if (typeof normalizeDrinkPreferences === "function") {
+    state.rosterAdventurers.forEach(normalizeDrinkPreferences);
   }
 
   adventurers = state.rosterAdventurers;

@@ -114,6 +114,9 @@ const route = item.acquisition? item.acquisition.route: "";
 // 商会品は商会画面で最初から名前と条件が見えている
 if (route === "commerce") return "known";
 
+// 派生飲み物も商会画面に条件つきで並ぶので、最初から名前と条件を表示する
+if (route === "derivative") return "known";
+
 // 市場の噂で聞いた品
 if (isRumoredItem(kind, item.id)) return "known";
 
@@ -135,16 +138,20 @@ text = item.main;
 text = item.fieldLabel + "：" + item.dishValue;
 } else {
 text =
-item.type +
-"／度数・" +
-item.alcohol +
-"／" +
-item.smell +
-"／" +
-item.mouthfeel +
-"（利益" +
-item.profit +
-" G）";
+"原料・" + item.type +
+"／度数" + item.alcohol +
+"／大衆向け度" + item.popularity +
+"（利益" + item.profit + " G）";
+// 所持済みなら、入手時に決まった香り・口当たり・温度と提供杯数も出す
+const record = state && state.items.drinks[item.id];
+if (record && record.owned) {
+ensureDrinkInstanceParams(record);
+text +=
+"／香り" + record.smell +
+"・口当たり" + record.mouthfeel +
+"・温度" + record.temperature +
+"／提供" + record.servedCount + "杯";
+}
 }
 
 if (item.fixedTag) {
@@ -185,6 +192,19 @@ entry.price +
 
 if (acq.route === "backAlley") {
 return "裏路地";
+}
+
+if (acq.route === "derivative") {
+const entry = context? context.commerceByItemKey[key]: null;
+const base = drinks.find(function (d) { return d.id === acq.baseId; });
+const threshold = entry && entry.condition
+? entry.condition.min
+: DRINK_DERIVATIVE_SERVE_THRESHOLD_BY_BASE_RARITY[base? base.rarity: 3];
+return (
+"商会（「" + (base? base.name: acq.baseId) + "」を" + threshold +
+"杯提供で並ぶ／現在" + getDrinkServedCount(acq.baseId) + "杯" +
+(entry? "／" + entry.price + " G": "") + "）"
+);
 }
 
 if (acq.route === "event") {

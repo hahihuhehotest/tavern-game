@@ -716,11 +716,11 @@ function buildBackAlleyAttributeText(kind, item) {
   }
 
   return (
-    "種類：" + item.type +
+    "原料：" + item.type +
     "／度数：" + item.alcohol +
-    "／香り：" + item.smell +
-    "／口当たり：" + item.mouthfeel +
-    "／利益 " + item.profit + "G"
+    "／大衆向け度：" + item.popularity +
+    "／利益 " + item.profit + "G" +
+    "（香り・口当たり・温度は入手時に決まる）"
   );
 }
 
@@ -1066,6 +1066,20 @@ function listGossipCandidates(adventurer) {
     const info = PREF_CATEGORIES[category];
 
     Object.keys(info.values).forEach(function (key) {
+      // 飲み物の数値項目は理想値が分かれば全値が分かるので、候補は1つだけ
+      if (category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key)) {
+        const ideal = getDrinkIdeal(adventurer, key);
+        if (knowledge[adventurer.id][info.storeKey][key][ideal] === null) {
+          candidates.preference.push({
+            type: "preference",
+            category: category,
+            key: key,
+            value: ideal,
+            numericIdeal: true,
+          });
+        }
+        return;
+      }
       info.values[key].forEach(function (value) {
         if (knowledge[adventurer.id][info.storeKey][key][value] === null) {
           candidates.preference.push({
@@ -1158,20 +1172,28 @@ function listenToGossip() {
     const info = PREF_CATEGORIES[item.category];
     const rating = adventurer.preferences[item.category][item.key][item.value];
 
-    knowledge[adventurer.id][info.storeKey][item.key][item.value] = rating;
+    if (item.numericIdeal) {
+      validDrinkValues[item.key].forEach(function (value) {
+        knowledge[adventurer.id][info.storeKey][item.key][value] =
+          adventurer.preferences.drink[item.key][value];
+      });
+    } else {
+      knowledge[adventurer.id][info.storeKey][item.key][item.value] = rating;
+    }
     saveGame();
 
     talk = buildGossipPreferenceText(adventurer, item, rating);
-    result =
-      info.prefix +
-      info.labels[item.key] +
-      "「" +
-      item.value +
-      "」は" +
-      getRatingLabel(rating) +
-      "（" +
-      rating +
-      "）だと分かった。";
+    result = item.numericIdeal
+      ? info.prefix + info.labels[item.key] + "の理想は" + item.value + "だと分かった。"
+      : info.prefix +
+        info.labels[item.key] +
+        "「" +
+        item.value +
+        "」は" +
+        getRatingLabel(rating) +
+        "（" +
+        rating +
+        "）だと分かった。";
   } else if (item.type === "ability") {
     const value = adventurer.abilities[item.field.key];
     const band = getAbilityBand(value);

@@ -914,11 +914,11 @@ function buildShopDrinksPanel(container) {
             return (
               "・" +
               drink.name +
-              "（レア度" +
-              drink.rarity +
-              "・利益" +
-              drink.profit +
-              " G）"
+              "（" + drink.type +
+              "／レア度" + drink.rarity +
+              "・利益" + drink.profit + " G／" +
+              drinkParamsToText(drink) +
+              "／提供" + (drink.servedCount || 0) + "杯）"
             );
           })
         : ["（まだ飲み物がありません）"]
@@ -1368,7 +1368,7 @@ function createRosterAbilityTable(list) {
 // category は "dish"（料理）か "drink"（飲み物）
 const ROSTER_PREF_AXIS_LABELS = {
   dish: { main: "食材", richness: "濃さ", cooking: "調理法", style: "ｽﾀﾝｽ" },
-  drink: { type: "種類", alcohol: "度数", smell: "香り", mouthfeel: "口当" }
+  drink: { type: "原料", alcohol: "度数", smell: "香り", mouthfeel: "口当" }
 };
 
 // 好みの表のセルで使う、値の1文字略称（この表専用。他の表示は正式名のまま）
@@ -1381,9 +1381,9 @@ const ROSTER_PREF_VALUE_ABBR = {
   },
   drink: {
     type: { 麦: "麦", 米: "米", 果実: "果", その他: "他" },
-    alcohol: { 高: "高", 普通: "普", 低: "低", なし: "無" },
-    smell: { 芳醇: "芳", 穏やか: "穏", 軽快: "軽", 繊細: "繊" },
-    mouthfeel: { キレ: "キ", コク: "コ", ツヤ: "ツ", ピュア: "ピ" }
+    alcohol: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" },
+    smell: { 1: "1", 2: "2", 3: "3", 4: "4" },
+    mouthfeel: { 1: "1", 2: "2", 3: "3", 4: "4" }
   }
 };
 

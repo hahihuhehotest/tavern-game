@@ -53,11 +53,49 @@ return item.id === entry.id;
 function getCommerceEntries(kind) {
 if (!Array.isArray(commerceData)) return [];
 
-if (!kind) return commerceData.slice();
+// 派生飲み物は commerce.json ではなくマスターから候補を作る
+// （元の飲み物を一定杯数提供すると買えるようになる）
+const derivativeEntries = drinks
+.filter(function (d) {
+return d.acquisition && d.acquisition.route === "derivative";
+})
+.map(function (d) {
+const base = drinks.find(function (b) {
+return b.id === d.acquisition.baseId;
+});
+const threshold =
+DRINK_DERIVATIVE_SERVE_THRESHOLD_BY_BASE_RARITY[base ? base.rarity : 3];
+return {
+id: d.id,
+kind: "drink",
+name: d.name,
+price: DRINK_DERIVATIVE_PRICE_BY_RARITY[d.rarity] || 900,
+condition: {
+type: "servedCount",
+baseId: d.acquisition.baseId,
+min: threshold,
+},
+conditionText:
+"「" + (base ? base.name : d.acquisition.baseId) + "」を" +
+threshold + "杯提供する",
+};
+});
 
-return commerceData.filter(function (entry) {
+const all = commerceData.concat(derivativeEntries);
+if (!kind) return all;
+
+return all.filter(function (entry) {
 return entry.kind === kind;
 });
+}
+
+// 派生飲み物の解禁に必要な提供杯数と現在の杯数（表示用）
+function getDerivativeServeProgress(entry) {
+if (!entry.condition || entry.condition.type !== "servedCount") return null;
+return {
+current: getDrinkServedCount(entry.condition.baseId),
+threshold: entry.condition.min,
+};
 }
 
 // ===== 解放条件の判定 =====
@@ -73,6 +111,11 @@ return entry.kind === kind;
 function isCommerceConditionMet(entry) {
 const condition = entry.condition;
 if (!condition) return true;
+
+// 派生飲み物：元の飲み物の提供杯数がしきい値以上
+if (condition.type === "servedCount") {
+return getDrinkServedCount(condition.baseId) >= condition.min;
+}
 
 if (condition.type === "areaInfo") {
 return getRegionProgress(condition.area).info >= condition.min;
@@ -205,8 +248,13 @@ button.addEventListener("click", function () {
 purchaseCommerceItemFromList(entry.id);
 });
 wrapper.appendChild(button);
-} else {
-status.textContent = "条件未達：" + entry.conditionText;
+ } else {
+const progress = getDerivativeServeProgress(entry);
+status.textContent =
+"条件未達：" + entry.conditionText +
+(progress
+? "（現在" + progress.current + "／" + progress.threshold + "杯）"
+: "");
 }
 
 wrapper.appendChild(label);
