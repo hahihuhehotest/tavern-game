@@ -1,7 +1,7 @@
 // ===== このファイルについて =====
-// 依頼（クエスト）の土台：依頼の生成、ランクと報酬の計算、
+// 依頼（クエスト）の土台：依頼の生成（依頼傾向の指定つき）、ランクと報酬の計算、
 // その日の依頼の提示（在庫管理は廃止。2026-12-17）、依頼一覧の表示、
-// 冒険者への紹介と受諾判定、冒険の進行（日数経過・中間イベント・
+// 冒険者の自動受注と受諾判定、冒険の進行（日数経過・中間イベント・
 // 最終結果の判定と支払い、冒険者ランクの上昇）。
 
 // ===== 依頼の生成に使う言葉 =====
@@ -151,8 +151,56 @@ function calculateQuestReward(quest) {
 
 // ===== 依頼の生成 =====
 
-// 分類を、出現割合（config の QUEST_CATEGORY_RATES）に沿って1つ選ぶ
+// ===== 依頼傾向（2026-12-18）=====
+// プレイヤーが営業準備画面で指定する生成傾向（state.questTendency）。
+// 地域・種類は「出やすくなる」重み付け、ランク指定は中心±1の分布、
+// ランク下限だけが禁止（下限未満は生成しない）。
+
+// 今の依頼傾向を返す（state が無い・壊れているときは全て指定なし）
+function getQuestTendency() {
+  const tendency =
+    state && isPlainObject(state.questTendency) ? state.questTendency : {};
+  return {
+    area: typeof tendency.area === "string" ? tendency.area : null,
+    category: typeof tendency.category === "string" ? tendency.category : null,
+    rank: typeof tendency.rank === "string" ? tendency.rank : null,
+    rankFloor:
+      typeof tendency.rankFloor === "string" ? tendency.rankFloor : null,
+  };
+}
+
+// 依頼の行き先を1つ選ぶ（地域指定があれば、約半分はその地域になる）
+// 指定地域が未解放のときは指定を無視する（解放済み地域にしか依頼は届かない）
+function pickQuestArea() {
+  const pool = getQuestAreaPool();
+  const specified = getQuestTendency().area;
+
+  if (
+    specified &&
+    pool.includes(specified) &&
+    Math.random() < QUEST_TENDENCY_AREA_CHANCE
+  ) {
+    return specified;
+  }
+
+  return pickRandom(pool);
+}
+
+// 分類を1つ選ぶ（種類指定があれば約半分はその種類、
+// 残りは出現割合 config の QUEST_CATEGORY_RATES に沿う）
 function pickQuestCategory() {
+  const specified = getQuestTendency().category;
+
+  if (
+    specified &&
+    QUEST_CATEGORY_RATES.some(function (entry) {
+      return entry.category === specified;
+    }) &&
+    Math.random() < QUEST_TENDENCY_CATEGORY_CHANCE
+  ) {
+    return specified;
+  }
+
   const total = QUEST_CATEGORY_RATES.reduce(function (sum, entry) {
     return sum + entry.rate;
   }, 0);
@@ -266,7 +314,7 @@ function exceedsQuestRankCap(quest) {
 function buildQuestOnce() {
   const category = pickQuestCategory();
 
-  const area = pickRandom(getQuestAreaPool());
+  const area = pickQuestArea();
 
   // 対象タグ：分類ごとの候補から選ぶ。竜は、その地方の情報度が
   // DRAGON_QUEST_MIN_AREA_INFO 以上のときだけ討伐の候補に入る
@@ -306,19 +354,203 @@ function buildQuestOnce() {
   return quest;
 }
 
+// ランク指定があるとき、生成する依頼のランクを1つ抽選する
+// 中心50％・上下1ランク25％ずつ（config の QUEST_TENDENCY_RANK_WEIGHTS）。
+// その地域のランク上限より強い分と、ランク下限より弱い分は、
+// 出せる範囲の端へ寄せる。下限が上限より強い（出せる範囲が無い）ときは
+// 上限のランクにする（評判・開拓度が育てば下限どおりになる）。
+function drawTendencyQuestRank(area) {
+  const tendency = getQuestTendency();
+  const centerIndex = QUEST_RANKS.indexOf(tendency.rank);
+  if (centerIndex === -1) return null;
+
+  const weights = QUEST_TENDENCY_RANK_WEIGHTS;
+  const total = weights.center + weights.adjacent * 2;
+  let roll = Math.random() * total;
+  let index = centerIndex;
+  if (roll < weights.adjacent) {
+    index = centerIndex - 1;
+  } else if (roll >= weights.adjacent + weights.center) {
+    index = centerIndex + 1;
+  }
+  index = Math.min(Math.max(index, 0), QUEST_RANKS.length - 1);
+
+  // 出せる範囲：地域の上限（強い側の端）〜ランク下限（弱い側の端）
+  // （QUEST_RANKS は強い順なので、添字は上限 <= 対象 <= 下限）
+  const floorIndex = tendency.rankFloor
+    ? QUEST_RANKS.indexOf(tendency.rankFloor)
+    : QUEST_RANKS.length - 1;
+  const capIndex = QUEST_RANKS.indexOf(getQuestRankCap(area));
+  if (capIndex > floorIndex) return QUEST_RANKS[capIndex];
+
+  index = Math.min(Math.max(index, capIndex), floorIndex);
+  return QUEST_RANKS[index];
+}
+
+// ランク下限より弱い依頼かどうか（下限が無ければ常に false）
+function belowQuestRankFloor(quest) {
+  const floor = getQuestTendency().rankFloor;
+  if (!floor) return false;
+  return QUEST_RANKS.indexOf(quest.rank) > QUEST_RANKS.indexOf(floor);
+}
+
+// 指定したランクちょうどの依頼を1件作る（ID はまだ振らない）
+// ランクの合計点（getQuestRankPoints）になるよう、難易度・期間・
+// 推奨能力のランク・対象タグの組み合わせを選んで作る。
+// 地域・種類は傾向の重み付けで選ぶが、その種類では点数が届かない
+// （例：研究でランクS）ときは討伐に替える。
+function buildQuestWithExactRank(targetRank, fixedArea) {
+  const pointsByRank = { G: 0, F: 1, E: 2, C: 5, B: 6, A: 7, S: 8 };
+  const targetPoints =
+    targetRank === "D" ? pickRandom([3, 4]) : pointsByRank[targetRank];
+
+  let category = pickQuestCategory();
+  const area = fixedArea || pickQuestArea();
+
+  // 対象タグで稼げる点数の候補（分類ごと）
+  // 竜（+2）は、その地方の情報度が足りるときだけ
+  const targetOptionsFor = function (cat) {
+    if (cat !== "討伐") return [{ points: 0, targets: QUEST_TARGET_POOLS[cat] }];
+    const options = [
+      { points: 0, targets: ["小型", "群れ"] },
+      { points: 1, targets: ["大型"] },
+    ];
+    if (getRegionProgress(area).info >= DRAGON_QUEST_MIN_AREA_INFO) {
+      options.push({ points: 2, targets: ["竜"] });
+    }
+    return options;
+  };
+
+  // 点数の配分の組み合わせを列挙する
+  // 難易度0〜2／期間6ターン以上で1／推奨能力B・Cが1項目につき1（最大4項目）
+  const combosFor = function (cat) {
+    const combos = [];
+    targetOptionsFor(cat).forEach(function (targetOption) {
+      for (let difficultyPoints = 0; difficultyPoints <= 2; difficultyPoints++) {
+        for (let durationPoints = 0; durationPoints <= 1; durationPoints++) {
+          for (let abilityPoints = 0; abilityPoints <= 4; abilityPoints++) {
+            if (
+              difficultyPoints +
+                durationPoints +
+                abilityPoints +
+                targetOption.points ===
+              targetPoints
+            ) {
+              combos.push({
+                difficultyPoints: difficultyPoints,
+                durationPoints: durationPoints,
+                abilityPoints: abilityPoints,
+                targetOption: targetOption,
+              });
+            }
+          }
+        }
+      }
+    });
+    return combos;
+  };
+
+  let combos = combosFor(category);
+  if (combos.length === 0) {
+    category = "討伐";
+    combos = combosFor(category);
+  }
+  const combo = pickRandom(combos);
+
+  const target = pickRandom(combo.targetOption.targets);
+
+  // 推奨能力：abilityPoints 項目をランクB・Cにし、残りはD・Eにする
+  const abilityCount = Math.max(
+    combo.abilityPoints,
+    questRandomInt(1, 4),
+  );
+  const shuffledKeys = abilityFields
+    .map(function (field) {
+      return field.key;
+    })
+    .sort(function () {
+      return Math.random() - 0.5;
+    });
+  const recommendedAbilities = shuffledKeys
+    .slice(0, abilityCount)
+    .map(function (key, index) {
+      return {
+        key: key,
+        rank:
+          index < combo.abilityPoints
+            ? pickRandom(["B", "C"])
+            : pickRandom(["D", "E"]),
+      };
+    });
+
+  const quest = {
+    id: null,
+    name: buildQuestName(category, target, area),
+    client: pickRandom(Object.keys(QUEST_CLIENT_BONUS)),
+    category: category,
+    difficulty: ["低", "普通", "高"][combo.difficultyPoints],
+    durationTurns:
+      combo.durationPoints === 1 ? questRandomInt(6, 8) : questRandomInt(3, 5),
+    recommendedAbilities: recommendedAbilities,
+    tags: {
+      area: area,
+      target: target,
+      others: buildNatureTags(),
+    },
+    surveyLevel: questRandomInt(0, 100),
+    rank: null,
+    reward: 0,
+    evalType: null,
+  };
+
+  quest.rank = calculateQuestRank(quest);
+  quest.reward = calculateQuestReward(quest);
+  quest.evalType = getQuestEvalType(quest);
+
+  return quest;
+}
+
 // 依頼を1件作る（ID は state.questCounter の連番）
-// ランクが上限を超えたら捨てて作り直し、上限回数まで繰り返しても
-// 上限以下にならなければ、安全な低ランク依頼（ランクF）で代える。
+// - ランク指定があるとき：中心±1の分布で抽選したランクちょうどで作る
+// - ランク下限だけがあるとき：通常生成し、下限未満・上限超えは作り直す
+// - どちらも無いとき：通常生成し、上限超えは作り直す
+// 作り直しが上限回数まで続いたら、出せる範囲のランクで狙って作る。
 // 保証用の低ランク依頼（generateQuestWithRank）は、この上限の対象外
 // （F・G はどの上限でも常に範囲内）。
 function generateQuest() {
+  const tendency = getQuestTendency();
+
+  if (tendency.rank) {
+    // 地域はランク上限の判定に使うので先に決め、依頼自体の地域も
+    // 傾向の抽選が偏らないよう、ここで決めた地域にそろえる
+    const area = pickQuestArea();
+    const targetRank = drawTendencyQuestRank(area);
+    const quest = buildQuestWithExactRank(targetRank, area);
+    quest.id = "q" + (state ? ++state.questCounter : 0);
+    return quest;
+  }
+
   for (let attempt = 0; attempt < QUEST_RANK_CAP_RETRIES; attempt++) {
     const quest = buildQuestOnce();
 
-    if (!exceedsQuestRankCap(quest)) {
+    if (!exceedsQuestRankCap(quest) && !belowQuestRankFloor(quest)) {
       quest.id = "q" + (state ? ++state.questCounter : 0);
       return quest;
     }
+  }
+
+  // 下限があるときは下限のランクで、無いときは安全な低ランク（F）で代える
+  // （下限が地域の上限より強いときは上限のランクにする）
+  if (tendency.rankFloor) {
+    const area = pickQuestArea();
+    const capIndex = QUEST_RANKS.indexOf(getQuestRankCap(area));
+    const floorIndex = QUEST_RANKS.indexOf(tendency.rankFloor);
+    const quest = buildQuestWithExactRank(
+      QUEST_RANKS[Math.max(floorIndex, capIndex)],
+      area,
+    );
+    quest.id = "q" + (state ? ++state.questCounter : 0);
+    return quest;
   }
 
   return generateQuestWithRank("F");
@@ -327,15 +559,21 @@ function generateQuest() {
 // その日に提示する依頼を作る（まだ state には入れない）
 // 件数は QUEST_DAILY_COUNT 件【仮置き】。うち QUEST_GUARANTEED_RANKS の
 // ランクの依頼を1件ずつ混ぜ、残りは通常の生成（ランク上限つき）で作る。
+// ただし依頼傾向でランク指定・ランク下限が設定されているときは、
+// 指定を優先して低ランク保証は外す（2026-12-18 ユーザー決定）。
 // 並び順はシャッフルして、保証ぶんがいつも同じ位置に来ないようにする
 function generateDailyQuests() {
   const quests = [];
+  const tendency = getQuestTendency();
+  const useGuarantee = !tendency.rank && !tendency.rankFloor;
 
-  QUEST_GUARANTEED_RANKS.forEach(function (rank) {
-    if (quests.length < QUEST_DAILY_COUNT) {
-      quests.push(generateQuestWithRank(rank));
-    }
-  });
+  if (useGuarantee) {
+    QUEST_GUARANTEED_RANKS.forEach(function (rank) {
+      if (quests.length < QUEST_DAILY_COUNT) {
+        quests.push(generateQuestWithRank(rank));
+      }
+    });
+  }
 
   while (quests.length < QUEST_DAILY_COUNT) {
     quests.push(generateQuest());
@@ -365,7 +603,7 @@ function buildLowRankQuest(targetPoints) {
   });
   const target = pickRandom(targetPool);
 
-  const area = pickRandom(getQuestAreaPool());
+  const area = pickQuestArea();
 
   let difficulty = "低";
   let durationTurns = questRandomInt(3, 5);
@@ -532,11 +770,132 @@ function formatQuestTags(quest) {
   return text || "―";
 }
 
+// 依頼傾向の設定を短い文章にする（依頼状況ビュー・営業準備で使う）
+function formatQuestTendency() {
+  const tendency = getQuestTendency();
+  const parts = [];
+  if (tendency.area) parts.push("地域：" + tendency.area);
+  if (tendency.category) parts.push("種類：" + tendency.category);
+  if (tendency.rank) parts.push("ランク：" + tendency.rank + "中心");
+  if (tendency.rankFloor) {
+    parts.push("ランク下限：" + tendency.rankFloor + "以上だけ");
+  }
+  return parts.length > 0 ? parts.join("／") : "指定なし";
+}
+
+// 依頼傾向の設定欄を描く（営業準備画面。変更はその場でセーブに保持し、
+// 次に生成される依頼から反映される）
+// updateStatus から毎回呼ばれるので、内容が変わっていないときは描き直さない
+// （選択欄を開いている途中で消えないようにするため）
+function renderQuestTendencySettings(container) {
+  if (!container) return;
+
+  const tendency = getQuestTendency();
+  const areas = getQuestAreaPool().slice();
+  if (tendency.area && !areas.includes(tendency.area)) {
+    areas.push(tendency.area);
+  }
+
+  const signature = JSON.stringify([areas, tendency]);
+  if (container.dataset.signature === signature) return;
+  container.dataset.signature = signature;
+
+  container.replaceChildren();
+
+  const heading = document.createElement("h4");
+  heading.textContent = "依頼の傾向";
+  container.appendChild(heading);
+
+  const note = document.createElement("p");
+  note.className = "action-note";
+  note.textContent =
+    "届く依頼の傾向を指定できます。冒険者は自分で受けたい依頼を受けます。設定は次に届く依頼から反映されます。";
+  container.appendChild(note);
+
+  const addSelect = function (labelText, key, options) {
+    const label = document.createElement("label");
+    label.textContent = labelText + "：";
+    const select = document.createElement("select");
+    options.forEach(function (option) {
+      const el = document.createElement("option");
+      el.value = option.value;
+      el.textContent = option.label;
+      select.appendChild(el);
+    });
+    select.value = tendency[key] || "";
+    select.addEventListener("change", function () {
+      if (!state) return;
+      if (!isPlainObject(state.questTendency)) {
+        state.questTendency = {
+          area: null,
+          category: null,
+          rank: null,
+          rankFloor: null,
+        };
+      }
+      state.questTendency[key] = select.value || null;
+      saveGame();
+      // 依頼状況ビューの傾向表示もそろえる
+      renderTodaysQuests(document.getElementById("questTodayMorning"));
+    });
+    label.appendChild(select);
+    container.appendChild(label);
+  };
+
+  addSelect(
+    "地域",
+    "area",
+    [{ value: "", label: "指定なし" }].concat(
+      areas.map(function (area) {
+        return { value: area, label: area };
+      }),
+    ),
+  );
+  addSelect(
+    "種類",
+    "category",
+    [{ value: "", label: "指定なし" }].concat(
+      QUEST_CATEGORY_RATES.map(function (entry) {
+        return { value: entry.category, label: entry.category };
+      }),
+    ),
+  );
+  // ランクは弱い順（G→S）に並べる
+  const ranksWeakFirst = QUEST_RANKS.slice().reverse();
+  addSelect(
+    "ランク",
+    "rank",
+    [{ value: "", label: "指定なし" }].concat(
+      ranksWeakFirst.map(function (rank) {
+        return { value: rank, label: rank + "中心" };
+      }),
+    ),
+  );
+  addSelect(
+    "ランク下限",
+    "rankFloor",
+    [{ value: "", label: "指定なし" }].concat(
+      ranksWeakFirst
+        .filter(function (rank) {
+          return rank !== "G";
+        })
+        .map(function (rank) {
+          return { value: rank, label: rank + "以上だけ" };
+        }),
+    ),
+  );
+}
+
 // その日の依頼を、表として表示する（営業結果の表と同じ summary-table を使う）
 function renderTodaysQuests(container) {
   if (!container) return;
 
   container.replaceChildren();
+
+  const tendencyNote = document.createElement("p");
+  tendencyNote.className = "action-note";
+  tendencyNote.textContent = "依頼の傾向：" + formatQuestTendency();
+  container.appendChild(tendencyNote);
 
   // その日の依頼は営業準備へ進むときに届くので、それまでは前日の分を出さない
   const presented = state && state.questProcessedDay === day;
@@ -602,11 +961,11 @@ function renderTodaysQuests(container) {
   container.appendChild(table);
 }
 
-// ===== 依頼の紹介・受諾判定（「⑭ 依頼の紹介・受諾判定」）=====
-// 紹介は1回につき1件。紹介の回数上限は QUEST_INTRO_MAX_ATTEMPTS。
-// 斡旋は対応とは別枠で、全員の対応の後の依頼斡旋フェイズで行う
-// （2026-12-17。tavern.js の startQuestBrokerage）。
-// 冒険者は依頼を掛け持ちしない（受けたら、その日はもう紹介しない）。
+// ===== 受諾判定（「⑭ 依頼の紹介・受諾判定」の判定式）=====
+// 受注は自動化し、全員の対応の後の依頼斡旋フェイズで、来客が順番に
+// 受諾ポイントの最も高い依頼を自分で受ける（2026-12-18。
+// tavern.js の startQuestBrokerage、quests.js の runAutoQuestBrokerage）。
+// 冒険者は依頼を掛け持ちしない（1人1件まで）。
 // 願望・興味関心タグの一致加点は、冒険者データにタグがまだ無いので未実装。
 
 // 冒険者ランク・依頼ランクの並び（強い順）
@@ -886,95 +1245,12 @@ function formatAcceptanceBreakdown(result) {
   return lines.join("\n");
 }
 
-// ===== 紹介の状態（その日だけ。保存しない）=====
-// { 冒険者ID: { attempts: 断られた回数, accepted: 今日すでに受けたか } }
-var todaysIntroductions = {};
-
-function resetTodaysIntroductions() {
-  todaysIntroductions = {};
-}
-
-function getIntroductionState(adventurerId) {
-  if (!todaysIntroductions[adventurerId]) {
-    todaysIntroductions[adventurerId] = { attempts: 0, accepted: false };
-  }
-  return todaysIntroductions[adventurerId];
-}
-
-// 依頼を断られたときの「お土産」：その依頼の推奨能力の中で
-// 最も不足していた能力が、段階名（低／中／高）の分かる段階（判明段階1）まで判明する。
-// 「俺の体力じゃ厳しそうだ」と断られ方から、力量がうかがえる、という扱い。
-// すでに段階名以上が判明している能力は飛ばして次点の能力にし、
-// 対象が無ければ通常の好み開示（出した料理・飲み物に紐づくもの）にフォールバックする。
-// servedMenu は、フォールバックの材料にする「今日出した料理・飲み物」の上書き。
-// 省略したときは来店時の記録（todaysDrinkOrders）から取る（営業中の従来動作）。
-// null を渡すと、フォールバックしない（朝の広場では料理・飲み物を出していないため）
-// 戻り値：表示・記録用の1文（何も判明しなければ null）
-function revealFromDeclinedQuest(adventurer, quest, servedMenu) {
-  const recommended = Array.isArray(quest.recommendedAbilities)
-    ? quest.recommendedAbilities
-    : [];
-
-  // 不足の大きい順に並べる（不足＝能力ランクが推奨ランクより何段下か。
-  // QUEST_RANKS は強い順なので、添字は弱いほど大きい。
-  // 同点なら、推奨能力の並び順で先のものを優先する）
-  const candidates = recommended
-    .map(function (rec, order) {
-      const value = adventurer.abilities
-        ? adventurer.abilities[rec.key]
-        : undefined;
-      const gap =
-        QUEST_RANKS.indexOf(abilityValueToRank(value)) -
-        QUEST_RANKS.indexOf(rec.rank);
-      return { key: rec.key, gap: gap, order: order };
-    })
-    .sort(function (a, b) {
-      return b.gap - a.gap || a.order - b.order;
-    });
-
-  for (let i = 0; i < candidates.length; i++) {
-    const field = abilityFields.find(function (f) {
-      return f.key === candidates[i].key;
-    });
-    if (!field) continue;
-
-    const stage =
-      knowledge[adventurer.id] &&
-      typeof knowledge[adventurer.id][field.key] === "number"
-        ? knowledge[adventurer.id][field.key]
-        : 0;
-
-    // 段階名が分かる段階（1）に達していない能力だけが対象
-    if (stage < 1) {
-      return "断られてしまったが、" + advanceField(adventurer, field, 1);
-    }
-  }
-
-  // フォールバック：通常の好み開示（今日出して注文された料理・飲み物に紐づく項目）
-  // servedMenu が null のとき（朝の広場）は、出した料理・飲み物が無いので行わない
-  let stored = null;
-
-  if (servedMenu !== undefined) {
-    stored = servedMenu;
-  } else if (typeof todaysDrinkOrders !== "undefined") {
-    const index = adventurers.indexOf(adventurer);
-    stored = index >= 0 ? todaysDrinkOrders[index] : null;
-  }
-
-  if (stored && stored.evaluation) {
-    const hint = discoverPreference(
-      adventurer,
-      { dish: stored.dish, drink: stored.drink },
-      stored.evaluation,
-    );
-
-    if (hint) {
-      return "断られてしまったが、" + hint.summary;
-    }
-  }
-
-  return null;
-}
+// ===== 自動受注（2026-12-18 ユーザー決定）=====
+// プレイヤーが来客それぞれに依頼を指定するのはテンポが悪いため、
+// 依頼斡旋フェイズでは来客が順番に、今日の依頼の中から受諾ポイントが
+// 最も高いもの（受諾ライン以上）を自分で受ける形にした。
+// プレイヤーは依頼傾向（地域・種類・ランク・ランク下限）の指定だけを行う。
+// 旧来の「紹介」機構と、断られた場合の能力判明は廃止した。
 
 // 冒険者が、進行中の依頼を持っているか
 function isAdventurerOnQuest(adventurerId) {
@@ -985,202 +1261,111 @@ function isAdventurerOnQuest(adventurerId) {
   });
 }
 
-// 冒険者に依頼を紹介する
-// 戻り値：{ ok, accepted, impossible, message, result（受諾判定）, quest }
-// - ランク不足で受注できない依頼は「紹介できない」として返し、
-//   紹介回数（attempts）は数えない（選ぶ前に分かることなので）
-// - 受けた場合：その日の依頼一覧から消え、state.activeQuests に入る
-//   （冒険の進行は processActiveQuests() が担当する）
-// options（朝の広場から呼ぶときだけ使う。省略時は営業中の従来動作）：
-//   allowedPhases：紹介できるフェイズの一覧（既定は ["tavern"]）
-//   mood：機嫌の上書き（広場は料理・飲み物を出していないので "normal"）
-//   introState：紹介の状態（attempts／accepted）の上書き。
-//               広場は夜のやりとりと別枠なので、広場専用の状態を渡す
-//   servedMenu：断られたときの好み開示フォールバックの材料。
-//               広場は null（フォールバックしない）
-function introduceQuest(adventurerIndex, questId, options) {
-  options = options || {};
-
-  const adventurer = adventurers[adventurerIndex];
-  if (!adventurer) {
-    return { ok: false, message: "冒険者がいません。" };
-  }
-
-  const allowedPhases = options.allowedPhases || ["tavern"];
-  if (!allowedPhases.includes(phase)) {
-    return { ok: false, message: "営業中ではありません。" };
-  }
-
-  // 機嫌が悪い冒険者にも紹介できる（2026-12-17 ユーザー決定）。
-  // ただし受諾判定のラインが上がる（QUEST_ACCEPTANCE_LINES の bad）ので、
-  // 受けてもらいにくい
-  const mood =
-    typeof options.mood === "string"
-      ? options.mood
-      : getTodaysMood(adventurerIndex);
-
-  const introState = options.introState || getIntroductionState(adventurer.id);
-
-  if (introState.accepted) {
-    return {
-      ok: false,
-      message: adventurer.name + "は、今日はすでに依頼を受けています。",
-    };
-  }
-
-  if (isAdventurerOnQuest(adventurer.id)) {
-    return {
-      ok: false,
-      message: adventurer.name + "は、依頼を受けて冒険中です。",
-    };
-  }
-
-  if (introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS) {
-    return {
-      ok: false,
-      message:
-        adventurer.name +
-        "には、今日はもう紹介できません（" +
-        QUEST_INTRO_MAX_ATTEMPTS +
-        "回断られました）。",
-    };
-  }
-
+// 依頼の受注を確定させる（その日の一覧から消し、進行中に入れる）
+function acceptQuest(adventurer, quest) {
   const todaysQuests = getTodaysQuests();
-  const questIndex = todaysQuests.findIndex(function (quest) {
-    return quest.id === questId;
+  const questIndex = todaysQuests.findIndex(function (q) {
+    return q.id === quest.id;
+  });
+  if (questIndex !== -1) todaysQuests.splice(questIndex, 1);
+
+  if (!Array.isArray(state.activeQuests)) state.activeQuests = [];
+  state.activeQuests.push({
+    questId: quest.id,
+    quest: quest,
+    adventurerId: adventurer.id,
+    startDay: day,
+    remainingTurns: quest.durationTurns,
+    roadPoints: 0,
+    infoPoints: 0,
+    intermediateEvents: 0,
   });
 
-  if (questIndex === -1) {
-    return { ok: false, message: "その依頼は、もうありません。" };
-  }
+  const progress = getAdventurerProgress(adventurer.id);
+  if (progress) progress.totalAccepted++;
+}
 
-  const quest = todaysQuests[questIndex];
-  const result = calculateAcceptancePoints(adventurer, quest, mood);
+// 来客が順番に依頼を自動で受ける（依頼斡旋フェイズの本体）
+// visitorIndexes：来客の添字（来た順）。1人1件まで。
+// ランク的に受けられない依頼は候補から外し、受諾ポイントが最も高い
+// 依頼が受諾ライン以上なら受ける（同点なら報酬の高い方）。
+// 機嫌が悪い冒険者も対象だが、受諾ラインが上がるので受けにくい。
+// 戻り値：来客ごとの結果の一覧
+//   { adventurerIndex, adventurer, quest（受けた依頼。受けなければ null）, result }
+function runAutoQuestBrokerage(visitorIndexes) {
+  const results = [];
 
-  if (result.impossible) {
-    addLog(
-      day +
-        "日目：" +
-        adventurer.name +
-        "に依頼「" +
-        quest.name +
-        "」は紹介できなかった（" +
-        result.reason +
-        "）。",
-    );
-    return {
-      ok: false,
-      impossible: true,
-      message: "紹介できません：" + result.reason + "。",
-      result: result,
-      quest: quest,
-    };
-  }
+  (visitorIndexes || []).forEach(function (index) {
+    const adventurer = adventurers[index];
+    if (!adventurer) return;
 
-  const breakdownText = formatAcceptanceBreakdown(result);
+    if (isAdventurerOnQuest(adventurer.id)) {
+      results.push({
+        adventurerIndex: index,
+        adventurer: adventurer,
+        quest: null,
+        result: null,
+      });
+      return;
+    }
 
-  if (result.accept) {
-    todaysQuests.splice(questIndex, 1);
+    const mood = getTodaysMood(index);
+    let best = null;
 
-    if (!Array.isArray(state.activeQuests)) state.activeQuests = [];
-    state.activeQuests.push({
-      questId: quest.id,
-      quest: quest,
-      adventurerId: adventurer.id,
-      startDay: day,
-      remainingTurns: quest.durationTurns,
-      roadPoints: 0,
-      infoPoints: 0,
-      intermediateEvents: 0,
+    getTodaysQuests().forEach(function (quest) {
+      const result = calculateAcceptancePoints(adventurer, quest, mood);
+      if (result.impossible) return;
+      if (
+        !best ||
+        result.points > best.result.points ||
+        (result.points === best.result.points &&
+          quest.reward > best.quest.reward)
+      ) {
+        best = { quest: quest, result: result };
+      }
     });
 
-    // 受けた件数を、冒険者の実績に数える
-    const progress = getAdventurerProgress(adventurer.id);
-    if (progress) progress.totalAccepted++;
+    if (best && best.result.accept) {
+      acceptQuest(adventurer, best.quest);
+      addLog(
+        day +
+          "日目：" +
+          adventurer.name +
+          "が依頼「" +
+          best.quest.name +
+          "」を受けた（期間" +
+          best.quest.durationTurns +
+          "ターン、報酬" +
+          best.quest.reward +
+          "G）。受諾判定：" +
+          best.result.points +
+          "点／ライン" +
+          best.result.line +
+          "点。",
+      );
+      results.push({
+        adventurerIndex: index,
+        adventurer: adventurer,
+        quest: best.quest,
+        result: best.result,
+      });
+    } else {
+      addLog(
+        day + "日目：" + adventurer.name + "は依頼を受けなかった。",
+      );
+      results.push({
+        adventurerIndex: index,
+        adventurer: adventurer,
+        quest: null,
+        result: best ? best.result : null,
+      });
+    }
+  });
 
-    introState.accepted = true;
-    saveGame();
-
-    addLog(
-      day +
-        "日目：" +
-        adventurer.name +
-        "が依頼「" +
-        quest.name +
-        "」を受けた（期間" +
-        quest.durationTurns +
-        "ターン、報酬" +
-        quest.reward +
-        "G）。受諾判定：" +
-        result.points +
-        "点／ライン" +
-        result.line +
-        "点。",
-    );
-
-    return {
-      ok: true,
-      accepted: true,
-      message:
-        adventurer.name +
-        "は、依頼「" +
-        quest.name +
-        "」を受けた！\n" +
-        breakdownText,
-      result: result,
-      quest: quest,
-    };
-  }
-
-  introState.attempts++;
-
-  // 断られても、最も不足していた能力の力量がうかがえる（能力の範囲開示。
-  // 対象が無ければ好み開示。revealFromDeclinedQuest を参照）
-  const revealText = revealFromDeclinedQuest(
-    adventurer,
-    quest,
-    options.servedMenu,
-  );
-
-  const remainingAttempts = QUEST_INTRO_MAX_ATTEMPTS - introState.attempts;
-  const attemptsNote =
-    remainingAttempts > 0
-      ? "（今日の紹介はあと" + remainingAttempts + "回）"
-      : "（今日の紹介はこれで終わり）";
-
-  addLog(
-    day +
-      "日目：" +
-      adventurer.name +
-      "は依頼「" +
-      quest.name +
-      "」を断った。受諾判定：" +
-      result.points +
-      "点／ライン" +
-      result.line +
-      "点" +
-      attemptsNote +
-      "。" +
-      (revealText ? " " + revealText : ""),
-  );
-
-  return {
-    ok: true,
-    accepted: false,
-    message:
-      adventurer.name +
-      "は、依頼「" +
-      quest.name +
-      "」を断った。\n" +
-      breakdownText +
-      "\n" +
-      attemptsNote +
-      (revealText ? "\n" + revealText : ""),
-    result: result,
-    quest: quest,
-  };
+  saveGame();
+  return results;
 }
+
 
 // ===== 冒険の進行（「⑬ 依頼の進行・道中イベント・報酬評価」）=====
 // 受けた依頼は、1日に1ターンずつ進む。処理のタイミングは依頼の追加と同じ

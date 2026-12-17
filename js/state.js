@@ -171,6 +171,9 @@ function createNewState() {
     todaysQuests: [],
     questCounter: 0,
     questProcessedDay: 0,
+    // 依頼傾向（営業準備画面で設定。null は指定なし。quests.js が管理する）
+    // area：地域／category：種類／rank：中心ランク／rankFloor：ランク下限
+    questTendency: { area: null, category: null, rank: null, rankFloor: null },
     adventureProcessedDay: 0,
     activeQuests: [],
     shopRequests: [],
@@ -313,6 +316,26 @@ function normalizeState(saved) {
   result.todaysQuests = Array.isArray(s.todaysQuests)
     ? s.todaysQuests.filter(isPlainObject)
     : [];
+
+  // 依頼傾向（無い古いセーブでは全て指定なし。不正な値は指定なしに戻す。
+  // 地域は解放済みかどうかを生成時に見るので、ここでは文字列かどうかだけ見る）
+  const savedTendency = isPlainObject(s.questTendency) ? s.questTendency : {};
+  const validQuestRanks = ["S", "A", "B", "C", "D", "E", "F", "G"];
+  result.questTendency = {
+    area:
+      typeof savedTendency.area === "string" && savedTendency.area
+        ? savedTendency.area
+        : null,
+    category: ["討伐", "採取", "調査", "研究"].includes(savedTendency.category)
+      ? savedTendency.category
+      : null,
+    rank: validQuestRanks.includes(savedTendency.rank)
+      ? savedTendency.rank
+      : null,
+    rankFloor: validQuestRanks.includes(savedTendency.rankFloor)
+      ? savedTendency.rankFloor
+      : null,
+  };
 
   // 進行中の依頼（無い古いセーブでは空にする）
   result.activeQuests = Array.isArray(s.activeQuests)

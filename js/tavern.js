@@ -678,8 +678,8 @@ function hasUsedTodaysAction(adventurerId) {
 // その日の、その冒険者の機嫌が「悪（bad）」かどうか
 // 機嫌は quests.js の getTodaysMood（来店時の評価から決まる）で判定する。
 // 機嫌が悪い（料理も飲み物も注文しなかった）冒険者には対応できない
-// （従来どおり。依頼の斡旋だけは、機嫌が悪くても勧められる。
-//   ただし受諾判定のラインが上がるので、受けてもらいにくい）
+// （従来どおり。依頼の自動受注だけは、機嫌が悪くても対象になる。
+//   ただし受諾判定のラインが上がるので、受けにくい）
 function isTodaysMoodBad(index) {
   return (
     typeof getTodaysMood === "function" && getTodaysMood(index) === "bad"
@@ -711,10 +711,10 @@ function refreshAdventurerActionButtons(index) {
   const note = document.getElementById("actionNote" + index);
   if (note) {
     note.textContent = used
-      ? "今日の対応は済んでいます。依頼の斡旋は、全員の対応の後に行います。"
+      ? "今日の対応は済んでいます。依頼は、全員の対応の後に冒険者が自分で受けます。"
       : moodBad
-        ? "機嫌が悪く、対応はできそうにない。依頼の斡旋は、全員の対応の後に行えます。"
-        : "今日の対応は、好みの会話・能力の会話・情報交換・雑談のうち1つだけです。依頼の斡旋は、全員の対応の後に行います。";
+        ? "機嫌が悪く、対応はできそうにない。依頼は、全員の対応の後に自分で受けるかもしれません。"
+        : "今日の対応は、好みの会話・能力の会話・情報交換・雑談のうち1つだけです。依頼は、全員の対応の後に冒険者が自分で受けます。";
   }
 }
 
@@ -1554,7 +1554,7 @@ function showAdventurer(index) {
     nextButton.hidden = true;
   } else {
     // 注文しなかった：この冒険者への対応はここで終わり
-    // （機嫌が悪いので対応できない。依頼の斡旋は後のフェイズで勧められる）
+    // （機嫌が悪いので対応できない。依頼は後のフェイズで自分で受けるかもしれない）
     ADVENTURER_ACTION_BUTTON_IDS.forEach(function (idPrefix) {
       const actionButton = document.getElementById(idPrefix + index);
       if (actionButton) actionButton.hidden = true;
@@ -1682,10 +1682,9 @@ function openTavern() {
     resetTodaysSales();
     resetTodaysItemSales();
     todaysDrinkOrders = {};
-    resetTodaysIntroductions();
     resetTodaysInfoExchanges();
     resetTodaysActions();
-    questBrokerageResults = {};
+    questBrokerageResults = null;
 
     // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない。
     // 評判がしきい値に達していないランク帯の人も、まだ来店しない）
@@ -2017,161 +2016,75 @@ function nextAdventurer(index) {
   scrollToTop();
 }
 
-// ===== 依頼斡旋フェイズ（2026-12-17）=====
-// 全員の対応を終えた後に、今日の依頼を来ている冒険者に勧める。
-// 対応（1人1日1つ）とは別枠で、来客それぞれに1回まで紹介できる
-// （QUEST_INTRO_MAX_ATTEMPTS。断られた回数を数える）。
-// 機嫌が悪い冒険者にも勧められるが、受諾判定のラインが上がる
-// （quests.js の QUEST_ACCEPTANCE_LINES）ので受けてもらいにくい。
-// ランク不足の依頼は紹介できず、紹介回数も数えない（従来どおり）。
+// ===== 依頼斡旋フェイズ（2026-12-17、自動受注化は2026-12-18）=====
+// 全員の対応を終えた後に、来客が順番に今日の依頼の中から
+// 受けたいものを自分で受ける（quests.js の runAutoQuestBrokerage）。
+// プレイヤーは依頼を指定せず、結果を見るだけ。
+// 機嫌が悪い冒険者も対象だが、受諾判定のラインが上がる
+// （quests.js の QUEST_ACCEPTANCE_LINES）ので受けにくい。
 
-// 斡旋の結果文（冒険者の添字ごと。その日だけの記録）
-var questBrokerageResults = {};
+// 自動受注の結果（その日だけの記録。null はまだ実行していない）
+var questBrokerageResults = null;
 
-// 依頼斡旋フェイズの画面を描く（来客ごとに、依頼の選択欄と勧めるボタン）
+// 依頼斡旋フェイズの画面を描く（誰が何を受けたかの一覧）
 function renderQuestBrokerage() {
   const list = document.getElementById("questBrokerageList");
   if (!list) return;
   list.replaceChildren();
 
-  const visitors = Array.isArray(todaysVisitorIndexes)
-    ? todaysVisitorIndexes
+  const results = Array.isArray(questBrokerageResults)
+    ? questBrokerageResults
     : [];
-  const todaysQuests = getTodaysQuests();
 
-  if (todaysQuests.length === 0) {
+  if (results.length === 0) {
     const note = document.createElement("p");
-    note.textContent = "勧められる依頼は、もうありません。";
+    note.textContent = "今日は、依頼を受ける冒険者はいませんでした。";
     list.appendChild(note);
+    return;
   }
 
-  visitors.forEach(function (index) {
-    const adventurer = adventurers[index];
-    if (!adventurer) return;
-
+  results.forEach(function (entry) {
     const row = document.createElement("div");
     row.className = "brokerage-row";
 
-    const heading = document.createElement("h4");
-    heading.textContent =
-      adventurer.name + "（ランク" + getAdventurerRank(adventurer) + "）";
-    row.appendChild(heading);
-
-    const introState = getIntroductionState(adventurer.id);
-    const done =
-      introState.accepted ||
-      introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS ||
-      isAdventurerOnQuest(adventurer.id);
-
-    const select = document.createElement("select");
-    select.id = "brokerageQuestSelect" + index;
-    if (todaysQuests.length === 0) {
-      const option = document.createElement("option");
-      option.value = "";
-      option.textContent = "紹介できる依頼がありません";
-      select.appendChild(option);
+    const line = document.createElement("p");
+    if (entry.quest) {
+      line.textContent =
+        entry.adventurer.name +
+        "は「" +
+        entry.quest.name +
+        "」を受けた。（" +
+        entry.quest.category +
+        "／ランク" +
+        entry.quest.rank +
+        "／報酬" +
+        entry.quest.reward +
+        "／期間" +
+        entry.quest.durationTurns +
+        "）";
     } else {
-      todaysQuests.forEach(function (quest) {
-        const option = document.createElement("option");
-        option.value = quest.id;
-        option.textContent =
-          quest.name +
-          "（" +
-          quest.category +
-          "／ランク" +
-          quest.rank +
-          "／報酬" +
-          quest.reward +
-          "）";
-        select.appendChild(option);
-      });
+      line.textContent = entry.adventurer.name + "は依頼を受けなかった。";
     }
-    select.disabled = done || todaysQuests.length === 0;
-    row.appendChild(select);
-
-    const button = document.createElement("button");
-    button.id = "brokerageButton" + index;
-    button.type = "button";
-    button.textContent = "この依頼を勧める";
-    button.disabled = done || todaysQuests.length === 0;
-    button.addEventListener("click", function () {
-      introduceQuestInBrokerage(index);
-    });
-    row.appendChild(button);
-
-    // 依頼を切り替えたら、前の依頼の結果文は消す
-    // （切り替え後の依頼の結果と取り違えないため）
-    select.addEventListener("change", function () {
-      delete questBrokerageResults[index];
-      const resultBox = document.getElementById("brokerageResult" + index);
-      if (resultBox) {
-        resultBox.textContent = "";
-        resultBox.hidden = true;
-      }
-    });
-
-    const resultBox = document.createElement("div");
-    resultBox.id = "brokerageResult" + index;
-    resultBox.className = "dialogue";
-    if (questBrokerageResults[index]) {
-      resultBox.textContent = questBrokerageResults[index];
-      resultBox.hidden = false;
-    } else {
-      resultBox.hidden = true;
-    }
-    row.appendChild(resultBox);
+    row.appendChild(line);
 
     list.appendChild(row);
   });
 }
 
 // 依頼斡旋フェイズへ進む（全員の対応終了後）
+// 入った時点で自動受注を実行し、結果を表示する（1日1回だけ）
 function startQuestBrokerage() {
-  questBrokerageResults = {};
+  if (!Array.isArray(questBrokerageResults)) {
+    questBrokerageResults = runAutoQuestBrokerage(todaysVisitorIndexes);
+  }
   renderQuestBrokerage();
   setTavernClosingStep("brokerage");
-  addLog(day + "日目：依頼の斡旋を始めた。");
 }
 
-// 「この依頼を勧める」ボタンの処理
-// 結果（受けた／断った／紹介できない＋判定の内訳）は結果欄と記録に出す
-function introduceQuestInBrokerage(index) {
-  if (phase !== "tavern") return;
-  if (tavernClosingStep !== "brokerage") return;
-
-  const adventurer = adventurers[index];
-  if (!adventurer) return;
-  if (
-    !Array.isArray(todaysVisitorIndexes) ||
-    !todaysVisitorIndexes.includes(index)
-  ) {
-    return;
-  }
-
-  const select = document.getElementById("brokerageQuestSelect" + index);
-  if (!select) return;
-
-  if (!select.value) {
-    questBrokerageResults[index] = "紹介できる依頼がありません。";
-    renderQuestBrokerage();
-    return;
-  }
-
-  const outcome = introduceQuest(index, select.value);
-  questBrokerageResults[index] = outcome.message;
-
-  // 依頼の一覧が変わる（受けられた依頼は消える）ので、全員分を描き直す。
-  // 結果文は questBrokerageResults から復元される
-  renderQuestBrokerage();
-}
-
-// 斡旋を終えて、冒険者同士のイベント（ペアが組めない日はリザルト）へ進む。
-// 勧めずに終えることもできる（「斡旋を終える」ボタン）
+// 斡旋を終えて、冒険者同士のイベント（ペアが組めない日はリザルト）へ進む
 function finishQuestBrokerage() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== "brokerage") return;
-
-  addLog(day + "日目：依頼の斡旋を終えた。");
 
   if (hasPendingPairEvent()) {
     tryFirePairEvent();
@@ -2180,6 +2093,7 @@ function finishQuestBrokerage() {
 
   showDayResult();
 }
+
 
 // ===== 増築 =====
 // 増築は4段階。段階は state.expansionStage に保存する（0が初期状態）。
