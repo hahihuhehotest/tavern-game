@@ -1373,8 +1373,18 @@ function plazaTalkToAdventurer(kind) {
     logLabel = "能力の会話";
   }
 
+  // messages は会話ブロック（{ dialogue, summary }）の一覧。
+  // 画面には会話を、ログには要約だけを残す（営業中と同じ文面）
   const text =
-    adventurer.dialogue + "\n\n" + heading + "\n" + messages.join("\n");
+    adventurer.dialogue +
+    "\n\n" +
+    heading +
+    "\n" +
+    messages
+      .map(function (message) {
+        return message.dialogue;
+      })
+      .join("\n\n");
 
   addLog(
     day +
@@ -1383,7 +1393,11 @@ function plazaTalkToAdventurer(kind) {
       "と" +
       logLabel +
       "。情報収集：「" +
-      messages.join(" / ") +
+      messages
+        .map(function (message) {
+          return message.summary;
+        })
+        .join(" / ") +
       "」",
   );
 

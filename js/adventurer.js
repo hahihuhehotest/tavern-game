@@ -781,7 +781,115 @@ function advanceField(adventurer, field, amount) {
   return field.label + "の正確な能力値が " + display + " と判明した。";
 }
 
-// advances（例：[1, 2]）の数だけ、別々の情報項目を、それぞれの段階ぶん進める
+// ===== 対応の会話文（好みの会話・能力の会話）=====
+// 判明した項目ごとに「店主の問いかけ→冒険者の答え→（→要約）」の
+// 会話ブロックを作る。セリフは config.js の表（口調ごと）から選ぶ。
+// 戻り値は { dialogue, summary } で、dialogue は画面表示用、
+// summary は要約1行（ログ用にも使う）。
+
+function fillTalkTemplate(adventurer, template, valuePhrase) {
+  let text = template.split("{fp}").join(getFirstPerson(adventurer));
+  if (valuePhrase !== undefined) {
+    text = text.split("{value}").join(valuePhrase);
+  }
+  return text;
+}
+
+function buildTalkBlock(adventurer, question, answer, summary) {
+  return {
+    dialogue:
+      "店主「" +
+      question +
+      "」\n" +
+      adventurer.name +
+      "「" +
+      answer +
+      "」\n（→" +
+      summary +
+      "）",
+    summary: summary,
+  };
+}
+
+// 能力の会話の1項目ぶん。before／after は判明の段階（能力は0〜2、志向は0→3）
+function buildAbilityTalkBlock(adventurer, field, before, after, summary) {
+  const tone = getPersonalityTone(adventurer);
+  const isAbility = field.key in adventurer.abilities;
+
+  let question = ABILITY_TALK_QUESTIONS[field.key];
+  let answer = null;
+
+  if (isAbility) {
+    // 帯が分かっていて正確な値まで進むときは、詳しく聞く問いかけにする
+    if (before >= 1 && after >= ABILITY_KNOWLEDGE_MAX_STAGE) {
+      question =
+        ABILITY_TALK_EXACT_QUESTIONS[field.key] || question;
+    }
+    const band = getAbilityTier(adventurer.abilities[field.key]).label;
+    const byBand = ABILITY_TALK_TEXTS[field.key][band];
+    answer = pickRandom(byBand[tone] || byBand["穏やか"]);
+  } else {
+    const value = adventurer.personality[field.key];
+    const byValue = ORIENTATION_TALK_TEXTS[field.key][value];
+    answer = pickRandom(byValue[tone] || byValue["穏やか"]);
+  }
+
+  return buildTalkBlock(
+    adventurer,
+    question,
+    fillTalkTemplate(adventurer, answer),
+    summary,
+  );
+}
+
+// 好みの会話の1項目ぶん。item は listUnknownPreferenceCandidates の候補、
+// rating はその値の評価（数値項目の理想値は評価5として扱う）
+function buildPreferenceTalkBlock(adventurer, item, rating, summary) {
+  const tone = getPersonalityTone(adventurer);
+
+  if (item.type === "special") {
+    const toneTexts = SPECIAL_REVEAL_TEXTS_BY_TONE[tone];
+    const template =
+      toneTexts && toneTexts[item.kind]
+        ? pickRandom(toneTexts[item.kind])
+        : SPECIAL_REVEAL_TEXTS[item.kind];
+    const answer = template
+      .split("{tag}")
+      .join(item.tag)
+      .split("{fp}")
+      .join(getFirstPerson(adventurer));
+    return buildTalkBlock(
+      adventurer,
+      PREFERENCE_TALK_QUESTIONS.special,
+      answer,
+      summary,
+    );
+  }
+
+  const question = PREFERENCE_TALK_QUESTIONS[item.category][item.key];
+  const phrase = getPairPrefValuePhrase(item.category, item.key, item.value);
+
+  let templates;
+  if (item.numericIdeal) {
+    templates =
+      PREFERENCE_TALK_IDEAL_TEXTS[tone] ||
+      PREFERENCE_TALK_IDEAL_TEXTS["穏やか"];
+  } else {
+    const tier = RATING_TIERS[String(rating)];
+    const byTier = PREFERENCE_TALK_TEXTS[tier];
+    templates = byTier[tone] || byTier["穏やか"];
+  }
+
+  return buildTalkBlock(
+    adventurer,
+    question,
+    fillTalkTemplate(adventurer, pickRandom(templates), phrase),
+    summary,
+  );
+}
+
+// advances（例：[1, 2]）の数だけ、別々の情報項目を、それぞれの段階ぶん進める。
+// 会話ブロック（{ dialogue, summary }）の一覧を返す
 function discoverByAdvances(adventurer, advances) {
   const messages = [];
   const available = getAvailableFields(adventurer);
@@ -801,11 +909,19 @@ function discoverByAdvances(adventurer, advances) {
     const field = available[pickedIndex];
     available.splice(pickedIndex, 1);
 
-    messages.push(advanceField(adventurer, field, amount));
+    const before = knowledge[adventurer.id][field.key];
+    const summary = advanceField(adventurer, field, amount);
+    const after = knowledge[adventurer.id][field.key];
+
+    if (summary === "") return;
+    messages.push(
+      buildAbilityTalkBlock(adventurer, field, before, after, summary),
+    );
   });
 
   if (messages.length === 0) {
-    messages.push("この冒険者について、能力と性格の情報はすべて判明している。");
+    const text = "この冒険者について、能力と性格の情報はすべて判明している。";
+    messages.push({ dialogue: text, summary: text });
   }
 
   return messages;
@@ -866,7 +982,7 @@ function listUnknownPreferenceCandidates(adventurer, includeSpecial) {
 }
 
 // 好みの会話で、好みを count 項目ぶん判明させる（料理・飲み物・特殊な好み）。
-// 能力・志向は判明しない。判明文の一覧を返す
+// 能力・志向は判明しない。会話ブロック（{ dialogue, summary }）の一覧を返す
 function discoverPreferencesByTalk(adventurer, count) {
   const messages = [];
   const candidates = listUnknownPreferenceCandidates(adventurer, true);
@@ -879,12 +995,19 @@ function discoverPreferencesByTalk(adventurer, count) {
 
     if (item.type === "special") {
       store.specialPref[item.kind][item.tag] = true;
-      messages.push(
+      const summary =
         "特殊な好み「" +
-          item.tag +
-          "」は" +
-          (item.kind === "love" ? "大好き" : "苦手") +
-          "だと分かった。",
+        item.tag +
+        "」は" +
+        (item.kind === "love" ? "大好き" : "苦手") +
+        "だと分かった。";
+      messages.push(
+        buildPreferenceTalkBlock(
+          adventurer,
+          item,
+          item.kind === "love" ? 5 : -2,
+          summary,
+        ),
       );
       continue;
     }
@@ -897,25 +1020,29 @@ function discoverPreferencesByTalk(adventurer, count) {
         store[info.storeKey][item.key][value] =
           adventurer.preferences.drink[item.key][value];
       });
-      messages.push(label + "の理想は" + item.value + "だと分かった。");
+      const summary = label + "の理想は" + item.value + "だと分かった。";
+      messages.push(buildPreferenceTalkBlock(adventurer, item, 5, summary));
     } else {
       const rating = adventurer.preferences[item.category][item.key][item.value];
       store[info.storeKey][item.key][item.value] = rating;
-      messages.push(
+      const summary =
         label +
-          "「" +
-          item.value +
-          "」は" +
-          getRatingLabel(rating) +
-          "（" +
-          rating +
-          "）だと分かった。",
+        "「" +
+        item.value +
+        "」は" +
+        getRatingLabel(rating) +
+        "（" +
+        rating +
+        "）だと分かった。";
+      messages.push(
+        buildPreferenceTalkBlock(adventurer, item, rating, summary),
       );
     }
   }
 
   if (messages.length === 0) {
-    messages.push("この冒険者の好みは、すべて判明している。");
+    const text = "この冒険者の好みは、すべて判明している。";
+    messages.push({ dialogue: text, summary: text });
   } else {
     saveGame();
   }
