@@ -810,3 +810,123 @@ function discoverByAdvances(adventurer, advances) {
 
   return messages;
 }
+
+// ===== 好みの会話（2026-12-17 対応4種化）=====
+// 料理と飲み物の好みのうち、まだ判明していないものの一覧
+// （飲み物の数値項目は理想値が分かれば全値が分かるので候補は1つ。
+//   特殊な好み（特殊タグの大好き／苦手）も候補に入れる。
+//   includeSpecial が false のときは特殊な好みを除く＝広場の噂話用）
+function listUnknownPreferenceCandidates(adventurer, includeSpecial) {
+  const candidates = [];
+  const store = knowledge[adventurer.id];
+  if (!store) return candidates;
+
+  PREF_CATEGORY_NAMES.forEach(function (category) {
+    const info = PREF_CATEGORIES[category];
+
+    Object.keys(info.values).forEach(function (key) {
+      if (category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key)) {
+        const ideal = getDrinkIdeal(adventurer, key);
+        if (ideal !== null && store[info.storeKey][key][ideal] === null) {
+          candidates.push({
+            type: "preference",
+            category: category,
+            key: key,
+            value: ideal,
+            numericIdeal: true,
+          });
+        }
+        return;
+      }
+      info.values[key].forEach(function (value) {
+        if (store[info.storeKey][key][value] === null) {
+          candidates.push({
+            type: "preference",
+            category: category,
+            key: key,
+            value: value,
+          });
+        }
+      });
+    });
+  });
+
+  if (includeSpecial && store.specialPref) {
+    const special = getSpecialPrefs(adventurer);
+    ["love", "hate"].forEach(function (kind) {
+      special[kind].forEach(function (tag) {
+        if (store.specialPref[kind] && store.specialPref[kind][tag] === null) {
+          candidates.push({ type: "special", kind: kind, tag: tag });
+        }
+      });
+    });
+  }
+
+  return candidates;
+}
+
+// 好みの会話で、好みを count 項目ぶん判明させる（料理・飲み物・特殊な好み）。
+// 能力・志向は判明しない。判明文の一覧を返す
+function discoverPreferencesByTalk(adventurer, count) {
+  const messages = [];
+  const candidates = listUnknownPreferenceCandidates(adventurer, true);
+  const store = knowledge[adventurer.id];
+
+  for (let i = 0; i < count && candidates.length > 0; i++) {
+    const pickedIndex = Math.floor(Math.random() * candidates.length);
+    const item = candidates[pickedIndex];
+    candidates.splice(pickedIndex, 1);
+
+    if (item.type === "special") {
+      store.specialPref[item.kind][item.tag] = true;
+      messages.push(
+        "特殊な好み「" +
+          item.tag +
+          "」は" +
+          (item.kind === "love" ? "大好き" : "苦手") +
+          "だと分かった。",
+      );
+      continue;
+    }
+
+    const info = PREF_CATEGORIES[item.category];
+    const label = info.prefix + info.labels[item.key];
+
+    if (item.numericIdeal) {
+      validDrinkValues[item.key].forEach(function (value) {
+        store[info.storeKey][item.key][value] =
+          adventurer.preferences.drink[item.key][value];
+      });
+      messages.push(label + "の理想は" + item.value + "だと分かった。");
+    } else {
+      const rating = adventurer.preferences[item.category][item.key][item.value];
+      store[info.storeKey][item.key][item.value] = rating;
+      messages.push(
+        label +
+          "「" +
+          item.value +
+          "」は" +
+          getRatingLabel(rating) +
+          "（" +
+          rating +
+          "）だと分かった。",
+      );
+    }
+  }
+
+  if (messages.length === 0) {
+    messages.push("この冒険者の好みは、すべて判明している。");
+  } else {
+    saveGame();
+  }
+
+  return messages;
+}
+
+// 雑談のセリフを口調に合わせて1つ返す（{fp} は一人称に差し替える）
+function buildChatLine(adventurer) {
+  const texts =
+    CHAT_TEXTS_BY_TONE[getPersonalityTone(adventurer)] ||
+    CHAT_TEXTS_BY_TONE["穏やか"];
+  return pickRandom(texts).split("{fp}").join(getFirstPerson(adventurer));
+}

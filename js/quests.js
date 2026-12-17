@@ -603,9 +603,9 @@ function renderTodaysQuests(container) {
 }
 
 // ===== 依頼の紹介・受諾判定（「⑭ 依頼の紹介・受諾判定」）=====
-// 紹介は1回につき1件。紹介の回数上限は QUEST_INTRO_MAX_ATTEMPTS
-// （2026-12-08 の「やりとり3択化」で1回になった。tavern.js の
-// 1日1アクション消費とも連動する）。
+// 紹介は1回につき1件。紹介の回数上限は QUEST_INTRO_MAX_ATTEMPTS。
+// 斡旋は対応とは別枠で、全員の対応の後の依頼斡旋フェイズで行う
+// （2026-12-17。tavern.js の startQuestBrokerage）。
 // 冒険者は依頼を掛け持ちしない（受けたら、その日はもう紹介しない）。
 // 願望・興味関心タグの一致加点は、冒険者データにタグがまだ無いので未実装。
 
@@ -1011,19 +1011,13 @@ function introduceQuest(adventurerIndex, questId, options) {
     return { ok: false, message: "営業中ではありません。" };
   }
 
-  // 機嫌が悪い冒険者には、依頼を紹介できない
-  // （広場では機嫌を "normal" として扱うので、この制限はかからない）
+  // 機嫌が悪い冒険者にも紹介できる（2026-12-17 ユーザー決定）。
+  // ただし受諾判定のラインが上がる（QUEST_ACCEPTANCE_LINES の bad）ので、
+  // 受けてもらいにくい
   const mood =
     typeof options.mood === "string"
       ? options.mood
       : getTodaysMood(adventurerIndex);
-
-  if (mood === "bad") {
-    return {
-      ok: false,
-      message: adventurer.name + "は機嫌が悪く、依頼を紹介できそうにない。",
-    };
-  }
 
   const introState = options.introState || getIntroductionState(adventurer.id);
 

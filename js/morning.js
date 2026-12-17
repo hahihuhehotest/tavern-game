@@ -875,9 +875,8 @@ function finishBackAlley() {
 //      いない情報が1つ分かる。かつて市場の「世間話」だったものを、
 //      同日のユーザー訂正で広場に復活させた）
 //   ② 冒険者と話す（その場にいる冒険者3人の名前が選択肢に並び、
-//      1人を選ぶと、営業中と同じやりとりのうち、話しかける／
-//      情報交換ができる。依頼の斡旋は広場ではしない
-//      （2026-12-09 ユーザー指示で削除））
+//      1人を選ぶと、営業中と同じ対応4種（好みの会話／能力の会話／
+//      情報交換／雑談）ができる。依頼の斡旋は広場ではしない）
 //   ③ 宣伝をする（店のコンセプト＝料理の主材を1つ選んで広めると、
 //      数ターンの間、その主材が好きな冒険者が来店しやすくなる）
 // ①は誰の話が聞けるかランダムで、②は狙った冒険者と（候補に
@@ -1062,36 +1061,8 @@ function listGossipCandidates(adventurer) {
     }
   });
 
-  PREF_CATEGORY_NAMES.forEach(function (category) {
-    const info = PREF_CATEGORIES[category];
-
-    Object.keys(info.values).forEach(function (key) {
-      // 飲み物の数値項目は理想値が分かれば全値が分かるので、候補は1つだけ
-      if (category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key)) {
-        const ideal = getDrinkIdeal(adventurer, key);
-        if (knowledge[adventurer.id][info.storeKey][key][ideal] === null) {
-          candidates.preference.push({
-            type: "preference",
-            category: category,
-            key: key,
-            value: ideal,
-            numericIdeal: true,
-          });
-        }
-        return;
-      }
-      info.values[key].forEach(function (value) {
-        if (knowledge[adventurer.id][info.storeKey][key][value] === null) {
-          candidates.preference.push({
-            type: "preference",
-            category: category,
-            key: key,
-            value: value,
-          });
-        }
-      });
-    });
-  });
+  // 好み（特殊な好みは噂話の対象にしない）
+  candidates.preference = listUnknownPreferenceCandidates(adventurer, false);
 
   return candidates;
 }
@@ -1305,7 +1276,12 @@ function refreshPlazaTalkPanel() {
   const used = plazaActed;
   const noSelection = plazaSelectedIndex === null;
 
-  ["plazaTalkButton", "plazaExchangeButton"].forEach(function (id) {
+  [
+    "plazaPrefTalkButton",
+    "plazaAbilityTalkButton",
+    "plazaExchangeButton",
+    "plazaChatButton",
+  ].forEach(function (id) {
     const button = document.getElementById(id);
     if (button) button.disabled = used || noSelection;
   });
@@ -1331,21 +1307,44 @@ function finishPlazaTalk(resultText) {
   refreshMorningBackButtons();
 }
 
-// 広場で「話しかける」ボタンの処理
-// 営業中の会話と同じ中身：友好度が上がり、情報項目が進む。
+// 広場で会話系3種（好みの会話／能力の会話／雑談）のボタンの処理
+// kind："pref"／"ability"／"chat"。営業中の対応と同じ中身。
 // 朝は料理・飲み物を出していないので、機嫌は「普通」として扱い、
-// 進む情報は通常の会話1回ぶん（STAGE_ADVANCE_NORMAL × 2項目）にする
-// （営業中は、注文した料理・飲み物1つにつき1項目ぶん進むのと同じ考え方）。
-// 店主への依頼を頼んでくることもある（営業中の会話と同じ）
-function plazaTalkToAdventurer() {
+// 判明は通常の会話1回ぶん（STAGE_ADVANCE_NORMAL × 2項目。
+// 好みの会話では判明項目数に換算する）にする。
+// 友好度が上がるのは雑談だけ。
+function plazaTalkToAdventurer(kind) {
   if (phase !== "plaza") return;
   if (plazaActed || plazaSelectedIndex === null) return;
+  if (!["pref", "ability", "chat"].includes(kind)) return;
 
   const adventurer = adventurers[plazaSelectedIndex];
   if (!adventurer) return;
 
-  // 店主との友好度：会話すると上がる（下がることはない）
-  addFriendship(adventurer.id, FRIENDSHIP_GAIN_TALK);
+  if (kind === "chat") {
+    addFriendship(adventurer.id, FRIENDSHIP_GAIN_CHAT);
+
+    const line = buildChatLine(adventurer);
+    const text =
+      adventurer.name +
+      "「" +
+      line +
+      "」\n\n【雑談】\n友好度が上がった（+" +
+      FRIENDSHIP_GAIN_CHAT +
+      "）。";
+
+    addLog(
+      day +
+        "日目：広場で" +
+        adventurer.name +
+        "と雑談。友好度 +" +
+        FRIENDSHIP_GAIN_CHAT +
+        "。",
+    );
+
+    finishPlazaTalk(text);
+    return;
+  }
 
   const advances = [STAGE_ADVANCE_NORMAL, STAGE_ADVANCE_NORMAL];
 
@@ -1358,16 +1357,32 @@ function plazaTalkToAdventurer() {
     advances.push(STAGE_ADVANCE_NORMAL);
   }
 
-  const messages = discoverByAdvances(adventurer, advances);
+  let messages;
+  let heading;
+  let logLabel;
+  if (kind === "pref") {
+    const count = advances.reduce(function (sum, amount) {
+      return sum + amount;
+    }, 0);
+    messages = discoverPreferencesByTalk(adventurer, count);
+    heading = "【好みの会話から得た情報】";
+    logLabel = "好みの会話";
+  } else {
+    messages = discoverByAdvances(adventurer, advances);
+    heading = "【能力の会話から得た情報】";
+    logLabel = "能力の会話";
+  }
 
-  let text =
-    adventurer.dialogue + "\n\n【会話から得た情報】\n" + messages.join("\n");
+  const text =
+    adventurer.dialogue + "\n\n" + heading + "\n" + messages.join("\n");
 
   addLog(
     day +
       "日目：広場で" +
       adventurer.name +
-      "と会話。情報収集：「" +
+      "と" +
+      logLabel +
+      "。情報収集：「" +
       messages.join(" / ") +
       "」",
   );
@@ -1375,7 +1390,7 @@ function plazaTalkToAdventurer() {
   finishPlazaTalk(text);
 }
 
-// 広場で「情報を交換する」ボタンの処理
+// 広場で「情報交換」ボタンの処理
 // 中身は営業中と同じ performInfoExchange（regions.js）。
 // 朝は機嫌が「普通」なので、不機嫌による制限はかからない
 function plazaExchangeInfo() {

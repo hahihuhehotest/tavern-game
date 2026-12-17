@@ -598,7 +598,7 @@ function applyQuestEventRegionGains(quest, outcome) {
 
 // ===== 出どころ②：酒場での情報交換 =====
 // 冒険者ごとに1日1回まで（その日だけの記録。保存しない）。
-// 2026-12-08 の「やりとり3択化」以降は、1日1アクションの消費に吸収されている
+// 対応4種の1つで、1日1つの対応の消費に吸収されている
 // （tavern.js の todaysActionsUsed。"exchange" として消費する）。
 
 var todaysInfoExchanges = {};
@@ -607,33 +607,11 @@ function resetTodaysInfoExchanges() {
   todaysInfoExchanges = {};
 }
 
-// 情報交換のエリアを表示する
-// （今日すでに交換した相手と、今日のやりとりを他で使った相手と、
-//   機嫌が悪い相手はボタンを押せなくする）
-function renderInfoExchange(index) {
-  const container = document.getElementById("infoExchange" + index);
-  if (!container) return;
-
-  const adventurer = adventurers[index];
-  if (!adventurer) return;
-
-  container.hidden = false;
-
-  const button = document.getElementById("infoExchangeButton" + index);
-  if (button) {
-    button.disabled =
-      !!todaysInfoExchanges[adventurer.id] ||
-      (typeof hasUsedTodaysAction === "function" &&
-        hasUsedTodaysAction(adventurer.id)) ||
-      (typeof isTodaysMoodBad === "function" && isTodaysMoodBad(index));
-  }
-}
-
 // 情報交換の中身（酒場の営業中と、朝の広場で共用する）
 // ランダムな地方について、冒険者のランクと店主との関係性（友好度と
 // 好みの判明率の平均）に応じた量の
 // 情報度・場所・大型モンスターの情報が増える（竜と街道は増えない）。
-// 結果の文章を返す。1日1回などの回数制限や、やりとりの消費は、
+// 結果の文章を返す。1日1回などの回数制限や、対応の消費は、
 // 呼び出し側（営業中は todaysInfoExchanges と todaysActionsUsed、
 // 広場は広場の訪問状態）で管理する。
 function performInfoExchange(adventurer) {
@@ -690,10 +668,11 @@ function performInfoExchange(adventurer) {
   );
 }
 
-// 「情報を交換する」ボタンの処理
+// 「情報交換」ボタンの処理
 // 中身は performInfoExchange（朝の広場と共用）。
-// 2026-12-08 の「やりとり3択化」で、情報交換はその日のその冒険者との
-// やりとり1回ぶんになる（交換したら、話しかける・依頼の紹介はできない）。
+// 情報交換はその日のその冒険者への対応1つぶんになる
+// （交換したら、好みの会話・能力の会話・雑談はできない。
+//   友好度は上がらない。依頼の斡旋は後のフェイズで別枠）。
 function exchangeInfoWithAdventurer(index) {
   if (phase !== "tavern") return;
   if (index !== currentAdventurerIndex) return;
@@ -701,7 +680,7 @@ function exchangeInfoWithAdventurer(index) {
   const adventurer = adventurers[index];
   if (!adventurer) return;
 
-  // 今日のやりとりは1つだけ（話しかける・依頼の紹介を済ませた相手とは交換できない）
+  // 今日の対応は1つだけ（他の対応を済ませた相手とは交換できない）
   if (
     typeof hasUsedTodaysAction === "function" &&
     hasUsedTodaysAction(adventurer.id)
@@ -714,17 +693,12 @@ function exchangeInfoWithAdventurer(index) {
     return;
   }
 
-  const resultBox = document.getElementById("infoExchangeResult" + index);
+  const resultBox = document.getElementById("dialogue" + index);
   if (!resultBox) return;
 
   const showResult = function (text) {
-    resultBox.textContent = text;
+    resultBox.textContent = "【情報交換】\n" + text;
     resultBox.hidden = false;
-
-    const reaction = document.getElementById("reaction" + index);
-    if (reaction) {
-      reaction.textContent += "\n\n【情報交換】\n" + text;
-    }
   };
 
   if (todaysInfoExchanges[adventurer.id]) {
@@ -739,13 +713,11 @@ function exchangeInfoWithAdventurer(index) {
   showResult(message);
   addLog(day + "日目：" + message.replace(/\n/g, " "));
 
-  // 今日のやりとりを消費する（話しかける・依頼の紹介はできなくなり、
+  // 今日の対応を消費する（他の対応はできなくなり、
   // まだなら対応済みになって「次へ」ボタンが出る）
   if (typeof consumeAdventurerAction === "function") {
     consumeAdventurerAction(index, "exchange");
   }
-
-  renderInfoExchange(index);
 }
 
 // ===== 出どころ③：朝の行動（morning.js から呼ばれる）=====

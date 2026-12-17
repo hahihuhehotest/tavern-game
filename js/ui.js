@@ -418,85 +418,48 @@ function renderAdventurers() {
     reaction.className = "dialogue";
     reaction.hidden = true;
 
-    // 今日のやりとりの案内（1人につき1日1アクションだけ。
-    // 文言の切り替えは tavern.js の refreshAdventurerActionButtons が行う）
+    // 今日の対応の案内（1人につき1日1つだけ。依頼の斡旋は全員の対応の後に
+    // まとめて行う。文言の切り替えは tavern.js の
+    // refreshAdventurerActionButtons が行う）
     const actionNote = document.createElement("p");
     actionNote.id = "actionNote" + index;
     actionNote.className = "action-note";
     actionNote.textContent =
-      "今日のやりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。";
+      "今日の対応は、好みの会話・能力の会話・情報交換・雑談のうち1つだけです。";
 
-    const button = document.createElement("button");
-    button.id = "talkButton" + index;
-    button.textContent = "話しかける";
-    button.hidden = true;
-    button.addEventListener("click", function() {
-      talkTo(index);
+    // 対応の4ボタン（好みの会話／能力の会話／情報交換／雑談）
+    const actionButtons = document.createElement("div");
+    actionButtons.className = "action-buttons";
+
+    const makeActionButton = function(id, label, handler) {
+      const actionButton = document.createElement("button");
+      actionButton.id = id + index;
+      actionButton.textContent = label;
+      actionButton.hidden = true;
+      actionButton.addEventListener("click", function() {
+        handler(index);
+      });
+      actionButtons.appendChild(actionButton);
+      return actionButton;
+    };
+
+    makeActionButton("prefTalkButton", "好みの会話", function(i) {
+      talkTo(i, "pref");
+    });
+    makeActionButton("abilityTalkButton", "能力の会話", function(i) {
+      talkTo(i, "ability");
+    });
+    makeActionButton("infoExchangeButton", "情報交換", function(i) {
+      exchangeInfoWithAdventurer(i);
+    });
+    makeActionButton("chatButton", "雑談", function(i) {
+      talkTo(i, "chat");
     });
 
     const dialogue = document.createElement("div");
     dialogue.id = "dialogue" + index;
     dialogue.className = "dialogue";
     dialogue.hidden = true;
-
-    // 依頼の紹介（営業中、その冒険者に対応している間に使う）
-    const questIntro = document.createElement("div");
-    questIntro.id = "questIntro" + index;
-    questIntro.hidden = true;
-
-    const questIntroHeading = document.createElement("h4");
-    questIntroHeading.textContent = "依頼を紹介する";
-
-    const questSelect = document.createElement("select");
-    questSelect.id = "questIntroSelect" + index;
-
-    const introduceButton = document.createElement("button");
-    introduceButton.id = "introduceQuestButton" + index;
-    introduceButton.textContent = "この依頼を紹介する";
-    introduceButton.addEventListener("click", function() {
-      introduceQuestToAdventurer(index);
-    });
-
-    const questResult = document.createElement("div");
-    questResult.id = "questIntroResult" + index;
-    questResult.className = "dialogue";
-    questResult.hidden = true;
-
-    // 依頼を切り替えたら、前の依頼の結果文は消す
-    // （切り替え後の依頼の結果と取り違えないため）
-    questSelect.addEventListener("change", function() {
-      questResult.textContent = "";
-      questResult.hidden = true;
-    });
-
-    questIntro.appendChild(questIntroHeading);
-    questIntro.appendChild(questSelect);
-    questIntro.appendChild(introduceButton);
-    questIntro.appendChild(questResult);
-
-    // 情報交換（営業中、その冒険者に対応している間に使う。冒険者ごと1日1回）
-    const infoExchange = document.createElement("div");
-    infoExchange.id = "infoExchange" + index;
-    infoExchange.hidden = true;
-
-    const infoExchangeHeading = document.createElement("h4");
-    infoExchangeHeading.textContent = "情報交換";
-
-    const infoExchangeButton = document.createElement("button");
-    infoExchangeButton.id = "infoExchangeButton" + index;
-    infoExchangeButton.textContent = "情報を交換する";
-    infoExchangeButton.addEventListener("click", function() {
-      exchangeInfoWithAdventurer(index);
-    });
-
-    const infoExchangeResult = document.createElement("div");
-    infoExchangeResult.id = "infoExchangeResult" + index;
-    infoExchangeResult.className = "dialogue";
-    infoExchangeResult.hidden = true;
-
-    infoExchange.appendChild(infoExchangeHeading);
-    infoExchange.appendChild(infoExchangeButton);
-    infoExchange.appendChild(infoExchangeResult);
 
     const nextButton = document.createElement("button");
     nextButton.id = "nextButton" + index;
@@ -512,10 +475,8 @@ function renderAdventurers() {
     card.appendChild(infoDetails);
     card.appendChild(reaction);
     card.appendChild(actionNote);
-    card.appendChild(button);
+    card.appendChild(actionButtons);
     card.appendChild(dialogue);
-    card.appendChild(questIntro);
-    card.appendChild(infoExchange);
     card.appendChild(nextButton);
     list.appendChild(card);
   });

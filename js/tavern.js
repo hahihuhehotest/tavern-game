@@ -70,9 +70,10 @@ var todaysGeneralOrderCount = 0;
 var todaysDailyReputation = null;
 
 // 営業の締めのステップ（保存しない）
-//   null    ：営業中（冒険者への対応）
-//   "pair"  ：冒険者同士のイベント画面
-//   "result"：リザルト画面（一般客の精算済み。「次の日へ」で翌朝へ）
+//   null       ：営業中（冒険者への対応）
+//   "brokerage"：依頼斡旋フェイズ
+//   "pair"     ：冒険者同士のイベント画面
+//   "result"   ：リザルト画面（一般客の精算済み。「次の日へ」で翌朝へ）
 var tavernClosingStep = null;
 
 // その日の一般客の精算が済んでいるか（二重精算の防止）
@@ -650,12 +651,14 @@ function drinkToText(drink) {
 // その日に各冒険者が頼んだ料理・飲み物と、そのときの評価（来店時に決める。talkTo では決め直さない）
 var todaysDrinkOrders = {};
 
-// ===== 冒険者とのやりとり（1人につき1日1アクションだけ）=====
-// 2026-12-08 の「やりとり3択化」：営業中、各冒険者とのやりとりは
-// 「話しかける（talk）」「情報交換（exchange）」「依頼の紹介（introduce）」の
-// うち1つだけ。どれか1つを実行したら、その日のその冒険者のやりとりは終わり。
+// ===== 冒険者への対応（1人につき1日1つだけ）=====
+// 2026-12-17 の「対応4種化」：営業中、各冒険者への対応は
+// 「好みの会話（pref）」「能力の会話（ability）」「情報交換（exchange）」
+// 「雑談（chat）」のうち1つだけ。どれか1つを実行したら、その日のその
+// 冒険者への対応は終わり。依頼の斡旋は対応とは別枠で、全員の対応の後に
+// 依頼斡旋フェイズでまとめて行う。
 // その日だけの記録なので、セーブには含めない。
-// { 冒険者ID: "talk" | "exchange" | "introduce" }
+// { 冒険者ID: "pref" | "ability" | "exchange" | "chat" }
 var todaysActionsUsed = {};
 
 // 対応済み（handledCount）に数えた冒険者の添字の一覧。
@@ -667,59 +670,55 @@ function resetTodaysActions() {
   todaysHandledIndexes = [];
 }
 
-// その冒険者が、今日のやりとりをもう使ったかどうか
+// その冒険者が、今日の対応をもう使ったかどうか
 function hasUsedTodaysAction(adventurerId) {
   return !!todaysActionsUsed[adventurerId];
 }
 
 // その日の、その冒険者の機嫌が「悪（bad）」かどうか
 // 機嫌は quests.js の getTodaysMood（来店時の評価から決まる）で判定する。
-// 2026-12-08 の仕様：機嫌が悪い冒険者とは、情報交換と依頼の紹介ができない
-// （話しかけるは従来どおり。どちらも注文しなかった冒険者は、もともと
-//   会話自体ができないので、実質的には3つとも使えない状態になる）
+// 機嫌が悪い（料理も飲み物も注文しなかった）冒険者には対応できない
+// （従来どおり。依頼の斡旋だけは、機嫌が悪くても勧められる。
+//   ただし受諾判定のラインが上がるので、受けてもらいにくい）
 function isTodaysMoodBad(index) {
   return (
     typeof getTodaysMood === "function" && getTodaysMood(index) === "bad"
   );
 }
 
-// やりとりのボタンの有効／無効と案内文を、今の状態に合わせて描き直す
-// （やりとり済みなら、3つのボタンをすべて押せなくする。
-//   機嫌が悪い冒険者は、情報交換と依頼の紹介だけ押せなくする）
+// 対応の4ボタン（好みの会話／能力の会話／情報交換／雑談）の
+// 有効／無効と案内文を、今の状態に合わせて描き直す
+const ADVENTURER_ACTION_BUTTON_IDS = [
+  "prefTalkButton",
+  "abilityTalkButton",
+  "infoExchangeButton",
+  "chatButton",
+];
+
 function refreshAdventurerActionButtons(index) {
   const adventurer = adventurers[index];
   if (!adventurer) return;
 
   const used = hasUsedTodaysAction(adventurer.id);
+  const moodBad = isTodaysMoodBad(index);
 
-  // 機嫌が悪い冒険者は、情報交換と依頼の紹介ができない（話しかけるは従来どおり）
-  const moodBad = !used && isTodaysMoodBad(index);
-
-  ["talkButton", "introduceQuestButton", "infoExchangeButton"].forEach(
-    function (idPrefix) {
-      const button = document.getElementById(idPrefix + index);
-      if (!button) return;
-      if (used) button.disabled = true;
-      if (moodBad && idPrefix !== "talkButton") button.disabled = true;
-    },
-  );
-
-  // 依頼の選択欄も、やりとり済み・機嫌が悪い場合は選べなくする
-  // （紹介UI全体を「済み」の状態にする）
-  const questSelect = document.getElementById("questIntroSelect" + index);
-  if (questSelect) questSelect.disabled = used || moodBad;
+  ADVENTURER_ACTION_BUTTON_IDS.forEach(function (idPrefix) {
+    const button = document.getElementById(idPrefix + index);
+    if (!button) return;
+    button.disabled = used || moodBad;
+  });
 
   const note = document.getElementById("actionNote" + index);
   if (note) {
     note.textContent = used
-      ? "今日のやりとりは済んでいます。"
+      ? "今日の対応は済んでいます。依頼の斡旋は、全員の対応の後に行います。"
       : moodBad
-        ? "今日のやりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。機嫌が悪く、情報交換や依頼の紹介はできそうにない。"
-        : "今日のやりとりは、話しかける・情報交換・依頼の紹介のうち1つだけです。";
+        ? "機嫌が悪く、対応はできそうにない。依頼の斡旋は、全員の対応の後に行えます。"
+        : "今日の対応は、好みの会話・能力の会話・情報交換・雑談のうち1つだけです。依頼の斡旋は、全員の対応の後に行います。";
   }
 }
 
-// やりとりを1つ消費する（話しかける／情報交換／依頼の紹介の実行直後に呼ぶ）。
+// 対応を1つ消費する（好みの会話／能力の会話／情報交換／雑談の実行直後に呼ぶ）。
 // まだ対応済みに数えられていない冒険者は、ここで対応済みにして
 // 「次へ」ボタンを出す。すでに消費済みなら何もしない（false を返す）
 function consumeAdventurerAction(index, kind) {
@@ -745,8 +744,8 @@ function consumeAdventurerAction(index, kind) {
     }
   }
 
-  // 冒険者同士の出来事は、ここでは発生させない。
-  // 「全員の対応を終える」ボタンを押した時点で発生させる
+  // 依頼斡旋フェイズは、ここでは始めない。
+  // 「全員の対応を終える」ボタンを押した時点で始める
   // （nextAdventurer を見ること）
 
   return true;
@@ -1409,7 +1408,7 @@ function getVisitorDrawWeight(adventurer) {
 
 // 冒険者が来店したときの処理（2026-12-16 メニュー方式）
 // メニュー料理から足切り判定で食べる料理を自動で決め、
-// 飲み物も冒険者が自分で選び、反応・売上・やりとりへ進む
+// 飲み物も冒険者が自分で選び、反応・売上・対応へ進む
 function showAdventurer(index) {
   const adventurer = adventurers[index];
 
@@ -1541,19 +1540,25 @@ function showAdventurer(index) {
   // 判明した好みを、冒険者の情報に反映する
   renderAdventurerInfo(adventurer, document.getElementById("info" + index));
 
-  const talkButton = document.getElementById("talkButton" + index);
   const nextButton = document.getElementById("nextButton" + index);
 
   if (evaluation.canTalk) {
-    // 注文した：話しかけるボタンを出す
-    talkButton.hidden = false;
-    talkButton.disabled = false;
-    talkButton.textContent = "話しかける";
+    // 注文した：対応の4ボタンを出す
+    ADVENTURER_ACTION_BUTTON_IDS.forEach(function (idPrefix) {
+      const actionButton = document.getElementById(idPrefix + index);
+      if (actionButton) {
+        actionButton.hidden = false;
+        actionButton.disabled = false;
+      }
+    });
     nextButton.hidden = true;
   } else {
-    // 注文しなかった：この冒険者の対応はここで終わり
-    // （機嫌が悪いので、情報交換・依頼の紹介もできない。話しかける対象にもならない）
-    talkButton.hidden = true;
+    // 注文しなかった：この冒険者への対応はここで終わり
+    // （機嫌が悪いので対応できない。依頼の斡旋は後のフェイズで勧められる）
+    ADVENTURER_ACTION_BUTTON_IDS.forEach(function (idPrefix) {
+      const actionButton = document.getElementById(idPrefix + index);
+      if (actionButton) actionButton.hidden = true;
+    });
     if (!todaysHandledIndexes.includes(index)) {
       todaysHandledIndexes.push(index);
       handledCount++;
@@ -1567,13 +1572,7 @@ function showAdventurer(index) {
     nextButton.hidden = false;
   }
 
-  // 依頼の紹介エリア（その日の依頼と、その冒険者の紹介状況を反映する）
-  renderQuestIntro(index);
-
-  // 情報交換エリア（今日すでに交換したかどうかを反映する）
-  renderInfoExchange(index);
-
-  // やりとりのボタンの状態と案内文をそろえる
+  // 対応のボタンの状態と案内文をそろえる
   refreshAdventurerActionButtons(index);
 
   addLog(
@@ -1686,6 +1685,7 @@ function openTavern() {
     resetTodaysIntroductions();
     resetTodaysInfoExchanges();
     resetTodaysActions();
+    questBrokerageResults = {};
 
     // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない。
     // 評判がしきい値に達していないランク帯の人も、まだ来店しない）
@@ -1753,34 +1753,17 @@ function openTavern() {
       reaction.hidden = true;
       reaction.textContent = "";
 
-      const button = document.getElementById("talkButton" + index);
-      button.hidden = true;
-      button.disabled = false;
-      button.textContent = "話しかける";
+      ADVENTURER_ACTION_BUTTON_IDS.forEach(function (idPrefix) {
+        const actionButton = document.getElementById(idPrefix + index);
+        if (actionButton) {
+          actionButton.hidden = true;
+          actionButton.disabled = false;
+        }
+      });
 
       const dialogue = document.getElementById("dialogue" + index);
       dialogue.hidden = true;
       dialogue.textContent = "";
-
-      const questIntro = document.getElementById("questIntro" + index);
-      if (questIntro) questIntro.hidden = true;
-
-      const questResult = document.getElementById("questIntroResult" + index);
-      if (questResult) {
-        questResult.hidden = true;
-        questResult.textContent = "";
-      }
-
-      const infoExchange = document.getElementById("infoExchange" + index);
-      if (infoExchange) infoExchange.hidden = true;
-
-      const infoResult = document.getElementById(
-        "infoExchangeResult" + index,
-      );
-      if (infoResult) {
-        infoResult.hidden = true;
-        infoResult.textContent = "";
-      }
 
       document.getElementById("nextButton" + index).hidden = true;
     });
@@ -1866,37 +1849,59 @@ function openTavern() {
   }
 }
 
-function talkTo(index) {
+// 対応のうち、会話系3種（好みの会話／能力の会話／雑談）の処理。
+// 情報交換は regions.js の exchangeInfoWithAdventurer が担当する。
+// kind："pref"（好みの会話）／"ability"（能力の会話）／"chat"（雑談）
+// 判明の進み方は、注文した料理・飲み物から決まる advances を使う
+// （好物なら段階が増える。上機嫌の追加分と装飾品 talkExtra も同じ）。
+// 好みの会話では advances の合計を判明項目数に換算する。
+// 友好度が上がるのは雑談だけ（好物だった分の上昇は来店時に別途入る）。
+function talkTo(index, kind) {
   if (phase !== "tavern") return;
   if (index !== currentAdventurerIndex) return;
+  if (!["pref", "ability", "chat"].includes(kind)) return;
 
   const adventurer = adventurers[index];
   if (!adventurer) return;
 
-  const button = document.getElementById("talkButton" + index);
-  if (button.disabled || button.hidden) return;
-
-  // 今日のやりとりは1つだけ（情報交換・依頼の紹介を済ませた相手とは話せない）
+  // 今日の対応は1つだけ
   if (hasUsedTodaysAction(adventurer.id)) return;
 
   // 来店時に決めた評価を使う（飲み物を選び直したり、出したりはしない）
-  // 来店時の記録が無い場合だけ、出ている飲み物から選び直して評価する
   const storedOrder = todaysDrinkOrders[index];
-  let evaluation = storedOrder ? storedOrder.evaluation : null;
-  if (!evaluation) {
-    // まだ来店時の評価が無い相手とは話せない
+  const evaluation = storedOrder ? storedOrder.evaluation : null;
+  if (!evaluation || !evaluation.canTalk) return;
+
+  const dialogue = document.getElementById("dialogue" + index);
+
+  if (kind === "chat") {
+    // 雑談：友好度が上がる。判明はしない
+    addFriendship(adventurer.id, FRIENDSHIP_GAIN_CHAT);
+
+    const line = buildChatLine(adventurer);
+    dialogue.textContent =
+      adventurer.name +
+      "「" +
+      line +
+      "」\n\n【雑談】\n友好度が上がった（+" +
+      FRIENDSHIP_GAIN_CHAT +
+      "）。";
+    dialogue.hidden = false;
+
+    consumeAdventurerAction(index, "chat");
+
+    addLog(
+      day +
+        "日目：" +
+        adventurer.name +
+        "と雑談。友好度 +" +
+        FRIENDSHIP_GAIN_CHAT +
+        "。",
+    );
     return;
   }
-  if (!evaluation.canTalk) return;
-
-  button.disabled = true;
-  button.textContent = "会話済み";
-
-  // 店主との友好度：会話すると上がる（下がることはない）
-  addFriendship(adventurer.id, FRIENDSHIP_GAIN_TALK);
 
   // 機嫌が「良（good）」の冒険者は、機嫌が良いぶん話してくれる情報が増える
-  // （通常の開示に、情報項目を TALK_GOOD_MOOD_EXTRA_ADVANCES 件ぶん追加する）
   const advances = evaluation.advances.slice();
   if (getTodaysMood(index) === "good") {
     for (let i = 0; i < TALK_GOOD_MOOD_EXTRA_ADVANCES; i++) {
@@ -1913,30 +1918,47 @@ function talkTo(index) {
     advances.push(STAGE_ADVANCE_NORMAL);
   }
 
-  const messages = discoverByAdvances(adventurer, advances);
+  let messages;
+  let heading;
+  let logLabel;
+  if (kind === "pref") {
+    // 好みの会話：料理と飲み物の好み（特殊な好み含む）が判明する。
+    // 能力・志向は判明しない
+    const count = advances.reduce(function (sum, amount) {
+      return sum + amount;
+    }, 0);
+    messages = discoverPreferencesByTalk(adventurer, count);
+    heading = "【好みの会話から得た情報】";
+    logLabel = "好みの会話";
+  } else {
+    // 能力の会話：能力と志向が判明する。好みは判明しない
+    messages = discoverByAdvances(adventurer, advances);
+    heading = "【能力の会話から得た情報】";
+    logLabel = "能力の会話";
+  }
 
-  const dialogue = document.getElementById("dialogue" + index);
   dialogue.textContent =
-    adventurer.dialogue + "\n\n【会話から得た情報】\n" + messages.join("\n");
+    adventurer.dialogue + "\n\n" + heading + "\n" + messages.join("\n");
   dialogue.hidden = false;
 
   renderAdventurerInfo(adventurer, document.getElementById("info" + index));
 
-  // 今日のやりとりを消費し、対応済みにして「次へ」ボタンを出す
-  // （依頼の紹介・情報交換のボタンも、ここで押せなくなる）
-  consumeAdventurerAction(index, "talk");
+  // 今日の対応を消費し、対応済みにして「次へ」ボタンを出す
+  consumeAdventurerAction(index, kind);
 
   addLog(
     day +
       "日目：" +
       adventurer.name +
-      "と会話。情報収集：「" +
+      "と" +
+      logLabel +
+      "。情報収集：「" +
       messages.join(" / ") +
       "」",
   );
 
   // 冒険者同士の出来事は、ここでは発生させない
-  // （「全員の対応を終える」ボタンを押した時点で発生させる）
+  // （依頼斡旋フェイズの後に発生させる）
 }
 
 function nextAdventurer(index) {
@@ -1953,8 +1975,8 @@ function nextAdventurer(index) {
   if (position === -1) return;
   if (handledCount <= position) return;
 
-  // 冒険者同士の出来事は、「全員の対応を終える」ボタンを押したときに発生させる
-  // （最後の冒険者のやりとりを消費した時点では発生させない。
+  // 依頼斡旋フェイズは、「全員の対応を終える」ボタンを押したときに始める
+  // （最後の冒険者の対応を消費した時点では発生させない。
   //   ボタンの文言が「全員の対応を終える」になっているときだけが、
   //   そのボタンにあたる。「次の冒険者へ」のときは発生させない）
   const pressedButton = document.getElementById("nextButton" + index);
@@ -1966,8 +1988,8 @@ function nextAdventurer(index) {
   if (handledCount >= visitors.length) {
     addLog(day + "日目：全員への対応が終了。");
 
-    // 全員の対応が終わったら、冒険者同士のイベント画面へ進む
-    // （ペアが組めない日は直接リザルトへ。finishTavernBusiness）
+    // 全員の対応が終わったら、依頼斡旋フェイズへ進む
+    // （来客・依頼が無い日は、その先へ。finishTavernBusiness）
     if (finishingAll) {
       finishTavernBusiness();
     }
@@ -1981,120 +2003,168 @@ function nextAdventurer(index) {
   scrollToTop();
 }
 
-// 依頼の紹介エリアを表示する
-// 選択欄にはその日の依頼（名前・分類・ランク・報酬）を入れ、
-// 紹介できない状態（受け済み・冒険中・紹介の回数を使い切った・依頼なし・
-// 今日のやりとりを他で使った）ではボタンを押せなくする
-function renderQuestIntro(index) {
-  const container = document.getElementById("questIntro" + index);
-  if (!container) return;
+// ===== 依頼斡旋フェイズ（2026-12-17）=====
+// 全員の対応を終えた後に、今日の依頼を来ている冒険者に勧める。
+// 対応（1人1日1つ）とは別枠で、来客それぞれに1回まで紹介できる
+// （QUEST_INTRO_MAX_ATTEMPTS。断られた回数を数える）。
+// 機嫌が悪い冒険者にも勧められるが、受諾判定のラインが上がる
+// （quests.js の QUEST_ACCEPTANCE_LINES）ので受けてもらいにくい。
+// ランク不足の依頼は紹介できず、紹介回数も数えない（従来どおり）。
 
-  const adventurer = adventurers[index];
-  if (!adventurer) return;
+// 斡旋の結果文（冒険者の添字ごと。その日だけの記録）
+var questBrokerageResults = {};
 
-  container.hidden = false;
+// 依頼斡旋フェイズの画面を描く（来客ごとに、依頼の選択欄と勧めるボタン）
+function renderQuestBrokerage() {
+  const list = document.getElementById("questBrokerageList");
+  if (!list) return;
+  list.replaceChildren();
 
-  const select = document.getElementById("questIntroSelect" + index);
-  const button = document.getElementById("introduceQuestButton" + index);
-  if (!select || !button) return;
-
-  const currentValue = select.value;
-  select.replaceChildren();
-
+  const visitors = Array.isArray(todaysVisitorIndexes)
+    ? todaysVisitorIndexes
+    : [];
   const todaysQuests = getTodaysQuests();
 
   if (todaysQuests.length === 0) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "紹介できる依頼がありません";
-    select.appendChild(option);
-  } else {
-    todaysQuests.forEach(function (quest) {
-      const option = document.createElement("option");
-      option.value = quest.id;
-      option.textContent =
-        quest.name +
-        "（" +
-        quest.category +
-        "／ランク" +
-        quest.rank +
-        "／報酬" +
-        quest.reward +
-        "）";
-      select.appendChild(option);
-    });
-    if (
-      currentValue &&
-      todaysQuests.some(function (quest) {
-        return quest.id === currentValue;
-      })
-    ) {
-      select.value = currentValue;
-    }
+    const note = document.createElement("p");
+    note.textContent = "勧められる依頼は、もうありません。";
+    list.appendChild(note);
   }
 
-  const introState = getIntroductionState(adventurer.id);
-  button.disabled =
-    todaysQuests.length === 0 ||
-    introState.accepted ||
-    introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS ||
-    isAdventurerOnQuest(adventurer.id) ||
-    hasUsedTodaysAction(adventurer.id) ||
-    isTodaysMoodBad(index);
+  visitors.forEach(function (index) {
+    const adventurer = adventurers[index];
+    if (!adventurer) return;
 
-  // 今日のやりとりを使い終わった相手と、機嫌が悪い相手は、
-  // 依頼の選択欄も選べなくする。
-  // 紹介が済んだ依頼はその日の一覧から消えて選択肢が作り直されるが、
-  // 結果文（紹介した依頼のもの）はそのまま残る
-  select.disabled =
-    hasUsedTodaysAction(adventurer.id) || isTodaysMoodBad(index);
+    const row = document.createElement("div");
+    row.className = "brokerage-row";
+
+    const heading = document.createElement("h4");
+    heading.textContent =
+      adventurer.name + "（ランク" + getAdventurerRank(adventurer) + "）";
+    row.appendChild(heading);
+
+    const introState = getIntroductionState(adventurer.id);
+    const done =
+      introState.accepted ||
+      introState.attempts >= QUEST_INTRO_MAX_ATTEMPTS ||
+      isAdventurerOnQuest(adventurer.id);
+
+    const select = document.createElement("select");
+    select.id = "brokerageQuestSelect" + index;
+    if (todaysQuests.length === 0) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "紹介できる依頼がありません";
+      select.appendChild(option);
+    } else {
+      todaysQuests.forEach(function (quest) {
+        const option = document.createElement("option");
+        option.value = quest.id;
+        option.textContent =
+          quest.name +
+          "（" +
+          quest.category +
+          "／ランク" +
+          quest.rank +
+          "／報酬" +
+          quest.reward +
+          "）";
+        select.appendChild(option);
+      });
+    }
+    select.disabled = done || todaysQuests.length === 0;
+    row.appendChild(select);
+
+    const button = document.createElement("button");
+    button.id = "brokerageButton" + index;
+    button.type = "button";
+    button.textContent = "この依頼を勧める";
+    button.disabled = done || todaysQuests.length === 0;
+    button.addEventListener("click", function () {
+      introduceQuestInBrokerage(index);
+    });
+    row.appendChild(button);
+
+    // 依頼を切り替えたら、前の依頼の結果文は消す
+    // （切り替え後の依頼の結果と取り違えないため）
+    select.addEventListener("change", function () {
+      delete questBrokerageResults[index];
+      const resultBox = document.getElementById("brokerageResult" + index);
+      if (resultBox) {
+        resultBox.textContent = "";
+        resultBox.hidden = true;
+      }
+    });
+
+    const resultBox = document.createElement("div");
+    resultBox.id = "brokerageResult" + index;
+    resultBox.className = "dialogue";
+    if (questBrokerageResults[index]) {
+      resultBox.textContent = questBrokerageResults[index];
+      resultBox.hidden = false;
+    } else {
+      resultBox.hidden = true;
+    }
+    row.appendChild(resultBox);
+
+    list.appendChild(row);
+  });
 }
 
-// 「この依頼を紹介する」ボタンの処理
-// 結果（受けた／断った／紹介できない＋判定の内訳）は、結果欄と反応欄と記録に出す
-function introduceQuestToAdventurer(index) {
+// 依頼斡旋フェイズへ進む（全員の対応終了後）
+function startQuestBrokerage() {
+  questBrokerageResults = {};
+  renderQuestBrokerage();
+  setTavernClosingStep("brokerage");
+  addLog(day + "日目：依頼の斡旋を始めた。");
+}
+
+// 「この依頼を勧める」ボタンの処理
+// 結果（受けた／断った／紹介できない＋判定の内訳）は結果欄と記録に出す
+function introduceQuestInBrokerage(index) {
   if (phase !== "tavern") return;
-  if (index !== currentAdventurerIndex) return;
+  if (tavernClosingStep !== "brokerage") return;
 
-  // 今日のやりとりは1つだけ（話しかける・情報交換を済ませた相手には紹介できない）
   const adventurer = adventurers[index];
-  if (!adventurer || hasUsedTodaysAction(adventurer.id)) return;
+  if (!adventurer) return;
+  if (
+    !Array.isArray(todaysVisitorIndexes) ||
+    !todaysVisitorIndexes.includes(index)
+  ) {
+    return;
+  }
 
-  // 機嫌が悪い冒険者には、依頼を紹介できない
-  if (isTodaysMoodBad(index)) return;
-
-  const select = document.getElementById("questIntroSelect" + index);
-  const resultBox = document.getElementById("questIntroResult" + index);
-  if (!select || !resultBox) return;
-
-  const showResult = function (text) {
-    resultBox.textContent = text;
-    resultBox.hidden = false;
-
-    const reaction = document.getElementById("reaction" + index);
-    if (reaction) {
-      reaction.textContent += "\n\n【依頼の紹介】\n" + text;
-    }
-  };
+  const select = document.getElementById("brokerageQuestSelect" + index);
+  if (!select) return;
 
   if (!select.value) {
-    showResult("紹介できる依頼がありません。");
+    questBrokerageResults[index] = "紹介できる依頼がありません。";
+    renderQuestBrokerage();
     return;
   }
 
   const outcome = introduceQuest(index, select.value);
+  questBrokerageResults[index] = outcome.message;
 
-  showResult(outcome.message);
+  // 依頼の一覧が変わる（受けられた依頼は消える）ので、全員分を描き直す。
+  // 結果文は questBrokerageResults から復元される
+  renderQuestBrokerage();
+}
 
-  // 実際に紹介した（受けた／断られた）ときだけ、今日のやりとりを消費する。
-  // ランク不足で紹介できなかった場合や、紹介できる依頼が無い場合は消費しない
-  if (outcome && outcome.ok) {
-    consumeAdventurerAction(index, "introduce");
+// 斡旋を終えて、冒険者同士のイベント（ペアが組めない日はリザルト）へ進む。
+// 勧めずに終えることもできる（「斡旋を終える」ボタン）
+function finishQuestBrokerage() {
+  if (phase !== "tavern") return;
+  if (tavernClosingStep !== "brokerage") return;
+
+  addLog(day + "日目：依頼の斡旋を終えた。");
+
+  if (hasPendingPairEvent()) {
+    tryFirePairEvent();
+    return;
   }
 
-  renderQuestIntro(index);
-  renderInfoExchange(index);
-  refreshAdventurerActionButtons(index);
+  showDayResult();
 }
 
 // ===== 増築 =====
@@ -2691,14 +2761,16 @@ function renderDaySummary(container) {
   container.appendChild(table);
 }
 
-// ===== 営業の締め（全員の対応終了→イベント→リザルト→翌朝） =====
+// ===== 営業の締め（全員の対応終了→依頼斡旋→イベント→リザルト→翌朝） =====
 
 // 営業画面のステップ表示を切り替える
-// step：null（営業中）／"pair"（冒険者同士のイベント）／"result"（リザルト）
+// step：null（営業中）／"brokerage"（依頼斡旋）／
+//       "pair"（冒険者同士のイベント）／"result"（リザルト）
 function setTavernClosingStep(step) {
   const changed = tavernClosingStep !== step;
   tavernClosingStep = step;
   document.getElementById("tavernBusinessStep").hidden = step !== null;
+  document.getElementById("questBrokerageStep").hidden = step !== "brokerage";
   document.getElementById("pairEventStep").hidden = step !== "pair";
   document.getElementById("dayResultStep").hidden = step !== "result";
 
@@ -2732,11 +2804,18 @@ function showPairEventStep(result) {
 
 // 全員の対応が終わったときの入り口（「全員の対応を終える」ボタン、
 // 来客0人の日の「営業結果を見る」ボタン）。
-// ペアが組める日は冒険者同士のイベント画面へ、組めない日は直接リザルトへ進む
+// 来客と今日の依頼がある日は依頼斡旋フェイズへ進む。
+// 斡旋する相手・依頼が無い日は、冒険者同士のイベント画面
+// （ペアが組めない日は直接リザルト）へ進む
 function finishTavernBusiness() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== null) return;
   if (handledCount < getTodaysVisitorCount()) return;
+
+  if (getTodaysVisitorCount() > 0 && getTodaysQuests().length > 0) {
+    startQuestBrokerage();
+    return;
+  }
 
   if (hasPendingPairEvent()) {
     tryFirePairEvent();
@@ -2750,6 +2829,7 @@ function finishTavernBusiness() {
 // （冒険者同士の出来事の一般客への影響は、精算の前に確定している）
 function showDayResult() {
   if (phase !== "tavern") return;
+  if (tavernClosingStep === "brokerage") return;
   if (handledCount < getTodaysVisitorCount()) return;
 
   // 保険：何らかの経路でイベント画面を経ずにここへ来ても、
@@ -2845,6 +2925,8 @@ function endDay() {
     goToNextDay();
   } else if (tavernClosingStep === "pair") {
     showDayResult();
+  } else if (tavernClosingStep === "brokerage") {
+    finishQuestBrokerage();
   } else {
     finishTavernBusiness();
   }

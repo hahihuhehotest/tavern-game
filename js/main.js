@@ -10,11 +10,14 @@ function setupEventListeners() {
     .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
 
-  // 営業の締め：全員の対応終了→冒険者同士のイベント→営業結果→次の日
+  // 営業の締め：全員の対応終了→依頼斡旋→冒険者同士のイベント→営業結果→次の日
   // （endDayButton は来客0人の日だけ押せる。その日は直接営業結果へ）
   document
     .getElementById("endDayButton")
     .addEventListener("click", finishTavernBusiness);
+  document
+    .getElementById("finishBrokerageButton")
+    .addEventListener("click", finishQuestBrokerage);
   document
     .getElementById("showDayResultButton")
     .addEventListener("click", showDayResult);
@@ -92,13 +95,26 @@ function setupEventListeners() {
     .getElementById("backAlleyListBackButton")
     .addEventListener("click", closeBackAlleyList);
 
-  // 広場の冒険者とのやりとり（話しかける・情報交換。依頼の斡旋は広場ではしない）
+  // 広場の冒険者への対応（好みの会話・能力の会話・情報交換・雑談。
+  // 依頼の斡旋は広場ではしない）
   document
-    .getElementById("plazaTalkButton")
-    .addEventListener("click", plazaTalkToAdventurer);
+    .getElementById("plazaPrefTalkButton")
+    .addEventListener("click", function () {
+      plazaTalkToAdventurer("pref");
+    });
+  document
+    .getElementById("plazaAbilityTalkButton")
+    .addEventListener("click", function () {
+      plazaTalkToAdventurer("ability");
+    });
   document
     .getElementById("plazaExchangeButton")
     .addEventListener("click", plazaExchangeInfo);
+  document
+    .getElementById("plazaChatButton")
+    .addEventListener("click", function () {
+      plazaTalkToAdventurer("chat");
+    });
   document
     .getElementById("plazaTalkBackButton")
     .addEventListener("click", closePlazaTalkPanel);

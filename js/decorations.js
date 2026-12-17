@@ -11,7 +11,7 @@
 // generalBonus → tavern.js の一般客の人数（宣伝倍率の前に加算、最後にキャパで切る）
 // abilityBoost → quests.js の依頼の解決判定のみ（受諾判定・表示には効かない）
 // evalBonus → adventurer.js の好み評価の平均
-// talkExtra → tavern.js／morning.js の「話しかける」の判明項目数
+// talkExtra → tavern.js／morning.js の好みの会話・能力の会話の判明数
 // infoRegionBonus → regions.js の情報交換（指定した地方のとき）
 // infoBonus → regions.js の情報交換
 // questRewardBonus → quests.js の依頼解決時の支払い
