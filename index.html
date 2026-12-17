@@ -255,6 +255,8 @@
         メニュー料理と、出す飲み物を決めましょう。冒険者はメニューの中から好みのものを自分で頼みます。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
+      <!-- 依頼傾向の設定（quests.js の renderQuestTendencySettings が描く） -->
+      <div id="questTendencyBox" class="info-box"></div>
       <div id="roadEventScenesPrep" class="info-box" hidden></div>
       <p id="prepMessage" class="error" hidden></p>
 
@@ -326,15 +328,14 @@
         </button>
       </div>
 
-      <!-- ステップ2：依頼斡旋フェイズ（全員の対応の後に、今日の依頼を勧める） -->
+      <!-- ステップ2：依頼斡旋フェイズ（全員の対応の後に、冒険者が自分で依頼を受ける） -->
       <div id="questBrokerageStep" hidden>
         <h2>依頼の斡旋</h2>
         <p class="action-note">
-          今日来ている冒険者に、今日の依頼を勧められます（1人につき1回まで）。
-          勧めずに終えることもできます。
+          今日来ている冒険者が、今日の依頼の中から受けたいものを自分で受けました。
         </p>
         <div id="questBrokerageList"></div>
-        <button id="finishBrokerageButton" type="button">斡旋を終える</button>
+        <button id="finishBrokerageButton" type="button">次へ進む</button>
       </div>
 
       <!-- ステップ3：冒険者同士のイベント（状況→会話→結果） -->
