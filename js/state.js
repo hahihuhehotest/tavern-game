@@ -171,7 +171,7 @@ function createNewState() {
     todaysQuests: [],
     questCounter: 0,
     questProcessedDay: 0,
-    // 依頼傾向（営業準備画面で設定。null は指定なし。quests.js が管理する）
+    // 依頼傾向（依頼状況画面で設定。null は指定なし。quests.js が管理する）
     // area：地域／category：種類／rank：中心ランク／rankFloor：ランク下限
     questTendency: { area: null, category: null, rank: null, rankFloor: null },
     adventureProcessedDay: 0,

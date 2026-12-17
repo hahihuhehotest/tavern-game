@@ -81,7 +81,7 @@ function updateStatus() {
   // その日の依頼（「依頼状況」のビューに出す）
   renderTodaysQuests(document.getElementById("questTodayMorning"));
 
-  // 依頼傾向の設定欄（営業準備の画面に出す）
+  // 依頼傾向の設定欄（「依頼状況」ビューの今日の依頼タブに出す）
   renderQuestTendencySettings(document.getElementById("questTendencyBox"));
 
   // 進行中の依頼（「依頼状況」のビューに出す）

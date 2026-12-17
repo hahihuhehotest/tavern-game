@@ -152,7 +152,7 @@ function calculateQuestReward(quest) {
 // ===== 依頼の生成 =====
 
 // ===== 依頼傾向（2026-12-18）=====
-// プレイヤーが営業準備画面で指定する生成傾向（state.questTendency）。
+// プレイヤーが依頼状況画面で指定する生成傾向（state.questTendency）。
 // 地域・種類は「出やすくなる」重み付け、ランク指定は中心±1の分布、
 // ランク下限だけが禁止（下限未満は生成しない）。
 
@@ -770,20 +770,7 @@ function formatQuestTags(quest) {
   return text || "―";
 }
 
-// 依頼傾向の設定を短い文章にする（依頼状況ビュー・営業準備で使う）
-function formatQuestTendency() {
-  const tendency = getQuestTendency();
-  const parts = [];
-  if (tendency.area) parts.push("地域：" + tendency.area);
-  if (tendency.category) parts.push("種類：" + tendency.category);
-  if (tendency.rank) parts.push("ランク：" + tendency.rank + "中心");
-  if (tendency.rankFloor) {
-    parts.push("ランク下限：" + tendency.rankFloor + "以上だけ");
-  }
-  return parts.length > 0 ? parts.join("／") : "指定なし";
-}
-
-// 依頼傾向の設定欄を描く（営業準備画面。変更はその場でセーブに保持し、
+// 依頼傾向の設定欄を描く（依頼状況画面。変更はその場でセーブに保持し、
 // 次に生成される依頼から反映される）
 // updateStatus から毎回呼ばれるので、内容が変わっていないときは描き直さない
 // （選択欄を開いている途中で消えないようにするため）
@@ -835,8 +822,6 @@ function renderQuestTendencySettings(container) {
       }
       state.questTendency[key] = select.value || null;
       saveGame();
-      // 依頼状況ビューの傾向表示もそろえる
-      renderTodaysQuests(document.getElementById("questTodayMorning"));
     });
     label.appendChild(select);
     container.appendChild(label);
@@ -891,11 +876,6 @@ function renderTodaysQuests(container) {
   if (!container) return;
 
   container.replaceChildren();
-
-  const tendencyNote = document.createElement("p");
-  tendencyNote.className = "action-note";
-  tendencyNote.textContent = "依頼の傾向：" + formatQuestTendency();
-  container.appendChild(tendencyNote);
 
   // その日の依頼は営業準備へ進むときに届くので、それまでは前日の分を出さない
   const presented = state && state.questProcessedDay === day;
