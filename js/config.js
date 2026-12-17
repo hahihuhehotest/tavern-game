@@ -35,12 +35,15 @@ let MORNING_BONUS_REPUTATION = 1;
 //   requiredReputation / cost：その段階へ増築するのに必要な評判と費用
 //     （段階0は初期状態なので、どちらも0）
 // 飲み物枠は2026-12-16の飲み物再設計で初期2枠→最終4枠に変更【仮置き】
+// 増築の評判条件は2026-12-17に2倍へ引き上げ【仮置き】
+// （依頼斡旋フェイズ分離で評判の伸びが速くなったため。費用は据え置き。
+//   周回引き継ぎで開始評判や伸びを上げる設計とセットの想定）
 const EXPANSION_STAGES = [
   { dishSlots: 2, drinkSlots: 2, capacity: 30, requiredReputation: 0, cost: 0 },
-  { dishSlots: 2, drinkSlots: 3, capacity: 45, requiredReputation: 100, cost: 2000 },
-  { dishSlots: 3, drinkSlots: 3, capacity: 70, requiredReputation: 250, cost: 5000 },
-  { dishSlots: 4, drinkSlots: 4, capacity: 100, requiredReputation: 450, cost: 12000 },
-  { dishSlots: 5, drinkSlots: 4, capacity: 100, requiredReputation: 700, cost: 25000 },
+  { dishSlots: 2, drinkSlots: 3, capacity: 45, requiredReputation: 200, cost: 2000 },
+  { dishSlots: 3, drinkSlots: 3, capacity: 70, requiredReputation: 500, cost: 5000 },
+  { dishSlots: 4, drinkSlots: 4, capacity: 100, requiredReputation: 900, cost: 12000 },
+  { dishSlots: 5, drinkSlots: 4, capacity: 100, requiredReputation: 1400, cost: 25000 },
 ];
 
 // 一般客の収容上限（キャパ）の一覧（増築の段階と対応させて、EXPANSION_STAGES から作る）
@@ -62,7 +65,8 @@ const GENERAL_CUSTOMER_MIN_FLOOR = 3;
 // 外れることはない）。一度解禁したランク帯は、評判が下がっても
 // 解禁のまま（state.unlockedRanks に記録する）。
 // 解禁の通知（テロップ・ログ）は出さない（2026-12-12 ユーザー指示）。
-const RANK_UNLOCK_REPUTATION = { D: 20, C: 50, B: 100 };
+// しきい値は2026-12-17に2倍へ引き上げ【仮置き】
+const RANK_UNLOCK_REPUTATION = { D: 40, C: 100, B: 200 };
 
 // ランク帯の来店解禁に必要な評判を返す
 // E以下は0（最初から）。A・Sは生成されずランクアップ到達枠なので、
@@ -973,14 +977,15 @@ const DRAGON_QUEST_MIN_AREA_INFO = 50;
 // 上限は「評判による上限」と「その地方の開拓度による上限」の低い方で決まる。
 // 評判が高くても、その地域の調査が進んでいなければ危険な依頼は来ないし、
 // 地域の調査が進んでいても、評判が低い店に格の高い依頼は頼まれない。
+// 評判側のしきい値は2026-12-17に2倍へ引き上げ【仮置き】（開拓度側は据え置き）
 const QUEST_RANK_CAP_BY_REPUTATION = [
   { min: 0, rank: "F" },
-  { min: 15, rank: "E" },
-  { min: 40, rank: "D" },
-  { min: 80, rank: "C" },
-  { min: 140, rank: "B" },
-  { min: 220, rank: "A" },
-  { min: 350, rank: "S" },
+  { min: 30, rank: "E" },
+  { min: 80, rank: "D" },
+  { min: 160, rank: "C" },
+  { min: 280, rank: "B" },
+  { min: 440, rank: "A" },
+  { min: 700, rank: "S" },
 ];
 const QUEST_RANK_CAP_BY_DEVELOPMENT = [
   { min: 0, rank: "F" },
@@ -1194,9 +1199,10 @@ const REQUEST_TARGET_MIN_RARITY = 3;
 
 // 条件に付く指定項目の数（評判が高いほど増える）【仮置き】
 // 評判が minReputation 以上なら count 項目（上から順に判定する）
+// しきい値は2026-12-17に2倍へ引き上げ【仮置き】
 const REQUEST_FIELD_COUNT_BY_REPUTATION = [
-  { minReputation: 150, count: 3 },
-  { minReputation: 50, count: 2 },
+  { minReputation: 300, count: 3 },
+  { minReputation: 100, count: 2 },
   { minReputation: 0, count: 1 }
 ];
 
@@ -1274,10 +1280,10 @@ const GENERAL_CUSTOMER_DISH_CHANCE_BY_POPULARITY = {
 // （平均の判定は従来どおり）。
 // 足切り項目数は評判で段階的に増える【仮置き】
 // （minReputation 以上で、その行の count 項目。準備期間として
-//   評判100までは足切りなし）
+//   評判200までは足切りなし。しきい値は2026-12-17に2倍へ引き上げ）
 const DISH_CUTOFF_COUNT_BY_REPUTATION = [
-  { minReputation: 250, count: 2 },
-  { minReputation: 100, count: 1 },
+  { minReputation: 500, count: 2 },
+  { minReputation: 200, count: 1 },
   { minReputation: 0, count: 0 }
 ];
 
@@ -1304,10 +1310,11 @@ const DISH_PRICE_CUTOFF_CHEAP_CHANCE_BY_RANK = {
 //   度数：向きあり（「強いのがいい」は3以上、「弱いのがいい」は2以下）
 //   温度・大衆向け度：2以上、レア度：3以上
 // 項目数は料理より1段階遅らせる【仮置き】（日次評判①が落ちすぎないため）
-//   評判250未満0項目、250〜449で1項目、450以上で2項目
+//   評判500未満0項目、500〜899で1項目、900以上で2項目
+//   （しきい値は2026-12-17に2倍へ引き上げ）
 const DRINK_CUTOFF_COUNT_BY_REPUTATION = [
-  { minReputation: 450, count: 2 },
-  { minReputation: 250, count: 1 },
+  { minReputation: 900, count: 2 },
+  { minReputation: 500, count: 1 },
   { minReputation: 0, count: 0 }
 ];
 

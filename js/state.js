@@ -29,10 +29,10 @@
 //                  達したランク帯。一度解禁したら評判が下がっても維持。
 //                  adventurer.js の checkRankUnlocks が更新する）
 //   knownDishCutoffCount：料理の足切り項目数のうち、通知済みの段階
-//                  （評判100で1項目、250で2項目。初めて達したときの
+//                  （評判200で1項目、500で2項目。初めて達したときの
 //                  通知に使う。tavern.js の checkDishCutoffNotice が更新する）
 //   knownDrinkCutoffCount：飲み物の足切り項目数のうち、通知済みの段階
-//                  （評判250で1項目、450で2項目。tavern.js が更新する）
+//                  （評判500で1項目、900で2項目。tavern.js が更新する）
 //   items.drinks[id]：{ unlocked, owned, smell, mouthfeel, temperature,
 //                  servedCount }。香り・口当たり・温度は入手時にランダムで
 //                  決まる個体パラメータ、servedCount は提供杯数

@@ -786,7 +786,7 @@ function getTodaysVisitorNames() {
 // DISH_PRICE_CUTOFF_CHEAP_CHANCE_BY_RANK【仮置き】）。
 // 項目数は評判で段階的に増える
 // （config.js の DISH_CUTOFF_COUNT_BY_REPUTATION【仮置き】。
-//   評判100未満は0項目＝準備期間、100〜249は1項目、250以上は2項目）。
+//   評判200未満は0項目＝準備期間、200〜499は1項目、500以上は2項目）。
 //
 // 足切り項目1件は { param, direction } の形で持つ。
 // direction は "min"（条件値以上）か "max"（条件値以下。価格帯の
@@ -971,14 +971,14 @@ function compareDishCandidates(a, b) {
   return a.evaluation.dishAverage - b.evaluation.dishAverage;
 }
 
-// 評判が足切りのしきい値（100／250）に初めて達したら、
+// 評判が足切りのしきい値（200／500）に初めて達したら、
 // テロップと記録で知らせる（state.knownDishCutoffCount に
 // 通知済みの項目数を記録する。評判が下がっても記録は戻さないので、
 // 同じ段階の通知は1回だけ。旧セーブでは記録が無いため、
 // すでに評判がしきい値以上なら最初の営業で1回だけ知らせる）
 // ===== 飲み物の足切り =====
 // 評判で項目数が決まる（料理より1段階遅い）：
-// 250未満0項目、250〜449で1項目、450以上で2項目【仮置き：config】
+// 500未満0項目、500〜899で1項目、900以上で2項目【仮置き：config】
 // 項目は度数（向きあり）・温度・レア度・大衆向け度から重複なく抽選する
 function getDrinkCutoffCount(rep) {
   const value = typeof rep === "number" ? rep : reputation;
