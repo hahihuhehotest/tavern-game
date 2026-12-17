@@ -525,6 +525,24 @@ label {
   line-height: 1.6;
   margin: 8px 0 0;
 }
+/* 対応の4ボタン（好みの会話／能力の会話／情報交換／雑談）と
+   依頼斡旋フェイズの各冒険者の行 */
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0;
+}
+.action-buttons button {
+  flex: 0 1 auto;
+  margin: 0;
+}
+.brokerage-row {
+  margin: 10px 0;
+}
+.brokerage-row select {
+  margin-right: 4px;
+}
 
 /* ---------- 冒険者一覧の表（情報ビュー） ---------- */
 .roster-toggle-bar {
