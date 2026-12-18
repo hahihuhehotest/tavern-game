@@ -449,6 +449,15 @@ function pairToneTexts(bold, calm, gentle) {
   return { "豪快": bold, "冷静": calm, "穏やか": gentle };
 }
 
+// 普通（挨拶のみ）の結果文：何も起きていない・穏やかであることが
+// 分かるように、軽い雑談をしている様子と店内の空気を添える
+const PAIR_NORMAL_RESULT_TEXTS = [
+  "軽い雑談と情報交換をしている。穏やかな夜だ。",
+  "2人は軽く言葉を交わし、それぞれ静かに飲んでいる。店内は穏やかな空気だ。",
+  "特に何も起きず、2人は穏やかに杯を傾けている。",
+  "2人は少し世間話をして、穏やかな時間を過ごしている。",
+];
+
 const PAIR_DIALOGUE_TEXTS = {
   // 普通（挨拶のみ）
   greeting: [
@@ -1521,7 +1530,7 @@ function runPairEvent(indexA, indexB, drawnDefs) {
       );
     }
   } else if (total >= 2) {
-    effectLines.push("2人は軽く挨拶を交わしただけで、静かに飲んでいる。");
+    effectLines.push(pickRandom(PAIR_NORMAL_RESULT_TEXTS));
   } else {
     // 装飾品の softenBad：険悪になるはずが、確率で「普通（挨拶のみ）」に
     // 緩和される【仮置き】。緩和したら、その日の客足への悪影響も無くなる
@@ -1638,7 +1647,7 @@ function tryFirePairEvent() {
     : result.total >= 4
       ? "が意気投合した"
       : result.total >= 2
-        ? "が挨拶を交わした"
+        ? "は穏やかに飲んでいる"
         : "の間が険悪になった";
   pushTelop(
     "冒険者同士の出来事：" +
