@@ -1851,9 +1851,12 @@ function openTavern() {
 // 対応のうち、会話系3種（好みの会話／能力の会話／雑談）の処理。
 // 情報交換は regions.js の exchangeInfoWithAdventurer が担当する。
 // kind："pref"（好みの会話）／"ability"（能力の会話）／"chat"（雑談）
-// 判明の進み方は、注文した料理・飲み物から決まる advances を使う
-// （好物なら段階が増える。上機嫌の追加分と装飾品 talkExtra も同じ）。
-// 好みの会話では advances の合計を判明項目数に換算する。
+// 能力の会話の判明の進み方は、注文した料理・飲み物から決まる
+// advances を使う（好物なら段階が増える。上機嫌の追加分と
+// 装飾品 talkExtra も同じ）。
+// 好みの会話で判明する項目数は機嫌だけで決まる（2026-12-18）：
+// 普通なら1項目、良ければ2項目（config の PREF_TALK_DISCOVER_COUNT_*）。
+// 注文が好物でも増えない。装飾品 talkExtra の分だけ上乗せされる。
 // 友好度が上がるのは雑談だけ（好物だった分の上昇は来店時に別途入る）。
 function talkTo(index, kind) {
   if (phase !== "tavern") return;
@@ -1900,37 +1903,41 @@ function talkTo(index, kind) {
     return;
   }
 
-  // 機嫌が「良（good）」の冒険者は、機嫌が良いぶん話してくれる情報が増える
-  const advances = evaluation.advances.slice();
-  if (getTodaysMood(index) === "good") {
-    for (let i = 0; i < TALK_GOOD_MOOD_EXTRA_ADVANCES; i++) {
-      advances.push(STAGE_ADVANCE_NORMAL);
-    }
-  }
-
-  // 装飾品の talkExtra：上機嫌の追加分とは別枠で、判明が増える【仮置き】
+  // 装飾品の talkExtra：判明が増える【仮置き】
+  // （好みの会話では項目数に、能力の会話では advances に上乗せする）
   const talkExtra =
     typeof getDecorationEffectValue === "function"
       ? getDecorationEffectValue("talkExtra")
       : 0;
-  for (let i = 0; i < talkExtra; i++) {
-    advances.push(STAGE_ADVANCE_NORMAL);
-  }
 
   let messages;
   let heading;
   let logLabel;
   if (kind === "pref") {
     // 好みの会話：料理と飲み物の好み（特殊な好み含む）が判明する。
-    // 能力・志向は判明しない
-    const count = advances.reduce(function (sum, amount) {
-      return sum + amount;
-    }, 0);
+    // 能力・志向は判明しない。
+    // 項目数は機嫌だけで決まる（普通1項目／良ければ2項目。
+    // 機嫌が悪いときは対応自体ができないので、ここには来ない）
+    const count =
+      (getTodaysMood(index) === "good"
+        ? PREF_TALK_DISCOVER_COUNT_GOOD
+        : PREF_TALK_DISCOVER_COUNT_NORMAL) + talkExtra;
     messages = discoverPreferencesByTalk(adventurer, count);
     heading = "【好みの会話から得た情報】";
     logLabel = "好みの会話";
   } else {
-    // 能力の会話：能力と志向が判明する。好みは判明しない
+    // 能力の会話：能力と志向が判明する。好みは判明しない。
+    // 判明の進み方は従来どおり、注文内容から決まる advances に、
+    // 機嫌が「良（good）」なら追加分と装飾品 talkExtra を足す
+    const advances = evaluation.advances.slice();
+    if (getTodaysMood(index) === "good") {
+      for (let i = 0; i < TALK_GOOD_MOOD_EXTRA_ADVANCES; i++) {
+        advances.push(STAGE_ADVANCE_NORMAL);
+      }
+    }
+    for (let i = 0; i < talkExtra; i++) {
+      advances.push(STAGE_ADVANCE_NORMAL);
+    }
     messages = discoverByAdvances(adventurer, advances);
     heading = "【能力の会話から得た情報】";
     logLabel = "能力の会話";

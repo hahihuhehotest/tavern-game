@@ -1309,9 +1309,12 @@ function finishPlazaTalk(resultText) {
 
 // 広場で会話系3種（好みの会話／能力の会話／雑談）のボタンの処理
 // kind："pref"／"ability"／"chat"。営業中の対応と同じ中身。
-// 朝は料理・飲み物を出していないので、機嫌は「普通」として扱い、
-// 判明は通常の会話1回ぶん（STAGE_ADVANCE_NORMAL × 2項目。
-// 好みの会話では判明項目数に換算する）にする。
+// 朝は料理・飲み物を出していないので、機嫌は「普通」として扱う。
+// 好みの会話の判明は機嫌普通ぶんの1項目（2026-12-18。
+// config の PREF_TALK_DISCOVER_COUNT_NORMAL。装飾品 talkExtra の
+// 分だけ上乗せされる）。
+// 能力の会話の判明は従来どおり通常の会話1回ぶん
+// （STAGE_ADVANCE_NORMAL × 2項目）にする。
 // 友好度が上がるのは雑談だけ。
 function plazaTalkToAdventurer(kind) {
   if (phase !== "plaza") return;
@@ -1346,28 +1349,26 @@ function plazaTalkToAdventurer(kind) {
     return;
   }
 
-  const advances = [STAGE_ADVANCE_NORMAL, STAGE_ADVANCE_NORMAL];
-
   // 装飾品の talkExtra：営業中の会話と同じく、判明が増える【仮置き】
   const talkExtra =
     typeof getDecorationEffectValue === "function"
       ? getDecorationEffectValue("talkExtra")
       : 0;
-  for (let i = 0; i < talkExtra; i++) {
-    advances.push(STAGE_ADVANCE_NORMAL);
-  }
 
   let messages;
   let heading;
   let logLabel;
   if (kind === "pref") {
-    const count = advances.reduce(function (sum, amount) {
-      return sum + amount;
-    }, 0);
+    // 機嫌は普通扱いなので1項目（＋装飾品 talkExtra の分）
+    const count = PREF_TALK_DISCOVER_COUNT_NORMAL + talkExtra;
     messages = discoverPreferencesByTalk(adventurer, count);
     heading = "【好みの会話から得た情報】";
     logLabel = "好みの会話";
   } else {
+    const advances = [STAGE_ADVANCE_NORMAL, STAGE_ADVANCE_NORMAL];
+    for (let i = 0; i < talkExtra; i++) {
+      advances.push(STAGE_ADVANCE_NORMAL);
+    }
     messages = discoverByAdvances(adventurer, advances);
     heading = "【能力の会話から得た情報】";
     logLabel = "能力の会話";
