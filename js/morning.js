@@ -1362,7 +1362,7 @@ function plazaTalkToAdventurer(kind) {
     // 機嫌は普通扱いなので1項目（＋装飾品 talkExtra の分）
     const count = PREF_TALK_DISCOVER_COUNT_NORMAL + talkExtra;
     messages = discoverPreferencesByTalk(adventurer, count);
-    heading = "【好みの会話から得た情報】";
+    heading = null; // 好みの会話は見出しなし（2026-12-18）
     logLabel = "好みの会話";
   } else {
     const advances = [STAGE_ADVANCE_NORMAL, STAGE_ADVANCE_NORMAL];
@@ -1376,11 +1376,15 @@ function plazaTalkToAdventurer(kind) {
 
   // messages は会話ブロック（{ dialogue, summary }）の一覧。
   // 画面には会話を、ログには要約だけを残す（営業中と同じ文面）
+  // 好みの会話は、最初の一言を雑談風の汎用セリフにして見出しを付けない。
+  // 能力の会話は従来どおり来店時の一言＋見出し（営業中と同じ文面）
+  const intro =
+    kind === "pref"
+      ? adventurer.name + "「" + buildChatLine(adventurer) + "」"
+      : adventurer.dialogue + "\n\n" + heading;
   const text =
-    adventurer.dialogue +
+    intro +
     "\n\n" +
-    heading +
-    "\n" +
     messages
       .map(function (message) {
         return message.dialogue;
