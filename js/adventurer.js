@@ -782,9 +782,8 @@ function advanceField(adventurer, field, amount) {
 }
 
 // ===== 対応の会話文（好みの会話・能力の会話）=====
-// 能力の会話は判明した項目ごとに「店主の問いかけ→冒険者の答え→
-// （→要約）」、好みの会話は店主のセリフなしで冒険者自身の
-// 切り出しから始まる短い会話ブロックを作る（2026-12-18）。
+// どちらも店主のセリフは出さず、冒険者自身の切り出しから始まる
+// 短い会話ブロックを作る（2026-12-18）。
 // セリフは config.js の表（口調ごと）から選ぶ。
 // 戻り値は { dialogue, summary } で、dialogue は画面表示用、
 // summary は要約1行（ログ用にも使う）。
@@ -797,36 +796,17 @@ function fillTalkTemplate(adventurer, template, valuePhrase) {
   return text;
 }
 
-function buildTalkBlock(adventurer, question, answer, summary) {
-  return {
-    dialogue:
-      "店主「" +
-      question +
-      "」\n" +
-      adventurer.name +
-      "「" +
-      answer +
-      "」\n（→" +
-      summary +
-      "）",
-    summary: summary,
-  };
-}
-
-// 能力の会話の1項目ぶん。before／after は判明の段階（能力は0〜2、志向は0→3）
-function buildAbilityTalkBlock(adventurer, field, before, after, summary) {
+// 能力の会話の1項目ぶん。before／after は判明の段階（能力は0〜2、志向は0→3）。
+// 店主のセリフは出さず、冒険者自身の切り出し（withOpener のときだけ）
+// から始まる形にする（複数項目のときは最初の1項目だけ切り出しを付ける。
+// 好みの会話と同じ作り。2026-12-18）
+function buildAbilityTalkBlock(adventurer, field, before, after, summary, withOpener) {
   const tone = getPersonalityTone(adventurer);
   const isAbility = field.key in adventurer.abilities;
 
-  let question = ABILITY_TALK_QUESTIONS[field.key];
   let answer = null;
 
   if (isAbility) {
-    // 帯が分かっていて正確な値まで進むときは、詳しく聞く問いかけにする
-    if (before >= 1 && after >= ABILITY_KNOWLEDGE_MAX_STAGE) {
-      question =
-        ABILITY_TALK_EXACT_QUESTIONS[field.key] || question;
-    }
     const band = getAbilityTier(adventurer.abilities[field.key]).label;
     const byBand = ABILITY_TALK_TEXTS[field.key][band];
     answer = pickRandom(byBand[tone] || byBand["穏やか"]);
@@ -836,12 +816,21 @@ function buildAbilityTalkBlock(adventurer, field, before, after, summary) {
     answer = pickRandom(byValue[tone] || byValue["穏やか"]);
   }
 
-  return buildTalkBlock(
-    adventurer,
-    question,
-    fillTalkTemplate(adventurer, answer),
-    summary,
-  );
+  let line = fillTalkTemplate(adventurer, answer);
+  const openerTable = ABILITY_TALK_OPENERS[field.key];
+  if (withOpener && openerTable) {
+    const opener = fillTalkTemplate(
+      adventurer,
+      openerTable[tone] || openerTable["穏やか"],
+    );
+    line = opener + line;
+  }
+
+  return {
+    dialogue:
+      adventurer.name + "「" + line + "」\n（→" + summary + "）",
+    summary: summary,
+  };
 }
 
 // 好みの会話の1項目ぶん。item は listUnknownPreferenceCandidates の候補、
@@ -926,7 +915,14 @@ function discoverByAdvances(adventurer, advances) {
 
     if (summary === "") return;
     messages.push(
-      buildAbilityTalkBlock(adventurer, field, before, after, summary),
+      buildAbilityTalkBlock(
+        adventurer,
+        field,
+        before,
+        after,
+        summary,
+        messages.length === 0,
+      ),
     );
   });
 

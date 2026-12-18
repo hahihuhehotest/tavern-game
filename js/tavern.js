@@ -1911,7 +1911,6 @@ function talkTo(index, kind) {
       : 0;
 
   let messages;
-  let heading;
   let logLabel;
   if (kind === "pref") {
     // 好みの会話：料理と飲み物の好み（特殊な好み含む）が判明する。
@@ -1923,7 +1922,6 @@ function talkTo(index, kind) {
         ? PREF_TALK_DISCOVER_COUNT_GOOD
         : PREF_TALK_DISCOVER_COUNT_NORMAL) + talkExtra;
     messages = discoverPreferencesByTalk(adventurer, count);
-    heading = null; // 好みの会話は見出しなし（2026-12-18）
     logLabel = "好みの会話";
   } else {
     // 能力の会話：能力と志向が判明する。好みは判明しない。
@@ -1939,18 +1937,14 @@ function talkTo(index, kind) {
       advances.push(STAGE_ADVANCE_NORMAL);
     }
     messages = discoverByAdvances(adventurer, advances);
-    heading = "【能力の会話から得た情報】";
     logLabel = "能力の会話";
   }
 
   // messages は会話ブロック（{ dialogue, summary }）の一覧。
   // 画面には会話を、ログには要約だけを残す
-  // 好みの会話は、最初の一言を雑談風の汎用セリフにして見出しを付けない。
-  // 能力の会話は従来どおり来店時の一言＋見出し
-  const intro =
-    kind === "pref"
-      ? adventurer.name + "「" + buildChatLine(adventurer) + "」"
-      : adventurer.dialogue + "\n\n" + heading;
+  // 好みの会話も能力の会話も、最初の一言は雑談風の汎用セリフにし、
+  // 見出しは付けない（2026-12-18）
+  const intro = adventurer.name + "「" + buildChatLine(adventurer) + "」";
   dialogue.textContent =
     intro +
     "\n\n" +
