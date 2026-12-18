@@ -1073,3 +1073,16 @@ function buildChatLine(adventurer) {
     CHAT_TEXTS_BY_TONE["穏やか"];
   return pickRandom(texts).split("{fp}").join(getFirstPerson(adventurer));
 }
+
+// 情報交換の切り出しセリフを口調に合わせて1つ返す
+// （{area} は地方名、{fp} は一人称に差し替える）
+function buildInfoExchangeLine(adventurer, area) {
+  const texts =
+    INFO_EXCHANGE_TEXTS_BY_TONE[getPersonalityTone(adventurer)] ||
+    INFO_EXCHANGE_TEXTS_BY_TONE["穏やか"];
+  return pickRandom(texts)
+    .split("{area}")
+    .join(area)
+    .split("{fp}")
+    .join(getFirstPerson(adventurer));
+}

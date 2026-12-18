@@ -1885,9 +1885,9 @@ function talkTo(index, kind) {
       adventurer.name +
       "「" +
       line +
-      "」\n\n【雑談】\n友好度が上がった（+" +
+      "」\n（→友好度が+" +
       FRIENDSHIP_GAIN_CHAT +
-      "）。";
+      "上がった。）";
     dialogue.hidden = false;
 
     consumeAdventurerAction(index, "chat");

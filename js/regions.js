@@ -611,7 +611,11 @@ function resetTodaysInfoExchanges() {
 // ランダムな地方について、冒険者のランクと店主との関係性（友好度と
 // 好みの判明率の平均）に応じた量の
 // 情報度・場所・大型モンスターの情報が増える（竜と街道は増えない）。
-// 結果の文章を返す。1日1回などの回数制限や、対応の消費は、
+// 結果を { dialogue, logText } で返す。dialogue は画面表示用で、
+// 好み・能力の会話と同じく冒険者の切り出しセリフ1行＋要約行の
+// 短い形（見出し・店主のセリフなし。2026-12-18）。
+// 内訳（基本／関係性ボーナス／装飾品）は要約行に残す。
+// logText はログ用の従来文。1日1回などの回数制限や、対応の消費は、
 // 呼び出し側（営業中は todaysInfoExchanges と todaysActionsUsed、
 // 広場は広場の訪問状態）で管理する。
 function performInfoExchange(adventurer) {
@@ -651,21 +655,36 @@ function performInfoExchange(adventurer) {
   const applied = addRegionInfo(area, gains);
   const parts = formatRegionGainParts(area, gains, applied.placeName);
 
-  return (
-    adventurer.name +
-    "と情報を交換した。" +
-    area +
-    "の情報が集まった（" +
-    parts +
-    "）。\n（基本 " +
+  const breakdown =
+    "基本" +
     base +
     "（ランク" +
     rank +
     "）" +
-    (bonus > 0 ? "＋関係性ボーナス " + bonus : "") +
-    (decorationBonus > 0 ? "＋装飾品の効果 " + decorationBonus : "") +
-    "）"
-  );
+    (bonus > 0 ? "＋関係性ボーナス" + bonus : "") +
+    (decorationBonus > 0 ? "＋装飾品の効果" + decorationBonus : "");
+
+  const summary =
+    area + "の情報が集まった（" + parts + "）。" + breakdown;
+
+  return {
+    dialogue:
+      adventurer.name +
+      "「" +
+      buildInfoExchangeLine(adventurer, area) +
+      "」\n（→" +
+      summary +
+      "）",
+    logText:
+      adventurer.name +
+      "と情報を交換した。" +
+      area +
+      "の情報が集まった（" +
+      parts +
+      "）。（" +
+      breakdown +
+      "）",
+  };
 }
 
 // 「情報交換」ボタンの処理
@@ -697,7 +716,7 @@ function exchangeInfoWithAdventurer(index) {
   if (!resultBox) return;
 
   const showResult = function (text) {
-    resultBox.textContent = "【情報交換】\n" + text;
+    resultBox.textContent = text;
     resultBox.hidden = false;
   };
 
@@ -708,10 +727,10 @@ function exchangeInfoWithAdventurer(index) {
 
   todaysInfoExchanges[adventurer.id] = true;
 
-  const message = performInfoExchange(adventurer);
+  const result = performInfoExchange(adventurer);
 
-  showResult(message);
-  addLog(day + "日目：" + message.replace(/\n/g, " "));
+  showResult(result.dialogue);
+  addLog(day + "日目：" + result.logText);
 
   // 今日の対応を消費する（他の対応はできなくなり、
   // まだなら対応済みになって「次へ」ボタンが出る）

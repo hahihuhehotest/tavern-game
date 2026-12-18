@@ -1332,9 +1332,9 @@ function plazaTalkToAdventurer(kind) {
       adventurer.name +
       "「" +
       line +
-      "」\n\n【雑談】\n友好度が上がった（+" +
+      "」\n（→友好度が+" +
       FRIENDSHIP_GAIN_CHAT +
-      "）。";
+      "上がった。）";
 
     addLog(
       day +
@@ -1413,11 +1413,11 @@ function plazaExchangeInfo() {
   const adventurer = adventurers[plazaSelectedIndex];
   if (!adventurer) return;
 
-  const message = performInfoExchange(adventurer);
+  const result = performInfoExchange(adventurer);
 
-  addLog(day + "日目：広場で" + message.replace(/\n/g, " "));
+  addLog(day + "日目：広場で" + result.logText);
 
-  finishPlazaTalk("【情報交換】\n" + message);
+  finishPlazaTalk(result.dialogue);
 }
 
 // ===== 広場：宣伝 =====
