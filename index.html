@@ -255,7 +255,6 @@
         メニュー料理と、出す飲み物を決めましょう。冒険者はメニューの中から好みのものを自分で頼みます。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
-      <div id="roadEventScenesPrep" class="info-box" hidden></div>
       <p id="prepMessage" class="error" hidden></p>
 
       <!-- ステップ1：メニュー料理の選択（決定するまで飲み物の選択は出さない。
@@ -304,7 +303,7 @@
     <section id="tavernSection" hidden>
       <!-- ステップ1：営業中（冒険者への対応）。
            全員の対応を終えると、依頼斡旋フェイズ→冒険者同士のイベント画面
-           （ペアが組めない日は直接リザルト画面）へ進む。
+           →冒険者の様子（ある日だけ）→リザルト画面へ進む。
            ステップの切り替えは tavern.js の setTavernClosingStep が行う -->
       <div id="tavernBusinessStep">
         <h2>酒場の営業</h2>
@@ -345,7 +344,16 @@
         <button id="showDayResultButton" type="button">営業結果を見る</button>
       </div>
 
-      <!-- ステップ4：リザルト（今日の売上） -->
+      <!-- ステップ4：冒険者の様子（依頼遂行中・完了の場面。ある日だけ） -->
+      <div id="adventureScenesStep" hidden>
+        <h2>冒険者の様子</h2>
+        <div id="roadEventScenes" class="info-box" hidden></div>
+        <button id="showDayResultFromAdventureButton" type="button">
+          営業結果を見る
+        </button>
+      </div>
+
+      <!-- ステップ5：リザルト（今日の売上） -->
       <div id="dayResultStep" hidden>
         <h2>営業結果</h2>
         <div id="daySummary" class="info-box" hidden></div>
