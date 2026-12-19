@@ -1942,17 +1942,13 @@ function talkTo(index, kind) {
 
   // messages は会話ブロック（{ dialogue, summary }）の一覧。
   // 画面には会話を、ログには要約だけを残す
-  // 好みの会話も能力の会話も、最初の一言は雑談風の汎用セリフにし、
-  // 見出しは付けない（2026-12-18）
-  const intro = adventurer.name + "「" + buildChatLine(adventurer) + "」";
-  dialogue.textContent =
-    intro +
-    "\n\n" +
-    messages
-      .map(function (message) {
-        return message.dialogue;
-      })
-      .join("\n\n");
+  // 好みの会話も能力の会話も、最初の一言（雑談風の汎用セリフ）は
+  // 出さず、見出しも付けない（2026-12-19）
+  dialogue.textContent = messages
+    .map(function (message) {
+      return message.dialogue;
+    })
+    .join("\n\n");
   dialogue.hidden = false;
 
   renderAdventurerInfo(adventurer, document.getElementById("info" + index));

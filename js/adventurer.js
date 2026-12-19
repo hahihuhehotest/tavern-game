@@ -869,7 +869,9 @@ function buildPreferenceTalkBlock(adventurer, item, rating, summary, withOpener)
     }
 
     answer = fillTalkTemplate(adventurer, pickRandom(templates), phrase);
-    openerTable = PREFERENCE_TALK_OPENERS[item.category][item.key];
+    // 切り出しは軸の細部まで書かず、料理／飲み物の別だけにする
+    // （2026-12-19。詳細は要約行で伝わる）
+    openerTable = PREFERENCE_TALK_OPENERS[item.category];
   }
 
   let line = answer;
