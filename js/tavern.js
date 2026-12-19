@@ -73,8 +73,12 @@ var todaysDailyReputation = null;
 //   null       ：営業中（冒険者への対応）
 //   "brokerage"：依頼斡旋フェイズ
 //   "pair"     ：冒険者同士のイベント画面
+//   "adventure"：冒険者の様子（依頼遂行中・完了の場面。ある日だけ）
 //   "result"   ：リザルト画面（一般客の精算済み。「次の日へ」で翌朝へ）
 var tavernClosingStep = null;
+
+// その日の冒険者の様子を表示済みか（営業結果の直前に1回だけ出す）
+var adventureScenesShown = false;
 
 // その日の一般客の精算が済んでいるか（二重精算の防止）
 var dayResultSettled = false;
@@ -1739,6 +1743,7 @@ function openTavern() {
 
     // 営業の締めのステップを営業中に戻す
     tavernClosingStep = null;
+    adventureScenesShown = false;
     dayResultSettled = false;
     settledDay = null;
     settledDayTotal = 0;
@@ -2082,7 +2087,8 @@ function startQuestBrokerage() {
   setTavernClosingStep("brokerage");
 }
 
-// 斡旋を終えて、冒険者同士のイベント（ペアが組めない日はリザルト）へ進む
+// 斡旋を終えて、冒険者同士のイベント（ペアが組めない日は冒険者の様子、
+// 様子も無い日はリザルト）へ進む
 function finishQuestBrokerage() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== "brokerage") return;
@@ -2092,6 +2098,10 @@ function finishQuestBrokerage() {
     return;
   }
 
+  // showDayResult は斡旋中（"brokerage"）の呼び出しを弾くので、
+  // 斡旋を終えた印としてステップを戻してから進む
+  // （表示は直後の様子／リザルト画面で切り替わる）
+  tavernClosingStep = null;
   showDayResult();
 }
 
@@ -2690,17 +2700,20 @@ function renderDaySummary(container) {
   container.appendChild(table);
 }
 
-// ===== 営業の締め（全員の対応終了→依頼斡旋→イベント→リザルト→翌朝） =====
+// ===== 営業の締め（全員の対応終了→依頼斡旋→イベント→冒険者の様子→リザルト→翌朝） =====
 
 // 営業画面のステップ表示を切り替える
 // step：null（営業中）／"brokerage"（依頼斡旋）／
-//       "pair"（冒険者同士のイベント）／"result"（リザルト）
+//       "pair"（冒険者同士のイベント）／"adventure"（冒険者の様子）／
+//       "result"（リザルト）
 function setTavernClosingStep(step) {
   const changed = tavernClosingStep !== step;
   tavernClosingStep = step;
   document.getElementById("tavernBusinessStep").hidden = step !== null;
   document.getElementById("questBrokerageStep").hidden = step !== "brokerage";
   document.getElementById("pairEventStep").hidden = step !== "pair";
+  document.getElementById("adventureScenesStep").hidden =
+    step !== "adventure";
   document.getElementById("dayResultStep").hidden = step !== "result";
 
   // 締めのステップ（イベント画面／リザルト）へ進んだら先頭に戻す
@@ -2728,14 +2741,32 @@ function showPairEventStep(result) {
   document.getElementById("pairEventResult").textContent =
     result.resultLines.join("\n");
 
+  // 次が冒険者の様子か営業結果かで、ボタンの文言を合わせる
+  document.getElementById("showDayResultButton").textContent =
+    !adventureScenesShown && hasTodaysRoadEventScenes()
+      ? "冒険者の様子を見る"
+      : "営業結果を見る";
+
   setTavernClosingStep("pair");
+}
+
+// 冒険者の様子（依頼遂行中・完了の場面）を表示する。
+// 様子が無い日・表示済みの日は false を返し、呼び出し側はそのまま進む
+function showAdventureScenesStep() {
+  if (adventureScenesShown) return false;
+  if (!hasTodaysRoadEventScenes()) return false;
+
+  adventureScenesShown = true;
+  renderRoadEventScenes();
+  setTavernClosingStep("adventure");
+  return true;
 }
 
 // 全員の対応が終わったときの入り口（「全員の対応を終える」ボタン、
 // 来客0人の日の「営業結果を見る」ボタン）。
 // 来客と今日の依頼がある日は依頼斡旋フェイズへ進む。
 // 斡旋する相手・依頼が無い日は、冒険者同士のイベント画面
-// （ペアが組めない日は直接リザルト）へ進む
+// （ペアが組めない日は冒険者の様子、それも無い日は直接リザルト）へ進む
 function finishTavernBusiness() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== null) return;
@@ -2765,6 +2796,11 @@ function showDayResult() {
   // 出来事の一般客への影響が消えないよう、先にイベント画面を表示する
   if (hasPendingPairEvent()) {
     tryFirePairEvent();
+    return;
+  }
+
+  // 冒険者の様子がある日は、営業結果の直前にそのステップを挟む
+  if (showAdventureScenesStep()) {
     return;
   }
 
@@ -2824,6 +2860,7 @@ function goToNextDay() {
   handledCount = 0;
   currentAdventurerIndex = 0;
   tavernClosingStep = null;
+  adventureScenesShown = false;
   dayResultSettled = false;
   settledDay = null;
   settledDayTotal = 0;
@@ -2852,6 +2889,8 @@ function endDay() {
 
   if (tavernClosingStep === "result") {
     goToNextDay();
+  } else if (tavernClosingStep === "adventure") {
+    showDayResult();
   } else if (tavernClosingStep === "pair") {
     showDayResult();
   } else if (tavernClosingStep === "brokerage") {

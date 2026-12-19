@@ -1646,8 +1646,9 @@ saveGame();
 return { result: result, payment: payment, reputationGain: reputationGain};
 }
 
-// ===== 中間イベントの「その頃」シーン（その日だけ。保存しない）=====
-// 冒険中の中間イベントは、記録に残すだけでなく、営業準備の画面にも
+// ===== 冒険者の様子（その日だけ。保存しない）=====
+// 冒険中の中間イベントと、その日に依頼を終えた冒険者の様子は、
+// 記録に残すだけでなく、閉店の流れで営業結果の直前に
 // 「その頃、○○は……」という場面として出す（renderRoadEventScenes）。
 // その日の分だけを貯め、翌日の進行処理で空に戻す。
 var todaysRoadEventScenes = [];
@@ -1746,9 +1747,12 @@ active.roadPoints +
 (regionGainText? " " + regionGainText: ""),
 );
 
-// 「その頃」シーンとして、営業準備の画面にも出す（renderRoadEventScenes）
+// 「その頃」シーンとして、営業結果の直前に出す（renderRoadEventScenes）
 todaysRoadEventScenes.push({
 day: day,
+elapsedTurns: elapsedTurns,
+durationTurns: active.quest.durationTurns,
+completed: false,
 text:
 "その頃、" +
 (adventurer? adventurer.name: active.adventurerId) +
@@ -1786,6 +1790,25 @@ resultLabel +
 ? "（評判 +" + outcome.reputationGain + "）"
 : ""),
 );
+
+// 完了した冒険者の様子も、営業結果の直前に出す
+todaysRoadEventScenes.push({
+day: day,
+elapsedTurns: active.quest.durationTurns,
+durationTurns: active.quest.durationTurns,
+completed: true,
+text:
+"その頃、" +
+(resolvedAdventurer? resolvedAdventurer.name: active.adventurerId) +
+"は……\n" +
+"依頼「" +
+active.quest.name +
+"」を終えて戻ってきた。結果は" +
+resultLabel +
+"で、支払いは" +
+outcome.payment +
+"Gだった。",
+});
 }
 });
 
@@ -1794,10 +1817,19 @@ state.activeQuests = stillActive;
 saveGame();
 }
 
-// 今日の中間イベントの「その頃」シーンを、営業準備の画面に出す
-// （冒険の進行は仕込みの最中に起きるので、営業準備へ進んだときに見えるようにする）
+// 今日の冒険者の様子（中間イベント・依頼完了）があるかどうか
+// （閉店の流れで、営業結果の直前のステップを出すかどうかの判定用）
+function hasTodaysRoadEventScenes() {
+return todaysRoadEventScenes.some(function (scene) {
+return scene.day === day;
+});
+}
+
+// 今日の冒険者の様子を、閉店の流れの専用ステップに出す
+// （冒険の進行自体は営業準備へ進む時点で処理済み。表示だけを
+//   営業結果の直前へ移した。各冒険者の末尾に進行状況を付ける）
 function renderRoadEventScenes() {
-const container = document.getElementById("roadEventScenesPrep");
+const container = document.getElementById("roadEventScenes");
 if (!container) return;
 
 const todays = todaysRoadEventScenes.filter(function (scene) {
@@ -1810,11 +1842,17 @@ container.textContent = "";
 return;
 }
 
-container.textContent =
-"【冒険の様子】\n" +
-todays
+container.textContent = todays
 .map(function (scene) {
-return scene.text;
+const progress =
+"（" +
+(scene.completed? "依頼完了": "依頼遂行中") +
+" " +
+scene.elapsedTurns +
+"/" +
+scene.durationTurns +
+"T）";
+return scene.text + progress;
 })
 .join("\n\n");
 container.hidden = false;

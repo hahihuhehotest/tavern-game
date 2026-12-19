@@ -91,9 +91,6 @@ function updateStatus() {
   renderShopRequests(document.getElementById("shopRequestsMorning"));
   renderShopRequestEvents();
 
-  // 冒険中の中間イベントの「その頃」シーン（営業準備の画面に出す）
-  renderRoadEventScenes();
-
   // 地域情報（「世界の情報」のビューの内容を最新の状態に保つ）
   refreshOpenRegionInfos();
 

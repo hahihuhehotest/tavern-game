@@ -10,7 +10,8 @@ function setupEventListeners() {
     .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
 
-  // 営業の締め：全員の対応終了→依頼斡旋→冒険者同士のイベント→営業結果→次の日
+  // 営業の締め：全員の対応終了→依頼斡旋→冒険者同士のイベント
+  // →冒険者の様子（ある日だけ）→営業結果→次の日
   // （endDayButton は来客0人の日だけ押せる。その日は直接営業結果へ）
   document
     .getElementById("endDayButton")
@@ -20,6 +21,9 @@ function setupEventListeners() {
     .addEventListener("click", finishQuestBrokerage);
   document
     .getElementById("showDayResultButton")
+    .addEventListener("click", showDayResult);
+  document
+    .getElementById("showDayResultFromAdventureButton")
     .addEventListener("click", showDayResult);
   document
     .getElementById("nextDayButton")
