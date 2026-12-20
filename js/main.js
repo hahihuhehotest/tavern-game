@@ -52,6 +52,10 @@ function setupEventListeners() {
   document
     .getElementById("finishCookingButton")
     .addEventListener("click", finishCooking);
+  // 料理開発後に表示される「メニュー変更」（店の情報「メニュー」タブへ）
+  document
+    .getElementById("menuChangeFromCookingButton")
+    .addEventListener("click", goToMenuChangeFromCooking);
 
   // 同じ名前の料理ができたときの、選択ボタン
   document

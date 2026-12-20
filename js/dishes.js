@@ -1075,6 +1075,8 @@ function renderOwnedDishList() {
 
 // 「料理を作る」「仕込みを終える」ボタンの、押せる／押せないを切り替える
 // 料理を作れるのは1回だけ。同じ名前の料理の選択中は、仕込みも終えられない
+// 「メニュー変更」ボタンは、料理を開発した後だけ「仕込みを終える」の横に出す
+// （作ったらすぐメニュー変更へ行けるように。開発前は出さない）
 function updateCookingControls() {
   document.getElementById("cookButton").disabled =
     cookedThisVisit || pendingDish !== null;
@@ -1082,8 +1084,11 @@ function updateCookingControls() {
   document.getElementById("finishCookingButton").disabled =
     pendingDish !== null;
 
+  document.getElementById("menuChangeFromCookingButton").hidden =
+    !(cookedThisVisit && pendingDish === null);
+
   document.getElementById("cookNote").textContent = cookedThisVisit
-    ? "今日の仕込みは済みました。「仕込みを終える」を押して、営業準備に進んでください。"
+    ? "今日の仕込みは済みました。「仕込みを終える」を押して営業準備に進むか、「メニュー変更」でメニューを変えられます。"
     : "仕込みで料理を作れるのは、1日に1回です。";
 }
 
@@ -1377,6 +1382,19 @@ function cookDish() {
   );
 
   updateCookingControls();
+}
+
+// 「メニュー変更」ボタンの処理（料理開発後に表示。店の情報「メニュー」タブへ）
+// 料理の一覧表を開いた状態で遷移するので、作った料理（自動で選択済み）が
+// そのまま見えて、すぐ入れ替えられる。フェイズは仕込みのままなので、
+// 下部ナビの「メイン」で仕込み画面に戻り、「仕込みを終える」で営業準備へ進める
+function goToMenuChangeFromCooking() {
+  if (phase !== "cooking") return;
+  if (!cookedThisVisit || pendingDish) return;
+
+  dishTableOpen = true;
+  shopInfoTab = "menu";
+  showView("shop");
 }
 
 // 「仕込みを終える」ボタンの処理（営業準備へ進む）
