@@ -29,20 +29,6 @@ function setupEventListeners() {
     .getElementById("nextDayButton")
     .addEventListener("click", goToNextDay);
 
-  // 営業準備のステップ送り（料理の決定→飲み物の選択→飲み物の決定→営業開始）
-  document
-    .getElementById("confirmDishButton")
-    .addEventListener("click", confirmDishSelection);
-  document
-    .getElementById("backToDishStepButton")
-    .addEventListener("click", backToDishStep);
-  document
-    .getElementById("confirmDrinkButton")
-    .addEventListener("click", confirmDrinkSelection);
-  document
-    .getElementById("backToDrinkStepButton")
-    .addEventListener("click", backToDrinkStep);
-
   // 依頼状況ビューのタブ切り替え
   document
     .querySelectorAll("#questTabBar [data-quest-tab]")

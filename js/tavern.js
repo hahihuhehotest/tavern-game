@@ -116,12 +116,14 @@ function recordItemSale(kind, item, unitProfit, amount) {
 }
 
 // ===== 飲み物 =====
-// 飲み物は「所持している種類」の中から、営業準備で今の増築段階で出せる種類数
+// 飲み物は「所持している種類」の中から、店の情報の「メニュー」タブで
+// 今の増築段階で出せる種類数
 // （getDrinkServeSlots()）までを選んで出す。
 // 在庫・瓶・仕入れは廃止した（2026-12-07 の簡素化）。出した飲み物は減らない。
 // 冒険者は、出ている飲み物の中から好みのものを自分で頼む。
 
-// 選択中の飲み物のID（営業準備の選択UIと連動する。保存はしない）
+// 選択中の飲み物のID（店の情報の「メニュー」タブの選択UIと連動する。
+// state.menuSelection に保存され、読み込み時にここへ戻される）
 // drinkSelectionInitialized が false のあいだは「まだ何も選んでいない」扱いで、
 // 先頭の所持飲み物を既定として出す。プレイヤーが明示的に全部外したら、
 // その日は飲み物を出さない（冒険者は代わりの飲み物を飲む）
@@ -291,7 +293,7 @@ function formatOwnedDrinkSummary() {
     .join("\n");
 }
 
-// ===== 飲み物の一覧表（営業準備の選択UI）=====
+// ===== 飲み物の一覧表（店の情報「メニュー」タブの選択UI）=====
 // 料理と同じ作り：普段は選択済み表示＋「飲み物を入れ替える」ボタン、
 // ボタンを押すと一覧表（複数チェック・ソート・絞り込み）が開く。
 // チェック済みの飲み物は絞り込みの対象外でも常に表示する。
@@ -368,6 +370,8 @@ function toggleDrinkSelection(drinkId, checked) {
       return id !== drinkId;
     });
   }
+  // 設定はその場で保存する（営業中でも変更でき、反映は次回の営業開始から）
+  if (typeof saveGame === "function") saveGame();
   renderDrinkSelect();
   updateMenuPreview();
 }
@@ -650,7 +654,7 @@ function drinkToText(drink) {
   );
 }
 
-// ===== 営業準備 =====
+// ===== 営業準備（本日のメニューの確認と営業開始） =====
 
 // その日に各冒険者が頼んだ料理・飲み物と、そのときの評価（来店時に決める。talkTo では決め直さない）
 var todaysDrinkOrders = {};
@@ -1213,92 +1217,84 @@ function menuToText(menu) {
   );
 }
 
+// 営業準備画面の「本日の料理／本日の飲み物」の表示を作り直す。
+// 表示のみで、選択UIは店の情報の「メニュー」タブにある。
+// ここに出るのは今の設定で、営業開始を押した時点で確定する
+function renderPreparationMenu() {
+  const dishList = document.getElementById("prepDishList");
+  if (dishList) {
+    const selectedDishes = getSelectedDishes();
+    dishList.textContent =
+      selectedDishes.length > 0
+        ? selectedDishes
+            .map(function (dish) {
+              return (
+                "・" + dish.name +
+                "（食材：" + dish.main +
+                "／レア度" + getDishRarity(dish) + "）"
+              );
+            })
+            .join("\n")
+        : getOwnedDishes().length > 0
+          ? "料理を出さない（選択なし）"
+          : "手持ちの料理がありません。";
+  }
+
+  const drinkList = document.getElementById("prepDrinkList");
+  if (drinkList) {
+    const selectedDrinks = getSelectedDrinks();
+    drinkList.textContent =
+      selectedDrinks.length > 0
+        ? selectedDrinks
+            .map(function (drink) {
+              return (
+                "・" + drink.name +
+                "（原料：" + drink.type +
+                "／レア度" + drink.rarity + "）"
+              );
+            })
+            .join("\n")
+        : getOwnedDrinks().length > 0
+          ? "飲み物を出さない（選択なし）"
+          : "持っている飲み物がありません。";
+  }
+}
+
+// メニュー設定が変わったときに、関係する表示を作り直す
+// （店の情報「メニュー」タブの選択中料理の詳細・飲み物の選択UIと、
+//   営業準備画面の本日のメニュー表示。欄が無い画面では何もしない）
 function updateMenuPreview() {
   const selectedDishes = getSelectedDishes();
 
-  document.getElementById("dishDetail").textContent =
-    selectedDishes.length > 0
-      ? selectedDishes
-          .map(function (d) {
-            return dishToText(d);
-          })
-          .join("\n\n")
-      : "手持ちの料理がありません。";
+  const dishDetail = document.getElementById("dishDetail");
+  if (dishDetail) {
+    dishDetail.textContent =
+      selectedDishes.length > 0
+        ? selectedDishes
+            .map(function (d) {
+              return dishToText(d);
+            })
+            .join("\n\n")
+        : getOwnedDishes().length > 0
+          ? "料理を出さない（選択なし）"
+          : "手持ちの料理がありません。";
+  }
 
   // 飲み物の選択UIと、所持している飲み物の表示を更新する
   renderDrinkSelect();
 
-  document.getElementById("menuPreview").textContent = menuToText(getMenu());
+  renderPreparationMenu();
 }
 
-// ===== 営業準備のステップ（料理→飲み物→営業開始） =====
-// 営業準備の画面はスクロールなしで収まるよう、選択を2ステップに分け、
-// 一度に1ステップだけ出す。ステップは保存しない（その日の準備だけの話）。
-// 選択そのものは selectedDishIds / selectedDrinkIds にその場で反映されるので、
-// 「決定」はステップを進める操作であり、営業開始（openTavern）の時点で
-// 両方の選択は state 側の選択リストに反映済みになっている。
-var prepStep = "dish";
-
-// 営業準備のステップを切り替える（"dish" / "drink" / "confirm"）
-function setPrepStep(step) {
-  const changed = prepStep !== step;
-  prepStep = step;
-
-  const dishEl = document.getElementById("prepStepDish");
-  const drinkEl = document.getElementById("prepStepDrink");
-  const confirmEl = document.getElementById("prepStepConfirm");
-  if (dishEl) dishEl.hidden = step !== "dish";
-  if (drinkEl) drinkEl.hidden = step !== "drink";
-  if (confirmEl) confirmEl.hidden = step !== "confirm";
-
-  // 営業準備のステップが切り替わったら先頭に戻す
-  if (changed) scrollToTop();
-}
-
-// 「メニュー料理を決定」：飲み物の選択へ進む
-function confirmDishSelection() {
-  if (phase !== "preparation") return;
-  setPrepStep("drink");
-}
-
-// 「メニュー料理の選択に戻る」：飲み物の選択からメニュー料理の選択へ戻る（選び直せる）
-function backToDishStep() {
-  if (phase !== "preparation") return;
-  setPrepStep("dish");
-}
-
-// 「飲み物を決定」：本日のメニューの確認と営業開始の表示へ進む
-function confirmDrinkSelection() {
-  if (phase !== "preparation") return;
-  updateMenuPreview();
-  setPrepStep("confirm");
-}
-
-// 「飲み物の選択に戻る」：確認の表示から飲み物の選択へ戻る（選び直せる）
-function backToDrinkStep() {
-  if (phase !== "preparation") return;
-  setPrepStep("drink");
-}
-
-// 営業準備の画面を開いたときの準備
+// 営業準備の画面を開いたときの準備（表示のみ。設定は店の情報で行う）
 // 手持ちの料理が1つもないときは、営業できないので、その旨を出して、営業せずに終えるボタンを出す
 function updatePreparationState() {
   const hasDish = getOwnedDishes().length > 0;
 
-  // 準備に入るたび、料理一覧表は閉じた状態（選択済み表示）から始める
-  if (typeof closeDishTable === "function") {
-    closeDishTable();
-  }
+  renderPreparationMenu();
 
   document.getElementById("openTavernButton").disabled = !hasDish;
   document.getElementById("skipDayButton").hidden = hasDish;
-
-  // 準備に入ったら、ステップは料理の選択から始める。
-  // 料理が1つもない日は、選択のしようがないので確認ステップへ直接進み、
-  // 「営業せずに1日を終える」をすぐ押せるようにする
-  setPrepStep(hasDish ? "dish" : "confirm");
-  const backToDrink = document.getElementById("backToDrinkStepButton");
-  if (backToDrink) backToDrink.hidden = !hasDish;
 
   if (hasDish) {
     clearPrepMessage();
@@ -1325,6 +1321,7 @@ function skipDay() {
   phase = "morning";
   handledCount = 0;
   currentAdventurerIndex = 0;
+  todaysMenu = {};
 
   // 新しい朝は、朝の行動をまだ実行していない状態に戻す（morning.js）
   morningActed = false;
@@ -1678,7 +1675,9 @@ function openTavern() {
     // 飲み物だけでも冒険者は来る）
 
     // 仕込みコストは無いので、営業開始でお金は減らない。
-    // 選んだ料理・飲み物が、その日のメニューになる
+    // この時点で設定されている料理・飲み物が、その日のメニューとして
+    // 確定する（todaysMenu）。営業中に店の情報で設定を変えても
+    // その日の注文判定には影響せず、次回の営業開始から反映される
     todaysMenu = menu;
     phase = "tavern";
     handledCount = 0;
@@ -2859,6 +2858,9 @@ function goToNextDay() {
   phase = "morning";
   handledCount = 0;
   currentAdventurerIndex = 0;
+  // その日の営業で確定したメニューはここで終わり。
+  // 次の営業は、その時点のメニュー設定で改めて確定する
+  todaysMenu = {};
   tavernClosingStep = null;
   adventureScenesShown = false;
   dayResultSettled = false;

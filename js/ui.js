@@ -708,12 +708,14 @@ function showQuestTab(tabName) {
 // 店の規模（増築段階）と、所持している食材・調味料・飲み物・料理の一覧。
 // 全部を同時に出すと縦に長くなるので、タブで1項目だけ出す。
 
-// 店の情報のタブ（"scale"：規模・増築／"ingredients"：食材／
-// "seasonings"：調味料／"drinks"：飲み物／"dishes"：料理／"decorations"：装飾品）
+// 店の情報のタブ（"scale"：規模・増築／"menu"：メニュー設定／
+// "ingredients"：食材／"seasonings"：調味料／"drinks"：飲み物／
+// "dishes"：料理／"decorations"：装飾品）
 var shopInfoTab = "scale";
 
 const SHOP_INFO_TABS = [
   { key: "scale", label: "規模・増築" },
+  { key: "menu", label: "メニュー" },
   { key: "ingredients", label: "食材" },
   { key: "seasonings", label: "調味料" },
   { key: "drinks", label: "飲み物" },
@@ -753,7 +755,9 @@ function renderShopInfo() {
 
   container.appendChild(tabBar);
 
-  if (shopInfoTab === "ingredients") {
+  if (shopInfoTab === "menu") {
+    buildShopMenuPanel(container);
+  } else if (shopInfoTab === "ingredients") {
     buildShopIngredientsPanel(container);
   } else if (shopInfoTab === "seasonings") {
     buildShopSeasoningsPanel(container);
@@ -783,6 +787,67 @@ function buildShopScalePanel(container) {
   container.appendChild(box);
 
   renderExpansion();
+}
+
+// 「メニュー」タブ：メニュー料理と、出す飲み物の設定
+// （2026-12-20 に営業準備画面から移設。いつでも変更でき、
+//   営業準備で「このメニューで営業を開始する」を押した時点の
+//   設定がその日のメニューとして確定する。営業中に変更しても
+//   その日の営業には影響せず、次回の営業開始から反映される）
+// 選択UIそのものは dishes.js の renderDishSelect と
+// tavern.js の renderDrinkSelect が、ここに作る欄へ描く
+function buildShopMenuPanel(container) {
+  const menuHeading = document.createElement("h3");
+  menuHeading.textContent = "メニュー設定";
+  container.appendChild(menuHeading);
+
+  const note = document.createElement("p");
+  note.textContent =
+    "メニュー料理と、出す飲み物はここでいつでも変更できます。" +
+    "営業準備で「このメニューで営業を開始する」を押した時点の設定で" +
+    "その日は営業し、営業中の変更は次回の営業開始から反映されます。";
+  container.appendChild(note);
+
+  const dishHeading = document.createElement("h4");
+  dishHeading.textContent = "メニュー料理";
+  container.appendChild(dishHeading);
+
+  const dishNote = document.createElement("p");
+  dishNote.id = "dishSelectNote";
+  container.appendChild(dishNote);
+
+  const dishBox = document.createElement("div");
+  dishBox.id = "dishSelectBox";
+  container.appendChild(dishBox);
+
+  const dishDetail = document.createElement("div");
+  dishDetail.id = "dishDetail";
+  dishDetail.className = "info-box";
+  container.appendChild(dishDetail);
+
+  const drinkHeading = document.createElement("h4");
+  drinkHeading.textContent = "出す飲み物";
+  container.appendChild(drinkHeading);
+
+  const drinkNote = document.createElement("p");
+  drinkNote.id = "drinkSelectNote";
+  container.appendChild(drinkNote);
+
+  const drinkBox = document.createElement("div");
+  drinkBox.id = "drinkSelectBox";
+  container.appendChild(drinkBox);
+
+  const ownedDrinkHeading = document.createElement("h4");
+  ownedDrinkHeading.textContent = "持っている飲み物";
+  container.appendChild(ownedDrinkHeading);
+
+  const drinkDetail = document.createElement("div");
+  drinkDetail.id = "drinkDetail";
+  drinkDetail.className = "info-box";
+  container.appendChild(drinkDetail);
+
+  renderDishSelect();
+  updateMenuPreview();
 }
 
 // 「食材」タブ：所持している食材（種類ごとに、レア度付き）

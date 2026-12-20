@@ -376,7 +376,7 @@ function generateDish(ingredient, seasoning) {
   };
 }
 
-// 作った料理を、手持ちに加えて保存する。営業準備の選択にも追加し、選んだ状態にする
+// 作った料理を、手持ちに加えて保存する。メニュー設定にも追加し、選んだ状態にする
 function addGeneratedDish(dish) {
   dishes.push(dish);
   ownedDishIds.push(dish.id);
@@ -392,6 +392,9 @@ function addGeneratedDish(dish) {
       }),
     )
     .slice(0, getDishServeSlots());
+
+  // メニュー設定の変更も含めて保存する
+  saveGame();
 
   renderDishSelect();
   updateMenuPreview();
@@ -519,9 +522,10 @@ function getOwnedDishes() {
     .sort(compareDishes);
 }
 
-// ===== 料理の選択（営業準備） =====
+// ===== 料理の選択（店の情報「メニュー」タブ） =====
 // 料理の一覧表で複数チェックする方式（ソート・絞り込み付き）。
-// 選択中の料理のID（営業準備の選択UIと連動する。保存はしない）
+// 選択中の料理のID（店の情報の「メニュー」タブの選択UIと連動する。
+// state.menuSelection に保存され、読み込み時にここへ戻される）
 // dishSelectionInitialized が false のあいだは「まだ何も選んでいない」扱いで、
 // 先頭の手持ち料理を既定として出す。プレイヤーが明示的に全部外したら、
 // その日は料理を出さない（0品でも営業はできる）
@@ -560,14 +564,14 @@ function getSelectedDish() {
   return selected.length > 0 ? selected[0] : null;
 }
 
-// ===== 料理の一覧表（営業準備の選択UI） =====
+// ===== 料理の一覧表（店の情報「メニュー」タブの選択UI） =====
 // 手持ちの料理を表で並べ、チェックでメニュー料理を選ぶ。
 // 列見出しタップでソート（降順▼→昇順▲→解除。冒険者の情報の表と同じ作り）、
 // 食材とパラメータ条件で絞り込みができる。
 // 絞り込み・ソートの状態は画面表示だけのもので、保存しない。
 // チェック済みの料理は絞り込みの対象外でも常に表示する
 // （比較とチェック外しをしやすくするため）。
-// 営業準備画面では普段は選択済み料理と「料理を入れ替える」ボタンだけを出し、
+// 普段は選択済み料理と「料理を入れ替える」ボタンだけを出し、
 // ボタンを押したときだけ一覧表を開く（dishTableOpen）。
 var dishTableOpen = false;
 var dishTableSort = null; // { key, direction: "desc" | "asc" } または null（既定の並び）
@@ -676,6 +680,8 @@ function toggleDishSelection(dishId, checked) {
       return id !== dishId;
     });
   }
+  // 設定はその場で保存する（営業中でも変更でき、反映は次回の営業開始から）
+  if (typeof saveGame === "function") saveGame();
   renderDishSelect();
   updateMenuPreview();
 }
@@ -744,7 +750,7 @@ function closeDishTable() {
   renderDishSelect();
 }
 
-// 営業準備画面の普段の表示：選択済み料理の一覧（名前と主要パラメータ）と
+// 普段の表示：選択済み料理の一覧（名前と主要パラメータ）と
 // 「料理を入れ替える」ボタン
 function createSelectedDishSummary(owned, slots) {
   const fragment = document.createElement("div");

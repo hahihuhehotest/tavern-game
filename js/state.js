@@ -8,6 +8,10 @@
 //   items       ：食材・調味料・飲み物ごとの { unlocked（解禁）, owned（所持） }
 //                  飲み物は「種類を持っているか」だけで管理する（瓶・在庫は廃止）
 //   dishes      ：作った料理
+//   menuSelection：メニュー設定（店の情報の「メニュー」タブで設定する
+//                  メニュー料理と出す飲み物のID。dishIds / drinkIds が
+//                  null のときは未設定で、先頭の手持ちを既定として出す。
+//                  空配列は「出さない」の明示的な設定）
 //   todaysQuests：その日に提示されている依頼の一覧（questCounter は依頼IDの連番、
 //                  questProcessedDay は、その日の依頼を提示した日の記録。
 //                  旧セーブの questStock（依頼の在庫）は読み捨てる）
@@ -167,6 +171,9 @@ function createNewState() {
     },
     expansionStage: 0,
     items: items,
+    // メニュー設定（店の情報の「メニュー」タブで設定。null は未設定で、
+    // 先頭の手持ち料理・飲み物が既定として出る）
+    menuSelection: { dishIds: null, drinkIds: null },
     dishes: { counter: 0, list: [] },
     todaysQuests: [],
     questCounter: 0,
@@ -335,6 +342,24 @@ function normalizeState(saved) {
     rankFloor: validQuestRanks.includes(savedTendency.rankFloor)
       ? savedTendency.rankFloor
       : null,
+  };
+
+  // メニュー設定（無い古いセーブでは未設定＝null で、先頭の手持ちが
+  // 既定として出る。配列のときは文字列IDだけを重複なしで残す。
+  // 空配列は「出さない」の明示的な設定としてそのまま残す。
+  // 手持ちにないIDや枠数超過は、表示・取得側で外れる）
+  const savedMenuSelection = isPlainObject(s.menuSelection)
+    ? s.menuSelection
+    : {};
+  const normalizeMenuIds = function (ids) {
+    if (!Array.isArray(ids)) return null;
+    return ids.filter(function (id, index) {
+      return typeof id === "string" && id !== "" && ids.indexOf(id) === index;
+    });
+  };
+  result.menuSelection = {
+    dishIds: normalizeMenuIds(savedMenuSelection.dishIds),
+    drinkIds: normalizeMenuIds(savedMenuSelection.drinkIds),
   };
 
   // 進行中の依頼（無い古いセーブでは空にする）
@@ -1047,6 +1072,21 @@ function saveGame() {
   state.player.money = money;
   state.player.reputation = reputation;
 
+  // メニュー設定（実行中の選択を写す。まだ何も選んでいない
+  // （初期化前）側は null のままにして、既定表示に任せる）
+  if (!isPlainObject(state.menuSelection)) {
+    state.menuSelection = { dishIds: null, drinkIds: null };
+  }
+  if (typeof dishSelectionInitialized !== "undefined" && dishSelectionInitialized) {
+    state.menuSelection.dishIds = selectedDishIds.slice();
+  }
+  if (
+    typeof drinkSelectionInitialized !== "undefined" &&
+    drinkSelectionInitialized
+  ) {
+    state.menuSelection.drinkIds = selectedDrinkIds.slice();
+  }
+
   state.dishes.counter = generatedCounter;
   state.dishes.list = dishes
     .filter(function (d) {
@@ -1190,6 +1230,19 @@ function loadGame() {
   // 作った料理
   loadGeneratedDishesFromState();
 
+  // メニュー設定を実行中の選択へ戻す（null は未設定で、既定表示に任せる。
+  // 手持ちにないIDや枠数超過は、表示・取得側で外れる）
+  if (isPlainObject(state.menuSelection)) {
+    if (Array.isArray(state.menuSelection.dishIds)) {
+      selectedDishIds = state.menuSelection.dishIds.slice();
+      dishSelectionInitialized = true;
+    }
+    if (Array.isArray(state.menuSelection.drinkIds)) {
+      selectedDrinkIds = state.menuSelection.drinkIds.slice();
+      drinkSelectionInitialized = true;
+    }
+  }
+
   // 日数・所持金・評判
   day = state.player.day;
   money = state.player.money;
@@ -1249,9 +1302,13 @@ function resetOwnedItems() {
   generatedCounter = 0;
   pendingDish = null;
 
-  // 料理の選択も最初の状態に戻す（消えた料理が選ばれたままにならないように）
+  // 料理・飲み物の選択も最初の状態に戻す
+  // （消えた料理や、持たなくなった飲み物が選ばれたままにならないように）
   selectedDishIds = [];
   dishSelectionInitialized = false;
+  selectedDrinkIds = [];
+  drinkSelectionInitialized = false;
+  state.menuSelection = { dishIds: null, drinkIds: null };
 
   saveGame();
 
