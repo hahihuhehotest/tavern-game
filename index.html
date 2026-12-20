@@ -252,52 +252,23 @@
     <section id="preparationSection" hidden>
       <h2>営業準備</h2>
       <p>
-        メニュー料理と、出す飲み物を決めましょう。冒険者はメニューの中から好みのものを自分で頼みます。
+        本日のメニューの確認です。料理と飲み物の設定は、店の情報の「メニュー」タブでいつでも変更できます。「このメニューで営業を開始する」を押した時点のメニューで、その日は営業します。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
       <p id="prepMessage" class="error" hidden></p>
 
-      <!-- ステップ1：メニュー料理の選択（決定するまで飲み物の選択は出さない。
-           ステップの切り替えは tavern.js の setPrepStep が行う） -->
-      <div id="prepStepDish">
-        <h3>メニュー料理の選択（1 / 2）</h3>
-        <p id="dishSelectNote">
-          メニュー料理は、持っている料理から最大で2種類まで選べます。
-        </p>
-        <div id="dishSelectBox"></div>
-        <div id="dishDetail" class="info-box"></div>
-        <button id="confirmDishButton" type="button">メニュー料理を決定</button>
-      </div>
+      <h3>本日の料理</h3>
+      <div id="prepDishList" class="info-box"></div>
 
-      <!-- ステップ2：飲み物の選択 -->
-      <div id="prepStepDrink" hidden>
-        <h3>飲み物の選択（2 / 2）</h3>
-        <p id="drinkSelectNote">
-          出す飲み物は、持っている種類から最大で2種類まで選べます。
-        </p>
-        <div id="drinkSelectBox"></div>
-        <h4>持っている飲み物</h4>
-        <div id="drinkDetail" class="info-box"></div>
-        <button id="backToDishStepButton" type="button">
-          メニュー料理の選択に戻る
-        </button>
-        <button id="confirmDrinkButton" type="button">飲み物を決定</button>
-      </div>
+      <h3>本日の飲み物</h3>
+      <div id="prepDrinkList" class="info-box"></div>
 
-      <!-- 両方決めたあと：本日のメニューの確認と営業開始 -->
-      <div id="prepStepConfirm" hidden>
-        <h3>本日のメニュー</h3>
-        <div id="menuPreview" class="menu-box"></div>
-        <button id="backToDrinkStepButton" type="button">
-          飲み物の選択に戻る
-        </button>
-        <button id="openTavernButton" type="button">
-          このメニューで酒場を営業する
-        </button>
-        <button id="skipDayButton" type="button" hidden>
-          営業せずに1日を終える
-        </button>
-      </div>
+      <button id="openTavernButton" type="button">
+        このメニューで営業を開始する
+      </button>
+      <button id="skipDayButton" type="button" hidden>
+        営業せずに1日を終える
+      </button>
     </section>
 
     <section id="tavernSection" hidden>
