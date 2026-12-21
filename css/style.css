@@ -259,8 +259,8 @@ button:active:not(:disabled) {
   filter: none;
   border-color: var(--accent);
 }
-button:disabled { opacity: 0.45; }
-select:disabled { opacity: 0.45; }
+button:disabled { opacity: 0.65; color: #4a3418; cursor: not-allowed; }
+select:disabled { opacity: 0.65; color: #cbb489; }
 
 select,
 input {
@@ -411,6 +411,7 @@ label {
   background: #3a2410;
   color: var(--heading);
   text-align: left;
+  white-space: nowrap;
 }
 .summary-table td.num,
 .summary-table th.num {
@@ -505,8 +506,8 @@ label {
   font-weight: bold;
 }
 /* 評価色（ダーク地でも判別できるよう、濃色の上に透ける色味で段階を表す） */
-.rating-5 { background: rgba(132, 204, 57, 0.42); }
-.rating-4 { background: rgba(132, 204, 57, 0.22); }
+.rating-5 { background: rgba(74, 222, 128, 0.55); }
+.rating-4 { background: rgba(132, 204, 57, 0.18); }
 .rating-3 { background: rgba(240, 226, 200, 0.10); }
 .rating-2 { background: rgba(240, 226, 200, 0.05); }
 .rating-1 { background: rgba(238, 130, 80, 0.16); }
