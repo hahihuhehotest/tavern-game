@@ -263,8 +263,55 @@ wrapper.appendChild(status);
 return wrapper;
 }
 
+// ===== 商会のカテゴリ別タブ =====
+// 全カテゴリを縦一列に出すと長く、「営業準備へ進む」と購入結果が
+// 最下部に埋もれるため、タブで1カテゴリだけ出す（2026-12-22）。
+// 派生飲み物は飲み物タブの中に並ぶ（getCommerceEntries が混ぜる）。
+// 「情報を買う」（③）はタブの上の選択肢のまま、「重要な情報を買う」
+// （④）は「重要な情報」タブ。選んでいるタブは保存しない
+var commerceTab = "ingredient";
+
+const COMMERCE_TABS = [
+{ key: "ingredient", label: "食材", panelId: "commercePanelIngredient" },
+{ key: "seasoning", label: "調味料", panelId: "commercePanelSeasoning" },
+{ key: "drink", label: "飲み物", panelId: "commercePanelDrink" },
+{ key: "decoration", label: "装飾品", panelId: "commercePanelDecoration" },
+{ key: "info", label: "重要な情報", panelId: "commercePanelInfo" },
+];
+
+// タブのボタンを描き、選んでいるカテゴリのパネルだけ出す
+function renderCommerceTabs() {
+const tabBar = document.getElementById("commerceTabBar");
+if (tabBar) {
+tabBar.replaceChildren();
+
+COMMERCE_TABS.forEach(function (def) {
+const button = document.createElement("button");
+button.type = "button";
+button.textContent = def.label;
+button.setAttribute("data-commerce-tab", def.key);
+if (commerceTab === def.key) {
+button.classList.add("active");
+}
+button.addEventListener("click", function () {
+commerceTab = def.key;
+renderCommerceTabs();
+});
+tabBar.appendChild(button);
+});
+}
+
+COMMERCE_TABS.forEach(function (def) {
+const panel = document.getElementById(def.panelId);
+if (panel) {
+panel.hidden = commerceTab !== def.key;
+}
+});
+}
+
 // 候補リスト（食材・調味料・飲み物）を描き直す（商会画面を開いたときと、購入のあとに呼ぶ）
 function renderCommerceLists() {
+renderCommerceTabs();
 const kinds = [
 { kind: "ingredient", containerId: "commerceRareIngredients"},
 { kind: "seasoning", containerId: "commerceRareSeasonings"},

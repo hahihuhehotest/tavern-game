@@ -77,6 +77,10 @@ function setupEventListeners() {
   document
     .getElementById("finishCommerceButton")
     .addEventListener("click", finishCommerce);
+  // 商会の上部にも置いた「営業準備へ進む」（リストが長いため）
+  document
+    .getElementById("finishCommerceButtonTop")
+    .addEventListener("click", finishCommerce);
   document
     .getElementById("finishPlazaButton")
     .addEventListener("click", finishPlaza);

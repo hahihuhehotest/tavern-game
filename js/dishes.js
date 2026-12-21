@@ -1277,6 +1277,8 @@ function resolveDishChoice(keepNew) {
 // （持っている食材・調味料の選択欄を作り直し、「今日はまだ料理を作っていない」状態にする）
 function updateCookingScreen() {
   cookedThisVisit = false;
+  // 進行中の店主への依頼を上部に出す（requests.js）
+  renderCookingShopRequests();
   hideDishChoice();
   document.getElementById("cookResult").hidden = true;
   clearCookMessage();

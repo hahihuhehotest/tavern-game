@@ -520,6 +520,7 @@ function resetCommerceScreen() {
   document.getElementById("commerceOptions").hidden = false;
   document.getElementById("commerceResult").hidden = true;
   document.getElementById("finishCommerceButton").hidden = false;
+  document.getElementById("finishCommerceButtonTop").hidden = false;
 }
 
 // 商会で選べる行動のボタンを作る（説明つき）
@@ -583,6 +584,7 @@ function chooseCommerceOption(option) {
   resultBox.hidden = false;
 
   document.getElementById("finishCommerceButton").hidden = false;
+  document.getElementById("finishCommerceButtonTop").hidden = false;
 
   // 情報を買うと地域の情報・調査が進み、候補の解放条件を新たに満たすことが
   // あるので、リストを最新の状態に描き直す（リスト自体は隠さない）

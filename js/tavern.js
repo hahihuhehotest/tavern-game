@@ -1217,6 +1217,60 @@ function menuToText(menu) {
   );
 }
 
+// 営業中画面の「本日のメニュー」要約（1品1行：料理は名前＋主材、
+// 飲み物は名前＋原料。足切りは項目数だけ短く出す）。
+// 詳細（menuToText）は折りたたみの中に出す。renderActiveMenu 参照
+function menuSummaryText(menu) {
+  const servedDishes = Array.isArray(menu.dishes) ? menu.dishes : [];
+  const servedDrinks = Array.isArray(menu.drinks) ? menu.drinks : [];
+
+  const lines = [];
+  lines.push(
+    servedDishes.length > 0
+      ? "料理：" +
+          servedDishes
+            .map(function (d) {
+              return d.name + "（" + d.main + "）";
+            })
+            .join("、")
+      : "料理：なし（料理は注文されません）",
+  );
+  lines.push(
+    servedDrinks.length > 0
+      ? "飲み物：" +
+          servedDrinks
+            .map(function (d) {
+              return d.name + "（" + d.type + "）";
+            })
+            .join("、")
+      : "飲み物：未選択",
+  );
+  lines.push(
+    "足切り：料理" +
+      getDishCutoffCount(reputation) +
+      "項目／飲み物" +
+      getDrinkCutoffCount(reputation) +
+      "項目（冒険者はこの中から好みのものを自分で頼みます）",
+  );
+
+  return lines.join("\n");
+}
+
+// 営業中画面のメニュー欄を描く。要約は常時、詳細は折りたたみの中。
+// 折りたたみ（details）の開閉状態は触らないので、来客が替わって
+// 描き直されても開いたまま／閉じたままが維持される
+function renderActiveMenu(menu) {
+  const summary = document.getElementById("activeMenu");
+  if (summary) {
+    summary.textContent = menuSummaryText(menu);
+  }
+
+  const detail = document.getElementById("activeMenuDetail");
+  if (detail) {
+    detail.textContent = menuToText(menu);
+  }
+}
+
 // 営業準備画面の「本日の料理／本日の飲み物」の表示を作り直す。
 // 表示のみで、選択UIは店の情報の「メニュー」タブにある。
 // ここに出るのは今の設定で、営業開始を押した時点で確定する
@@ -1788,7 +1842,7 @@ function openTavern() {
     document.getElementById("tavernResult").textContent =
       day + "日目の酒場を営業しています。";
 
-    document.getElementById("activeMenu").textContent = menuToText(todaysMenu);
+    renderActiveMenu(todaysMenu);
 
     updateHandledCount();
 

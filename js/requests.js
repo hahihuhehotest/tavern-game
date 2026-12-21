@@ -81,6 +81,36 @@ function shopRequestToText(request) {
   );
 }
 
+// 仕込み画面の上部に、進行中の店主への依頼を1行ずつ出す
+// （作る前に条件・期限・報酬を確認できるように。無い日は欄ごと隠す）
+function renderCookingShopRequests() {
+  const box = document.getElementById("cookingShopRequests");
+  if (!box) return;
+
+  const requests = getShopRequests();
+  if (requests.length === 0) {
+    box.textContent = "";
+    box.hidden = true;
+    return;
+  }
+
+  const lines = ["店主への依頼（条件に合う料理を出すと達成）"];
+  requests.forEach(function (request) {
+    lines.push(
+      "・「" +
+        buildRequestSpecText(request.spec) +
+        "」（報酬 " +
+        request.reward +
+        "G、期限 あと" +
+        request.deadlineTurns +
+        "日）",
+    );
+  });
+
+  box.textContent = lines.join("\n");
+  box.hidden = false;
+}
+
 // 報酬を計算する【仮置き】
 //   基本 ＋（対象品のレア度 × PER_RARITY）＋（指定項目の数 × PER_FIELD）
 function calculateRequestReward(spec) {

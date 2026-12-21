@@ -789,6 +789,171 @@ function buildShopScalePanel(container) {
   renderExpansion();
 }
 
+// メニュー設定の判断材料：判明している好みの傾向と、現在の足切り段階。
+// 集計に使うのは knowledge に判明として入っている分だけ
+// （未判明の好みは一切使わない・漏らさない）
+function buildMenuJudgmentText() {
+  const lines = ["判明している好みの傾向（判明分のみ）"];
+
+  PREF_CATEGORY_NAMES.forEach(function(category) {
+    const info = PREF_CATEGORIES[category];
+
+    Object.keys(info.values).forEach(function(key) {
+      const label =
+        (category === "dish" ? "料理・" : "飲み物・") + info.labels[key];
+      const isNumeric =
+        category === "drink" && DRINK_NUMERIC_PREF_KEYS.includes(key);
+
+      // 値ごとに、判明した人数・好評（評価4以上）・苦手（評価が負）を数える。
+      // 数値項目は「理想値がその値だと判明した人数」を数える
+      // （理想が判明すると全値の評価が入るため、評価5の値＝理想）
+      const stats = info.values[key].map(function(value) {
+        return { value: value, known: 0, likes: 0, dislikes: 0, ideals: 0 };
+      });
+
+      adventurers.forEach(function(adventurer) {
+        const store =
+          typeof knowledge !== "undefined" && knowledge[adventurer.id]
+            ? knowledge[adventurer.id][info.storeKey]
+            : null;
+        const entry = store ? store[key] : null;
+        if (!isPlainObject(entry)) return;
+
+        stats.forEach(function(stat) {
+          const rating = entry[stat.value];
+          if (typeof rating !== "number") return;
+          stat.known++;
+          if (rating >= 4) stat.likes++;
+          if (rating < 0) stat.dislikes++;
+          if (rating === 5) stat.ideals++;
+        });
+      });
+
+      const knownTotal = stats.reduce(function(sum, stat) {
+        return sum + stat.known;
+      }, 0);
+      if (knownTotal === 0) {
+        lines.push(label + "：まだ判明なし");
+        return;
+      }
+
+      if (isNumeric) {
+        const top = stats
+          .filter(function(stat) {
+            return stat.ideals > 0;
+          })
+          .sort(function(a, b) {
+            return b.ideals - a.ideals;
+          })[0];
+        lines.push(
+          label +
+            "：" +
+            (top
+              ? "理想" + top.value + "が多い（" + top.ideals + "人判明）"
+              : "判明分あり"),
+        );
+        return;
+      }
+
+      const parts = [];
+      const liked = stats
+        .filter(function(stat) {
+          return stat.likes > 0;
+        })
+        .sort(function(a, b) {
+          return b.likes - b.dislikes - (a.likes - a.dislikes);
+        })[0];
+      if (liked) {
+        parts.push(
+          "好評「" + liked.value + "」（好評" + liked.likes + "人）",
+        );
+      }
+      const disliked = stats
+        .filter(function(stat) {
+          return stat.dislikes > 0;
+        })
+        .sort(function(a, b) {
+          return b.dislikes - a.dislikes;
+        })[0];
+      if (disliked) {
+        parts.push(
+          "避けたい「" +
+            disliked.value +
+            "」（苦手" +
+            disliked.dislikes +
+            "人）",
+        );
+      }
+      lines.push(
+        label + "：" + (parts.length > 0 ? parts.join("、") : "判明分あり"),
+      );
+    });
+  });
+
+  // 特殊タグ（判明した大好き・苦手だけ）
+  const tagStats = {};
+  adventurers.forEach(function(adventurer) {
+    const store =
+      typeof knowledge !== "undefined" && knowledge[adventurer.id]
+        ? knowledge[adventurer.id].specialPref
+        : null;
+    if (!store) return;
+    ["love", "hate"].forEach(function(kind) {
+      if (!isPlainObject(store[kind])) return;
+      Object.keys(store[kind]).forEach(function(tag) {
+        if (store[kind][tag] !== true) return;
+        if (!tagStats[tag]) tagStats[tag] = { love: 0, hate: 0 };
+        tagStats[tag][kind]++;
+      });
+    });
+  });
+  const tagParts = Object.keys(tagStats).map(function(tag) {
+    const stat = tagStats[tag];
+    const bits = [];
+    if (stat.love > 0) bits.push("大好き" + stat.love + "人");
+    if (stat.hate > 0) bits.push("苦手" + stat.hate + "人");
+    return "「" + tag + "」" + bits.join("・");
+  });
+  if (tagParts.length > 0) {
+    lines.push("特殊タグ：" + tagParts.join("、"));
+  }
+
+  // 現在の足切り段階と、次段階の評判（config の表から作る）
+  function cutoffLine(label, table, currentCount) {
+    const next = table
+      .filter(function(entry) {
+        return entry.minReputation > reputation;
+      })
+      .sort(function(a, b) {
+        return a.minReputation - b.minReputation;
+      })[0];
+    return (
+      label +
+      "の足切り：現在" +
+      currentCount +
+      "項目" +
+      (next
+        ? "（評判" + next.minReputation + "で" + next.count + "項目）"
+        : "（最大段階）")
+    );
+  }
+  lines.push(
+    cutoffLine(
+      "料理",
+      DISH_CUTOFF_COUNT_BY_REPUTATION,
+      getDishCutoffCount(reputation),
+    ) +
+      "／" +
+      cutoffLine(
+        "飲み物",
+        DRINK_CUTOFF_COUNT_BY_REPUTATION,
+        getDrinkCutoffCount(reputation),
+      ),
+  );
+
+  return lines.join("\n");
+}
+
 // 「メニュー」タブ：メニュー料理と、出す飲み物の設定
 // （2026-12-20 に営業準備画面から移設。いつでも変更でき、
 //   営業準備で「このメニューで営業を開始する」を押した時点の
@@ -807,6 +972,13 @@ function buildShopMenuPanel(container) {
     "営業準備で「このメニューで営業を開始する」を押した時点の設定で" +
     "その日は営業し、営業中の変更は次回の営業開始から反映されます。";
   container.appendChild(note);
+
+  // 判断材料（判明している好みの傾向と足切り段階）を上部に出す
+  const judgmentBox = document.createElement("div");
+  judgmentBox.id = "menuJudgmentBox";
+  judgmentBox.className = "info-box";
+  judgmentBox.textContent = buildMenuJudgmentText();
+  container.appendChild(judgmentBox);
 
   const dishHeading = document.createElement("h4");
   dishHeading.textContent = "メニュー料理";
