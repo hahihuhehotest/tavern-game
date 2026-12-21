@@ -308,6 +308,32 @@ legend.textContent =
 "白字は所持済み、灰色は名前だけ分かっているもの、「？」は未発見。";
 container.appendChild(legend);
 
+// 名前検索と所持／未所持フィルタ。未発見（？）の行は名前を持たないので、
+// 検索しても名前は漏れない（表示名だけで照合する）
+const controls = document.createElement("div");
+controls.className = "encyclopedia-controls";
+
+const searchInput = document.createElement("input");
+searchInput.type = "search";
+searchInput.placeholder = "名前で検索";
+searchInput.setAttribute("aria-label", "名前で検索");
+controls.appendChild(searchInput);
+
+const filterSelect = document.createElement("select");
+filterSelect.setAttribute("aria-label", "所持で絞り込み");
+[
+{ value: "", label: "全部" },
+{ value: "owned", label: "所持済み" },
+{ value: "unowned", label: "未所持" },
+].forEach(function (option) {
+const el = document.createElement("option");
+el.value = option.value;
+el.textContent = option.label;
+filterSelect.appendChild(el);
+});
+controls.appendChild(filterSelect);
+container.appendChild(controls);
+
 const table = document.createElement("table");
 table.className = "encyclopedia-table";
 
@@ -342,6 +368,7 @@ row.className = "encyclopedia-" + itemState;
 row.dataset.kind = kind;
 row.dataset.itemId = item.id;
 row.dataset.state = itemState;
+row.dataset.displayName = itemState === "unknown"? "": item.name;
 
 const nameCell = document.createElement("td");
 nameCell.className = "encyclopedia-name";
@@ -385,6 +412,36 @@ tbody.appendChild(row);
 
 table.appendChild(tbody);
 container.appendChild(table);
+
+const applyFilter = function () {
+const query = searchInput.value.trim();
+const filter = filterSelect.value;
+let currentGroup = null;
+let groupVisible = 0;
+const flushGroup = function () {
+if (currentGroup) currentGroup.hidden = groupVisible === 0;
+};
+Array.prototype.forEach.call(tbody.children, function (row) {
+if (row.className === "encyclopedia-group") {
+flushGroup();
+currentGroup = row;
+groupVisible = 0;
+return;
+}
+const owned = row.dataset.state === "owned";
+const matchFilter =
+!filter || (filter === "owned"? owned: !owned);
+const matchQuery =
+!query ||
+(row.dataset.displayName &&
+row.dataset.displayName.includes(query));
+row.hidden = !(matchFilter && matchQuery);
+if (!row.hidden) groupVisible++;
+});
+flushGroup();
+};
+searchInput.addEventListener("input", applyFilter);
+filterSelect.addEventListener("change", applyFilter);
 }
 
 // ===== 世界の情報ビュー =====

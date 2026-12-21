@@ -774,6 +774,8 @@ function formatQuestTags(quest) {
 // 次に生成される依頼から反映される）
 // updateStatus から毎回呼ばれるので、内容が変わっていないときは描き直さない
 // （選択欄を開いている途中で消えないようにするため）
+var questTendencyOpen = false;
+
 function renderQuestTendencySettings(container) {
   if (!container) return;
 
@@ -789,15 +791,35 @@ function renderQuestTendencySettings(container) {
 
   container.replaceChildren();
 
-  const heading = document.createElement("h4");
-  heading.textContent = "依頼の傾向";
-  container.appendChild(heading);
+  // 折りたたみにして、今日の依頼表が上に出るようにする。
+  // 指定がある場合は、見出しでその内容が分かるようにする
+  const details = document.createElement("details");
+  details.className = "adventurer-info-details";
+  details.open = !!questTendencyOpen;
+  details.addEventListener("toggle", function () {
+    questTendencyOpen = details.open;
+  });
+
+  const summary = document.createElement("summary");
+  const specified = [];
+  if (tendency.area) specified.push("地域：" + tendency.area);
+  if (tendency.category) specified.push("種類：" + tendency.category);
+  if (tendency.rank) specified.push("ランク：" + tendency.rank + "中心");
+  if (tendency.rankFloor)
+    specified.push("ランク下限：" + tendency.rankFloor + "以上");
+  summary.textContent =
+    "依頼の傾向（" +
+    (specified.length > 0 ? "指定あり：" + specified.join("、") : "指定なし") +
+    "）";
+  details.appendChild(summary);
+  container.appendChild(details);
+  const body = details;
 
   const note = document.createElement("p");
   note.className = "action-note";
   note.textContent =
     "届く依頼の傾向を指定できます。冒険者は自分で受けたい依頼を受けます。設定は次に届く依頼から反映されます。";
-  container.appendChild(note);
+  body.appendChild(note);
 
   const addSelect = function (labelText, key, options) {
     const label = document.createElement("label");
@@ -824,7 +846,7 @@ function renderQuestTendencySettings(container) {
       saveGame();
     });
     label.appendChild(select);
-    container.appendChild(label);
+    body.appendChild(label);
   };
 
   addSelect(
@@ -1893,6 +1915,10 @@ addRow(
 [
 { text: "冒険者"},
 { text: "依頼名"},
+{ text: "分類"},
+{ text: "ランク"},
+{ text: "地域"},
+{ text: "報酬", num: true},
 { text: "残り", num: true},
 { text: "道中評価", num: true},
 ],
@@ -1908,6 +1934,18 @@ addRow(
 [
 { text: adventurer? adventurer.name: active.adventurerId},
 { text: active.quest? active.quest.name: active.questId},
+{ text: active.quest? active.quest.category: "？"},
+{ text: active.quest? active.quest.rank: "？"},
+{
+text:
+active.quest && active.quest.tags && active.quest.tags.area
+? active.quest.tags.area
+: "？",
+},
+{
+text: active.quest? String(active.quest.reward): "？",
+num: true,
+},
 {
 text:
 typeof active.remainingTurns === "number"

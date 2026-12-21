@@ -1312,6 +1312,25 @@ function renderPreparationMenu() {
           ? "飲み物を出さない（選択なし）"
           : "持っている飲み物がありません。";
   }
+
+  const infoLine = document.getElementById("prepInfoLine");
+  if (infoLine) {
+    const requests =
+      typeof getShopRequests === "function" ? getShopRequests() : [];
+    const requestText =
+      requests.length > 0
+        ? "店主への依頼 " + requests.length + "件（最短の期限 あと" +
+          Math.min.apply(null, requests.map(function (r) {
+            return typeof r.deadlineTurns === "number" ? r.deadlineTurns : 99;
+          })) + "日）"
+        : "店主への依頼なし";
+    const presented = state && state.questProcessedDay === day;
+    const questText = presented
+      ? "今日の依頼 " + getTodaysQuests().length + "件"
+      : "今日の依頼はまだ届いていません";
+    infoLine.textContent = requestText + "／" + questText;
+    infoLine.hidden = false;
+  }
 }
 
 // メニュー設定が変わったときに、関係する表示を作り直す
@@ -1468,6 +1487,17 @@ function showAdventurer(index) {
   const adventurer = adventurers[index];
 
   document.getElementById("adventurerCard" + index).hidden = false;
+  const progressEl = document.getElementById("visitorProgress" + index);
+  if (progressEl) {
+    const visitors = Array.isArray(todaysVisitorIndexes)
+      ? todaysVisitorIndexes
+      : [];
+    const position = visitors.indexOf(index);
+    progressEl.textContent =
+      position >= 0
+        ? "冒険者 " + (position + 1) + " / " + visitors.length + "人"
+        : "冒険者";
+  }
   const actionNote = document.getElementById("actionNote" + index);
   if (actionNote) actionNote.hidden = false;
 
@@ -2102,6 +2132,11 @@ function renderQuestBrokerage() {
     return;
   }
 
+  const remaining = document.createElement("p");
+  remaining.textContent =
+    "残りの今日の依頼：" + getTodaysQuests().length + "件";
+  list.appendChild(remaining);
+
   results.forEach(function (entry) {
     const row = document.createElement("div");
     row.className = "brokerage-row";
@@ -2124,6 +2159,16 @@ function renderQuestBrokerage() {
     } else {
       line.textContent = entry.adventurer.name + "は依頼を受けなかった。";
     }
+    const mood =
+      entry.result && entry.result.mood
+        ? entry.result.mood
+        : typeof getTodaysMood === "function"
+          ? getTodaysMood(entry.adventurerIndex)
+          : "normal";
+    line.textContent +=
+      "（機嫌：" +
+      (typeof getMoodLabel === "function" ? getMoodLabel(mood) : mood) +
+      "）";
     row.appendChild(line);
 
     list.appendChild(row);

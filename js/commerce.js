@@ -216,6 +216,37 @@ return message;
 
 // ===== 商会画面のリスト表示 =====
 
+
+// 解放条件に対する現在の自分の値を文にする（条件が無い品は空）
+function commerceConditionCurrentText(entry) {
+const condition = entry.condition;
+if (!condition) return "";
+if (condition.type === "areaInfo") {
+return "現在：" + condition.area + "の情報度" +
+getRegionProgress(condition.area).info + "／必要" + condition.min;
+}
+if (condition.type === "placeSurvey") {
+const progress = getRegionProgress(condition.area);
+const value = progress.places[condition.placeIndex];
+return "現在：" + condition.area + "「" +
+getRegionPlaceName(condition.area, condition.placeIndex) +
+"」の調査度" + (typeof value === "number"? value: 0) +
+"／必要" + condition.min;
+}
+if (condition.type === "development") {
+return "現在：" + condition.area + "の開拓度" +
+Math.floor(getDevelopmentRate(condition.area)) +
+"％／必要" + condition.min + "％";
+}
+if (condition.type === "servedCount") {
+const progress = getDerivativeServeProgress(entry);
+return progress
+? "現在：提供" + progress.current + "／" + progress.threshold + "杯"
+: "";
+}
+return "";
+}
+
 // 候補1件の行を作る（名前・価格・状態。買えるときは購入ボタン）
 function buildCommerceRow(entry) {
 const master = getCommerceMasterItem(entry);
@@ -233,6 +264,33 @@ name +
 "）：" +
 entry.price +
 " G";
+
+// 属性1行（買う判断の材料。図鑑まで行かなくて済むように）
+const attribute = document.createElement("p");
+if (master) {
+if (entry.kind === "ingredient") {
+attribute.textContent =
+"主材：" + master.main +
+(master.fixedTag? "／特殊タグ「" + master.fixedTag + "」": "");
+} else if (entry.kind === "seasoning") {
+attribute.textContent =
+"確定：" + master.fieldLabel + "「" + master.dishValue + "」" +
+(master.fixedTag? "／特殊タグ「" + master.fixedTag + "」": "");
+} else {
+attribute.textContent =
+"原料：" + master.type + "／度数" + master.alcohol +
+"／利益" + master.profit + " G";
+}
+}
+wrapper.appendChild(attribute);
+
+// 条件付き品は、現在の自分の値も併記する
+const current = commerceConditionCurrentText(entry);
+if (current) {
+const currentLine = document.createElement("p");
+currentLine.textContent = current;
+wrapper.appendChild(currentLine);
+}
 
 const status = document.createElement("p");
 

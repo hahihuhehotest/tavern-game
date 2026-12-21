@@ -28,6 +28,50 @@ function renderMorningActions() {
     });
     container.appendChild(button);
   });
+
+  renderMorningHighlights();
+}
+
+// 朝画面の上部「今日の要点」（該当するものだけ、最大3行）
+function renderMorningHighlights() {
+  const box = document.getElementById("morningHighlights");
+  if (!box) return;
+
+  const lines = [];
+
+  const requests =
+    typeof getShopRequests === "function" ? getShopRequests() : [];
+  if (requests.length > 0) {
+    const nearest = Math.min.apply(
+      null,
+      requests.map(function (r) {
+        return typeof r.deadlineTurns === "number" ? r.deadlineTurns : 99;
+      }),
+    );
+    lines.push(
+      "店主への依頼が" + requests.length + "件（最短の期限 あと" + nearest + "日）",
+    );
+  }
+
+  if (typeof canExpand === "function" && canExpand()) {
+    lines.push("増築できます（店の情報「規模・増築」タブ）");
+  }
+
+  const dishSlots = getDishServeSlots();
+  const drinkSlots = getDrinkServeSlots();
+  const dishCount = getSelectedDishes().length;
+  const drinkCount = getSelectedDrinks().length;
+  const emptyParts = [];
+  if (dishCount < dishSlots)
+    emptyParts.push("料理の枠が" + (dishSlots - dishCount) + "つ空いています");
+  if (drinkCount < drinkSlots)
+    emptyParts.push("飲み物の枠が" + (drinkSlots - drinkCount) + "つ空いています");
+  if (emptyParts.length > 0) {
+    lines.push("メニューの" + emptyParts.join("、"));
+  }
+
+  box.textContent = lines.slice(0, 3).join("\n");
+  box.hidden = lines.length === 0;
 }
 
 // 朝の行動を選んだときの処理
@@ -1245,6 +1289,11 @@ function selectPlazaCandidate(index) {
   document.getElementById("plazaTalkTargetName").textContent =
     adventurer.name + "と話す";
 
+  const infoBox = document.getElementById("plazaAdventurerInfo");
+  if (infoBox && typeof renderAdventurerInfo === "function") {
+    renderAdventurerInfo(adventurer, infoBox);
+  }
+
   const resultBox = document.getElementById("plazaTalkResult");
   resultBox.textContent = "";
   resultBox.hidden = true;
@@ -1294,6 +1343,14 @@ function refreshPlazaTalkPanel() {
 // そちらは消費しない。夜に来店したら、通常どおりやりとりできる
 function finishPlazaTalk(resultText) {
   plazaActed = true;
+
+  // 会話で判明した分を、情報パネルにも反映する
+  const infoBox = document.getElementById("plazaAdventurerInfo");
+  const target =
+    plazaSelectedIndex !== null ? adventurers[plazaSelectedIndex] : null;
+  if (infoBox && target && typeof renderAdventurerInfo === "function") {
+    renderAdventurerInfo(target, infoBox);
+  }
 
   const resultBox = document.getElementById("plazaTalkResult");
   if (resultBox) {

@@ -12,9 +12,15 @@ function scrollToTop() {
 // updateStatus でフェーズの変化を検知して先頭に戻すための、前回のフェーズ
 var lastPhaseForScroll = null;
 
+const LOG_MAX_LINES = 300; // 記録の保持行数の上限【仮置き】
+
 function addLog(message) {
   const log = document.getElementById("log");
-  log.textContent += "\n" + message;
+  if (!log) return;
+  const lines = (log.textContent + "\n" + message).split("\n");
+  log.textContent = lines.slice(-LOG_MAX_LINES).join("\n");
+  // 最新行が見えるよう、記録欄の最下部へスクロールする
+  log.scrollTop = log.scrollHeight;
 }
 
 function setSaveStatus(message) {
@@ -265,7 +271,7 @@ function renderAdventurerInfo(adventurer, container) {
   container.replaceChildren();
 
   const rank = document.createElement("p");
-  rank.textContent = "ランク：" + adventurer.rank;
+  rank.textContent = "ランク：" + (typeof getAdventurerRank === "function" ? getAdventurerRank(adventurer) : adventurer.rank);
   container.appendChild(rank);
 
   // 店主との関係（友好度と、好みの判明率の2軸）
@@ -387,8 +393,8 @@ function renderAdventurers() {
 
     const progress = document.createElement("p");
     progress.className = "progress";
-    progress.textContent =
-      "冒険者 " + (index + 1) + " / " + adventurers.length;
+    progress.id = "visitorProgress" + index;
+    progress.textContent = "冒険者";
 
     const heading = document.createElement("h3");
     heading.textContent = adventurer.name;
@@ -1096,7 +1102,10 @@ function buildShopSeasoningsPanel(container) {
   );
 }
 
-// 「飲み物」タブ：所持している飲み物（種類ごとに、レア度と利益）
+// 「飲み物」タブの原料フィルタ（"" は全部。レア度の高い順が既定）
+var shopDrinkTypeFilter = "";
+
+// 「飲み物」タブ：所持している飲み物（レア度順、原料で絞り込み可）
 function buildShopDrinksPanel(container) {
   const ownedDrinks = getOwnedDrinks();
 
@@ -1105,10 +1114,39 @@ function buildShopDrinksPanel(container) {
     "飲み物（" + ownedDrinks.length + " / " + drinks.length + "種）";
   container.appendChild(drinkHeading);
 
+  const filterLabel = document.createElement("label");
+  filterLabel.textContent = "原料で絞り込み：";
+  const filter = document.createElement("select");
+  [{ value: "", label: "全部" }].concat(
+    getDrinkTypes().map(function (type) {
+      return { value: type, label: type };
+    })
+  ).forEach(function (option) {
+    const el = document.createElement("option");
+    el.value = option.value;
+    el.textContent = option.label;
+    filter.appendChild(el);
+  });
+  filter.value = shopDrinkTypeFilter;
+  filter.addEventListener("change", function () {
+    shopDrinkTypeFilter = filter.value;
+    renderShopInfo();
+  });
+  filterLabel.appendChild(filter);
+  container.appendChild(filterLabel);
+
+  const shown = ownedDrinks
+    .filter(function (drink) {
+      return !shopDrinkTypeFilter || drink.type === shopDrinkTypeFilter;
+    })
+    .sort(function (a, b) {
+      return b.rarity - a.rarity || a.name.localeCompare(b.name, "ja");
+    });
+
   container.appendChild(
     createShopInfoBox(
-      ownedDrinks.length > 0
-        ? ownedDrinks.map(function(drink) {
+      shown.length > 0
+        ? shown.map(function(drink) {
             return (
               "・" +
               drink.name +
@@ -1119,12 +1157,15 @@ function buildShopDrinksPanel(container) {
               "／提供" + (drink.servedCount || 0) + "杯）"
             );
           })
-        : ["（まだ飲み物がありません）"]
+        : ["（該当する飲み物がありません）"]
     )
   );
 }
 
-// 「料理」タブ：所持している料理（食材の種類ごとに、レア度・利益・タグ）
+// 「料理」タブの主材フィルタ（"" は全部。レア度の高い順が既定）
+var shopDishMainFilter = "";
+
+// 「料理」タブ：所持している料理（レア度順、主材で絞り込み可）
 function buildShopDishesPanel(container) {
   const ownedDishes = getOwnedDishes();
 
@@ -1132,33 +1173,56 @@ function buildShopDishesPanel(container) {
   dishHeading.textContent = "料理（" + ownedDishes.length + "品）";
   container.appendChild(dishHeading);
 
-  if (ownedDishes.length === 0) {
-    container.appendChild(createShopInfoBox(["（まだ料理がありません）"]));
-  } else {
-    const dishLines = [];
+  const filterLabel = document.createElement("label");
+  filterLabel.textContent = "主材で絞り込み：";
+  const filter = document.createElement("select");
+  [{ value: "", label: "全部" }].concat(
+    validDishValues.main.map(function (main) {
+      return { value: main, label: main };
+    })
+  ).forEach(function (option) {
+    const el = document.createElement("option");
+    el.value = option.value;
+    el.textContent = option.label;
+    filter.appendChild(el);
+  });
+  filter.value = shopDishMainFilter;
+  filter.addEventListener("change", function () {
+    shopDishMainFilter = filter.value;
+    renderShopInfo();
+  });
+  filterLabel.appendChild(filter);
+  container.appendChild(filterLabel);
 
-    groupDishesByMain(ownedDishes).forEach(function(group) {
-      dishLines.push("【" + group.label + "】");
-      group.items.forEach(function(dish) {
-        let line =
-          "・" +
-          dish.name +
-          "（レア度" +
-          getDishRarity(dish) +
-          "・利益" +
-          getDishProfit(dish) +
-          " G・" +
-          dishParamsToText(dish) +
-          "）";
-        if (Array.isArray(dish.tags) && dish.tags.length > 0) {
-          line += "　タグ：" + dish.tags.join("、");
-        }
-        dishLines.push(line);
-      });
+  const shown = ownedDishes
+    .filter(function (dish) {
+      return !shopDishMainFilter || dish.main === shopDishMainFilter;
+    })
+    .sort(function (a, b) {
+      return (
+        getDishRarity(b) - getDishRarity(a) ||
+        a.name.localeCompare(b.name, "ja")
+      );
     });
 
-    container.appendChild(createShopInfoBox(dishLines));
-  }
+  container.appendChild(
+    createShopInfoBox(
+      shown.length > 0
+        ? shown.map(function (dish) {
+            let line =
+              "・" + dish.name +
+              "（主材：" + dish.main +
+              "／レア度" + getDishRarity(dish) +
+              "・利益" + getDishProfit(dish) + " G・" +
+              dishParamsToText(dish) + "）";
+            if (Array.isArray(dish.tags) && dish.tags.length > 0) {
+              line += "　タグ：" + dish.tags.join("、");
+            }
+            return line;
+          })
+        : ["（該当する料理がありません）"]
+    )
+  );
 }
 
 // ===== 冒険者の情報のビュー =====
@@ -1214,7 +1278,7 @@ function getRosterSortValue(adventurer, key) {
   }
   if (key === "rank") {
     // 表に出ているランクで並べる（S が一番上）
-    const index = validRanks.indexOf(adventurer.rank);
+    const index = validRanks.indexOf(typeof getAdventurerRank === "function" ? getAdventurerRank(adventurer) : adventurer.rank);
     return index < 0 ? null : validRanks.length - index;
   }
   if (key === "friendship") {
@@ -1337,7 +1401,7 @@ function createRosterNameSelect() {
     const adventurer = entry.adventurer;
     let label = adventurer.name;
     if (nameCounts[adventurer.name] > 1) {
-      label += "（" + adventurer.rank + "・" + adventurer.race + "）";
+      label += "（" + (typeof getAdventurerRank === "function" ? getAdventurerRank(adventurer) : adventurer.rank) + "・" + adventurer.race + "）";
     }
     // ランク・種族まで同じ同名がいたら通し番号を付ける
     labelCounts[label] = (labelCounts[label] || 0) + 1;
@@ -1426,6 +1490,10 @@ function renderAdventurerRoster() {
       : createRosterPrefTable(pageItems, rosterTableMode)
   );
 
+  if (rosterTableMode !== "ability") {
+    container.appendChild(createRosterPrefLegend(rosterTableMode));
+  }
+
   // ページ送り（前へ／次へとページ番号）
   const pageBar = document.createElement("div");
   pageBar.className = "roster-page-bar";
@@ -1472,9 +1540,29 @@ function createRosterRow(adventurer) {
 function createRosterNameCell(adventurer) {
   const cell = document.createElement("td");
   cell.className = "roster-name";
-  cell.textContent =
-    adventurer.name +
-    (isAdventurerOnQuest(adventurer.id) ? "（依頼中）" : "");
+  let suffix = "";
+  const active =
+    typeof getActiveQuests === "function"
+      ? getActiveQuests().find(function (a) {
+          return a.adventurerId === adventurer.id;
+        })
+      : null;
+  if (active) {
+    suffix =
+      "（依頼中" +
+      (typeof active.remainingTurns === "number"
+        ? "・あと" + active.remainingTurns + "日で帰還"
+        : "") +
+      "）";
+  } else if (
+    state &&
+    isPlainObject(state.adventurerProgress) &&
+    state.adventurerProgress[adventurer.id] &&
+    state.adventurerProgress[adventurer.id].awayUntilDay >= day
+  ) {
+    suffix = "（帰還直後・明日来店）";
+  }
+  cell.textContent = adventurer.name + suffix;
   return cell;
 }
 
@@ -1533,7 +1621,10 @@ function createRosterAbilityTable(list) {
     row.appendChild(createRosterNameCell(adventurer));
 
     const rankCell = document.createElement("td");
-    rankCell.textContent = adventurer.rank;
+    rankCell.textContent =
+      typeof getAdventurerRank === "function"
+        ? getAdventurerRank(adventurer)
+        : adventurer.rank;
     row.appendChild(rankCell);
 
     abilityFields.forEach(function(field) {
@@ -1657,11 +1748,31 @@ function createRosterPrefCell(adventurer, category, key) {
       const span = document.createElement("span");
       span.className =
         "roster-pref-value " + getRatingClass(known ? rating : null);
-      span.textContent = (abbr[value] || value) + (known ? rating : "？");
+      span.textContent = (abbr[value] || value) + "：" + (known ? rating : "？");
       line.appendChild(span);
     });
     cell.appendChild(line);
   }
 
   return cell;
+}
+
+// 好み表の凡例：1文字略称の正式名と、評価点の見方
+function createRosterPrefLegend(category) {
+  const legend = document.createElement("p");
+  legend.className = "pref-legend";
+  const parts = [];
+  Object.keys(ROSTER_PREF_VALUE_ABBR[category]).forEach(function (key) {
+    const abbr = ROSTER_PREF_VALUE_ABBR[category][key];
+    const pairs = Object.keys(abbr)
+      .filter(function (value) { return abbr[value] !== value; })
+      .map(function (value) { return abbr[value] + "＝" + value; });
+    if (pairs.length > 0) {
+      parts.push(ROSTER_PREF_AXIS_LABELS[category][key] + "：" + pairs.join("、"));
+    }
+  });
+  legend.textContent =
+    "略称　" + parts.join("　") +
+    "　／　数字は評価点（5：大好き　4：好き　3：普通　-1：苦手　-2：大嫌い　？：未判明）";
+  return legend;
 }

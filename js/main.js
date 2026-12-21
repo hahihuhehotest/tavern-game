@@ -9,6 +9,12 @@ function setupEventListeners() {
     .getElementById("openTavernButton")
     .addEventListener("click", openTavern);
   document.getElementById("skipDayButton").addEventListener("click", skipDay);
+  document
+    .getElementById("menuChangeFromPrepButton")
+    .addEventListener("click", function () {
+      shopInfoTab = "menu";
+      showView("shop");
+    });
 
   // 営業の締め：全員の対応終了→依頼斡旋→冒険者同士のイベント
   // →冒険者の様子（ある日だけ）→営業結果→次の日
