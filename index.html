@@ -104,6 +104,9 @@
       <p>
         食材で食材の種類が決まり、調味料で濃さ・調理法・スタンスのどれか1つが決まります。残りはランダムです。
       </p>
+      <!-- 進行中の店主への依頼（作る前に条件を確認できるよう上部に出す。
+           requests.js の renderCookingShopRequests が描く。無い日は隠れる） -->
+      <div id="cookingShopRequests" class="info-box" hidden></div>
       <p id="cookNote" class="owned-summary"></p>
       <p id="ownedMaterialSummary" class="owned-summary"></p>
 
@@ -167,27 +170,47 @@
       <p id="commercePrompt">商会で何をしますか？</p>
       <div id="commerceOptions"></div>
 
-      <h3>少しレアな食材</h3>
-      <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。</p>
-      <div id="commerceRareIngredients"></div>
-
-      <h3>少しレアな調味料</h3>
-      <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。</p>
-      <div id="commerceRareSeasonings"></div>
-
-      <h3>少しレアな飲み物</h3>
-      <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。</p>
-      <div id="commerceRareDrinks"></div>
-
-      <h3>店の装飾品</h3>
-      <p>店に設置すると効果が得られる品です。買った品は、店の情報の「装飾品」タブで設置できます。</p>
-      <div id="commerceDecorations"></div>
-
-      <h3>重要な情報を買う</h3>
-      <p>地域限定の品の発生条件を満たしていると、ここで直接入手できます。</p>
-      <div id="commerceRegionEvents"></div>
-
+      <!-- 購入結果と「営業準備へ進む」は上部にも置く（リストが長く、
+           最下部だけだと買った結果が見えず、進むにもスクロールが要るため） -->
       <div id="commerceResult" class="menu-box" hidden></div>
+      <button id="finishCommerceButtonTop" type="button" hidden>
+        営業準備へ進む
+      </button>
+
+      <!-- カテゴリ別タブ（commerce.js の renderCommerceTabs が描く。
+           選んでいるカテゴリのパネルだけ出す） -->
+      <div class="tab-bar" id="commerceTabBar"></div>
+
+      <div id="commercePanelIngredient">
+        <h3>少しレアな食材</h3>
+        <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。</p>
+        <div id="commerceRareIngredients"></div>
+      </div>
+
+      <div id="commercePanelSeasoning" hidden>
+        <h3>少しレアな調味料</h3>
+        <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。</p>
+        <div id="commerceRareSeasonings"></div>
+      </div>
+
+      <div id="commercePanelDrink" hidden>
+        <h3>少しレアな飲み物</h3>
+        <p>基本の品は最初から、地域の品は解放条件を満たすと買えるようになります。元の飲み物を提供し続けると買える派生飲み物も、ここに並びます。</p>
+        <div id="commerceRareDrinks"></div>
+      </div>
+
+      <div id="commercePanelDecoration" hidden>
+        <h3>店の装飾品</h3>
+        <p>店に設置すると効果が得られる品です。買った品は、店の情報の「装飾品」タブで設置できます。</p>
+        <div id="commerceDecorations"></div>
+      </div>
+
+      <div id="commercePanelInfo" hidden>
+        <h3>重要な情報を買う</h3>
+        <p>地域限定の品の発生条件を満たしていると、ここで直接入手できます。</p>
+        <div id="commerceRegionEvents"></div>
+      </div>
+
       <button id="finishCommerceButton" type="button" hidden>
         営業準備へ進む
       </button>
@@ -285,7 +308,13 @@
         <p id="tavernResult"></p>
 
         <h3>本日のメニュー</h3>
+        <!-- 要約（1品1行）だけを常時出し、詳細は折りたたみで開く。
+             来客カードと会話ボタンが画面外に押し出されないようにするため -->
         <div id="activeMenu" class="menu-box"></div>
+        <details id="activeMenuDetails">
+          <summary>メニューの詳細</summary>
+          <div id="activeMenuDetail" class="menu-box"></div>
+        </details>
 
         <h3>冒険者との会話</h3>
         <p id="talkCount" class="progress">対応済み：0人</p>
