@@ -95,6 +95,7 @@
     <section id="morningSection" hidden>
       <h2>朝の行動</h2>
       <p>今日の行動を1つ選んでください。</p>
+      <div id="morningHighlights" class="info-box" hidden></div>
       <div id="morningActions"></div>
       <div id="morningSummary" class="info-box" hidden></div>
     </section>
@@ -229,6 +230,10 @@
 
       <div id="plazaTalkPanel" hidden>
         <h4 id="plazaTalkTargetName"></h4>
+        <details id="plazaAdventurerInfoDetails" class="adventurer-info-details">
+          <summary>冒険者の情報</summary>
+          <div id="plazaAdventurerInfo" class="info-box"></div>
+        </details>
         <p class="action-note">
           対応は、好みの会話・能力の会話・情報交換・雑談のうち1つだけです。（朝の広場での対応は、夜の営業中の対応とは別枠です。依頼の斡旋は広場ではしません）
         </p>
@@ -282,6 +287,8 @@
         本日のメニューの確認です。料理と飲み物の設定は、店の情報の「メニュー」タブでいつでも変更できます。「このメニューで営業を開始する」を押した時点のメニューで、その日は営業します。
       </p>
       <div id="shopRequestEventsPrep" class="info-box" hidden></div>
+      <div id="prepInfoLine" class="info-box" hidden></div>
+      <button id="menuChangeFromPrepButton" type="button">メニュー変更</button>
       <p id="prepMessage" class="error" hidden></p>
 
       <h3>本日の料理</h3>
@@ -384,9 +391,9 @@
       </div>
 
       <div id="questPanelToday">
-        <!-- 依頼傾向の設定（quests.js の renderQuestTendencySettings が描く） -->
-        <div id="questTendencyBox" class="info-box"></div>
         <div id="questTodayMorning" class="info-box"></div>
+        <!-- 依頼傾向の設定（quests.js の renderQuestTendencySettings が描く。折りたたみ） -->
+        <div id="questTendencyBox" class="info-box"></div>
       </div>
 
       <div id="questPanelActive" hidden>
