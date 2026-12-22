@@ -7,7 +7,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "泡立ちよく、すっと喉を通る定番の麦酒。料理の味を邪魔しない",
     "acquisition": {
       "route": "initial"
@@ -21,7 +21,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "森で摘んだ木苺の甘酸っぱさが広がる、つややかな果実酒",
     "acquisition": {
       "route": "commerce"
@@ -35,7 +35,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "山の岩間から汲んだ澄んだ水。ほのかな甘みで喉を潤す",
     "acquisition": {
       "route": "initial"
@@ -49,7 +49,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "米の旨みを穏やかに引き出した清酒。後味に深いコクが残る",
     "acquisition": {
       "route": "market",
@@ -65,7 +65,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "太陽を浴びた果実と蜜の甘さが重なる、明るく芳醇な酒",
     "acquisition": {
       "route": "commerce"
@@ -79,7 +79,7 @@
     "rarity": 5,
     "popularity": 1,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "星明かりを閉じ込めたような煌めきと、重厚なコクを持つ蒸留酒",
     "acquisition": {
       "route": "commerce"
@@ -93,7 +93,7 @@
     "rarity": 5,
     "popularity": 1,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "長年蔵で眠っていた秘蔵の米酒。穏やかな香りの奥に深いコクがある",
     "acquisition": {
       "route": "commerce"
@@ -107,7 +107,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "林檎の爽やかな酸味と軽い甘さが楽しめる、飲みやすい酒",
     "acquisition": {
       "route": "initial"
@@ -121,7 +121,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "水のように軽く飲める薄い麦酒。喉の渇きにちょうどいい",
     "acquisition": {
       "route": "market"
@@ -135,7 +135,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "米の甘みがとろりと残る濁り酒。穏やかでつやのある口当たり",
     "acquisition": {
       "route": "market"
@@ -149,7 +149,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "木の実を浸した香ばしい水。酒が苦手な客にも出しやすい",
     "acquisition": {
       "route": "market"
@@ -163,7 +163,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "雪解け水で仕込んだ清酒。繊細な香りと澄んだ後味が涼やか",
     "acquisition": {
       "route": "market",
@@ -179,7 +179,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "湿地の米で醸した濁り酒。穏やかな香りの下にどっしりしたコク",
     "acquisition": {
       "route": "market",
@@ -195,7 +195,7 @@
     "rarity": 3,
     "popularity": 1,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "林の果実をたっぷり使った酒。芳醇な甘さがつややかに広がる",
     "acquisition": {
       "route": "market",
@@ -211,7 +211,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "密林の香草が香る濃い麦酒。芳醇でコクのある飲み口",
     "acquisition": {
       "route": "market",
@@ -227,7 +227,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "火山の熱を思わせる強いエール。芳醇な香りと重いコクが迫る",
     "acquisition": {
       "route": "commerce"
@@ -241,7 +241,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "雪稜の冷たい風のような麦酒。軽快な香りと鋭いキレがある",
     "acquisition": {
       "route": "event"
@@ -255,7 +255,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "氷河湖の水で仕込んだ清酒。繊細で澄み切った味わい",
     "acquisition": {
       "route": "event"
@@ -269,7 +269,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "雪原の麦で醸した穏やかな麦酒。低めの度数でもコクはしっかり",
     "acquisition": {
       "route": "event"
@@ -283,7 +283,7 @@
     "rarity": 5,
     "popularity": 1,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "霜の降りる夜に蒸留した酒。繊細な香りとは裏腹に度数は高い",
     "acquisition": {
       "route": "event"
@@ -297,7 +297,7 @@
     "rarity": 3,
     "popularity": 1,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "灰で燻した麦の香ばしさが立つ麦酒。芳醇でコク深い",
     "acquisition": {
       "route": "event"
@@ -311,7 +311,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "温泉地の米で醸した酒。穏やかな甘みとつやのある口当たり",
     "acquisition": {
       "route": "event"
@@ -325,7 +325,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "毒霧の名に反して澄んだ蒸留酒。繊細な香りの後に鋭いキレ",
     "acquisition": {
       "route": "event"
@@ -339,7 +339,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "葦原の水辺で実る果実の酒。芳醇な甘さがつややかに残る",
     "acquisition": {
       "route": "event"
@@ -353,7 +353,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "花畑の蜜で醸した蜂蜜酒。花の香りとつややかな甘さがある",
     "acquisition": {
       "route": "event"
@@ -367,7 +367,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "朝露を集めたように瑞々しい果実酒。軽快な甘酸っぱさ",
     "acquisition": {
       "route": "event"
@@ -381,7 +381,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "源流の清らかな水で仕込んだ清酒。繊細な香りと鋭いキレ",
     "acquisition": {
       "route": "event"
@@ -395,7 +395,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "常夏の果実と蜜を醸した酒。濃厚な甘さとコクが長く残る",
     "acquisition": {
       "route": "event"
@@ -409,7 +409,7 @@
     "rarity": 5,
     "popularity": 1,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "大空洞の奥で熟成した蒸留酒。芳醇で重厚なコクが深く沈む",
     "acquisition": {
       "route": "event"
@@ -423,7 +423,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "白砂の浜で実る果実の酒。軽快な酸味とつやのある甘さ",
     "acquisition": {
       "route": "event"
@@ -437,7 +437,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "離れ小島の米で醸した清酒。穏やかで澄んだ味わい",
     "acquisition": {
       "route": "event"
@@ -451,7 +451,7 @@
     "rarity": 3,
     "popularity": 1,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "白波のように泡立つ麦酒。軽快な香りとすっきりしたキレ",
     "acquisition": {
       "route": "event"
@@ -465,7 +465,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "珊瑚礁の島の果実で醸した酒。芳醇な甘さがつややかに広がる",
     "acquisition": {
       "route": "event"
@@ -479,7 +479,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "風の平野の草の香りを移した蒸留酒。軽快で澄んだ飲み口",
     "acquisition": {
       "route": "event"
@@ -493,7 +493,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "火を吹くほど辛い酒",
     "acquisition": {
       "route": "backAlley"
@@ -507,7 +507,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "泡が牙を剥くように弾け、喉の奥で唸るような苦みが暴れる酒",
     "acquisition": {
       "route": "backAlley"
@@ -521,7 +521,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "熟れすぎて黒ずんだ果実の酒。甘い香りの下に、生臭い余韻が潜む",
     "acquisition": {
       "route": "backAlley"
@@ -535,7 +535,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "得体の知れない蜜を蒸留した酒。澄んでいるのに、飲むと耳鳴りがする",
     "acquisition": {
       "route": "backAlley"
@@ -549,7 +549,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "麦を香ばしく煎じた、すっきりした麦茶。食事のお供に",
     "acquisition": {
       "route": "market"
@@ -563,7 +563,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "朝の畑仕事のあとに飲む、軽い口当たりの麦酒",
     "acquisition": {
       "route": "market"
@@ -577,7 +577,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "農家で造られる素朴な麦酒。麦の甘みがほのかに残る",
     "acquisition": {
       "route": "market",
@@ -593,7 +593,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "麦芽の蜜のような甘さが楽しめる、低めの度数の麦酒",
     "acquisition": {
       "route": "market",
@@ -609,7 +609,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "深く焙煎した麦の香ばしさと苦みが効いた黒い麦酒",
     "acquisition": {
       "route": "market",
@@ -625,7 +625,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "燻した麦芽の香りが個性的な、通好みの麦酒",
     "acquisition": {
       "route": "commerce"
@@ -639,7 +639,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "麦を蒸留した、きりっと強い香りの酒",
     "acquisition": {
       "route": "commerce"
@@ -653,7 +653,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "割らずに飲む大麦の原酒。濃厚で力強い味わい",
     "acquisition": {
       "route": "event"
@@ -667,7 +667,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "麦芽の甘みを凝縮した、まろやかな低度数の酒",
     "acquisition": {
       "route": "event"
@@ -681,7 +681,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "米の甘みがやさしい、温かくても冷たくてもおいしい甘酒",
     "acquisition": {
       "route": "market"
@@ -695,7 +695,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "玄米の香ばしさが残る、素朴な味わいの米酒",
     "acquisition": {
       "route": "market",
@@ -711,7 +711,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "新米で仕込んだ、みずみずしく軽やかな新酒",
     "acquisition": {
       "route": "market",
@@ -727,7 +727,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "棚田の米と清らかな水で醸した、すっきりした清酒",
     "acquisition": {
       "route": "market",
@@ -743,7 +743,7 @@
     "rarity": 3,
     "popularity": 1,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "長く寝かせて琥珀色になった、深みのある古酒",
     "acquisition": {
       "route": "commerce"
@@ -757,7 +757,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "きりっと辛口で、料理の味を引き立てる清酒",
     "acquisition": {
       "route": "market",
@@ -773,7 +773,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "米の旨みを残した、すっきり強い焼酎",
     "acquisition": {
       "route": "commerce"
@@ -787,7 +787,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "しぼりたての原酒そのまま。濃く力強い米の味",
     "acquisition": {
       "route": "event"
@@ -801,7 +801,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "米の甘みだけを集めたような、軽くて飲みやすい酒",
     "acquisition": {
       "route": "market"
@@ -815,7 +815,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "葡萄の果汁そのままの、甘酸っぱいノンアルコール",
     "acquisition": {
       "route": "market"
@@ -829,7 +829,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "林檎を絞っただけの、爽やかな甘さの雫",
     "acquisition": {
       "route": "market"
@@ -843,7 +843,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "桃の甘い香りが広がる、やわらかな果実酒",
     "acquisition": {
       "route": "market",
@@ -859,7 +859,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "梨のみずみずしさが楽しめる、軽やかな果実酒",
     "acquisition": {
       "route": "market",
@@ -875,7 +875,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "野に実る小さな苺を漬けた、甘酸っぱい果実酒",
     "acquisition": {
       "route": "event"
@@ -889,7 +889,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "葡萄の旨みが素直に出た、定番の葡萄酒",
     "acquisition": {
       "route": "market",
@@ -905,7 +905,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "白葡萄の爽やかな酸味が心地よい葡萄酒",
     "acquisition": {
       "route": "commerce"
@@ -919,7 +919,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "赤葡萄の渋みと深みが楽しめる葡萄酒",
     "acquisition": {
       "route": "commerce"
@@ -933,7 +933,7 @@
     "rarity": 3,
     "popularity": 1,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "果実の香りを凝縮した、強い蒸留酒",
     "acquisition": {
       "route": "commerce"
@@ -947,7 +947,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 50,
+    "profit": 10,
     "description": "樹の上で完熟した果実だけで仕込んだ、濃密な酒",
     "acquisition": {
       "route": "event"
@@ -961,7 +961,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "香草を浸した清らかな水。口の中がすっとする",
     "acquisition": {
       "route": "market"
@@ -975,7 +975,7 @@
     "rarity": 1,
     "popularity": 3,
     "cost": 30,
-    "profit": 5,
+    "profit": 1,
     "description": "蜂蜜を溶かした、やさしい甘さの水",
     "acquisition": {
       "route": "market"
@@ -989,7 +989,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "花の香りがふわりと広がる、華やかなお茶",
     "acquisition": {
       "route": "market",
@@ -1005,7 +1005,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "薬草を漬け込んだ、ほろ苦く体に良さそうな酒",
     "acquisition": {
       "route": "market",
@@ -1021,7 +1021,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "蜂蜜の甘さがまろやかな、飲みやすい蜜酒",
     "acquisition": {
       "route": "market",
@@ -1037,7 +1037,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "木の実の香ばしさが溶け込んだ、素朴な酒",
     "acquisition": {
       "route": "market",
@@ -1053,7 +1053,7 @@
     "rarity": 3,
     "popularity": 1,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "木の樹液を発酵させた、森の香りのする酒",
     "acquisition": {
       "route": "event"
@@ -1067,7 +1067,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "草原の草花の香りを閉じ込めた蒸留酒",
     "acquisition": {
       "route": "event"
@@ -1081,7 +1081,7 @@
     "rarity": 3,
     "popularity": 1,
     "cost": 200,
-    "profit": 30,
+    "profit": 6,
     "description": "岩塩の塩気が妙に癖になる、怪しい酒",
     "acquisition": {
       "route": "backAlley"
@@ -1095,7 +1095,7 @@
     "rarity": 2,
     "popularity": 2,
     "cost": 100,
-    "profit": 15,
+    "profit": 3,
     "description": "土の香りのする根を蒸留した、力強い酒",
     "acquisition": {
       "route": "backAlley"
@@ -1109,7 +1109,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 8,
+    "profit": 2,
     "description": "薄麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1124,7 +1124,7 @@
     "rarity": 3,
     "popularity": 3,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "濁り酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1139,7 +1139,7 @@
     "rarity": 3,
     "popularity": 3,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "麦のエールをさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1154,7 +1154,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "林檎酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1169,7 +1169,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 45,
+    "profit": 9,
     "description": "米の清酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1184,7 +1184,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 8,
+    "profit": 2,
     "description": "山の湧き水をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1199,7 +1199,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 8,
+    "profit": 2,
     "description": "木の実水をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1214,7 +1214,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 45,
+    "profit": 9,
     "description": "雪解け清酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1229,7 +1229,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 45,
+    "profit": 9,
     "description": "林の果実酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1244,7 +1244,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 45,
+    "profit": 9,
     "description": "密林の麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1259,7 +1259,7 @@
     "rarity": 4,
     "popularity": 1,
     "cost": 300,
-    "profit": 45,
+    "profit": 9,
     "description": "白波の麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1274,7 +1274,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 45,
+    "profit": 9,
     "description": "朝露の果実酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1289,7 +1289,7 @@
     "rarity": 5,
     "popularity": 2,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "源流の清酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1304,7 +1304,7 @@
     "rarity": 5,
     "popularity": 2,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "常夏の蜜酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1319,7 +1319,7 @@
     "rarity": 5,
     "popularity": 1,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "花畑の蜂蜜酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1334,7 +1334,7 @@
     "rarity": 5,
     "popularity": 2,
     "cost": 500,
-    "profit": 75,
+    "profit": 15,
     "description": "風の平野の蒸留酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1349,7 +1349,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 8,
+    "profit": 2,
     "description": "香ばし麦茶をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1364,7 +1364,7 @@
     "rarity": 2,
     "popularity": 3,
     "cost": 100,
-    "profit": 8,
+    "profit": 2,
     "description": "甘酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1379,7 +1379,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "黒麦酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1394,7 +1394,7 @@
     "rarity": 3,
     "popularity": 3,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "桃酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1409,7 +1409,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "葡萄酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1424,7 +1424,7 @@
     "rarity": 3,
     "popularity": 3,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "蜂蜜酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1439,7 +1439,7 @@
     "rarity": 3,
     "popularity": 2,
     "cost": 200,
-    "profit": 23,
+    "profit": 5,
     "description": "薬草酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
@@ -1454,7 +1454,7 @@
     "rarity": 4,
     "popularity": 2,
     "cost": 300,
-    "profit": 45,
+    "profit": 9,
     "description": "辛口清酒をさらに磨き上げた一品。元の味わいが一段と深い",
     "acquisition": {
       "route": "derivative",
