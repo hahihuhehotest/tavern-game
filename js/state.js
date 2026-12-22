@@ -644,6 +644,21 @@ function normalizeState(saved) {
   // 新形式（バージョン2）のセーブには適用しないので、何度読み込んでも変わらない。
   // 性格（勇敢さ・判断傾向）の段階は従来どおりなので触らない。
   const savedVersion = Number.isInteger(s.version) ? s.version : 1;
+
+  // 旧セーブの移行（形式バージョン3、2026-12-23）：
+  // 利益体系を設定し直し、料理利益が旧水準の÷4.5になったので、
+  // 所持中の生成料理の利益を÷4.5（四捨五入、最低1G）で移行する。
+  // 相対的な高低は保持される。手設定料理はマスター参照なので触らない。
+  // 飲み物もマスター参照（state には利益を持たない）ので自動で新利益になる。
+  // 新形式（バージョン3）のセーブには適用しないので、何度読み込んでも変わらない。
+  if (savedVersion < 3) {
+    result.dishes.list.forEach(function (dish) {
+      if (isPlainObject(dish) && typeof dish.profit === "number") {
+        dish.profit = Math.max(1, Math.round(dish.profit / 4.5));
+      }
+    });
+  }
+
   if (savedVersion < 2) {
     Object.keys(result.adventurers).forEach(function (id) {
       const entry = result.adventurers[id];

@@ -105,11 +105,14 @@ function updateCookDetails() {
 
   if (ingredient && seasoning) {
     const predictedRarity = calculateDishRarity(ingredient, seasoning);
+    const predictedRange = getDishProfitRange(predictedRarity);
     seasoningText +=
       "\n予想レア度：" +
       predictedRarity +
       "・予想利益：" +
-      calculateDishProfit(predictedRarity) +
+      predictedRange[0] +
+      "〜" +
+      predictedRange[1] +
       " G";
   }
 
@@ -131,16 +134,16 @@ function updateOwnedMaterialSummary() {
 }
 
 // ===== レア度・利益 =====
-// ルール（マスターの4品と整合するようにした）：
+// ルール：
 //   ・レア度は1〜5。料理のレア度 ＝ 食材と調味料のレア度のうち高いほう
-//   ・利益はレア度から直接計算する：利益 ＝（レア度×2＋1）×10G×倍率
-//     倍率はレア度1:1.5、2:2.0、3:2.5、4:2.75、5:3.0
-//     例：レア度1→45G、2→100G、3→175G、5→330G（マスターの竜のテールスープ300Gは手設定の例外）
-//   ・以前は「消費食材（レア度×2＋1単位、1単位＝10G）」を経由して計算していたが、
-//     仕入れ・在庫が無くなったため消費食材の概念は廃止した。金額は従来と完全に同じ。
-
-const PROFIT_MULTIPLIER_BY_RARITY = [1.5, 2.0, 2.5, 2.75, 3.0];
-const INGREDIENT_UNIT_PRICE_G = 10;
+//   ・利益の基準値はレア度1〜5で 10/22/39/55/73G
+//     （config.js の DISH_PROFIT_BASE_BY_RARITY【仮置き】。
+//     2026-12-23に現実の利益水準へ寄せて旧45/100/175/248/330Gから÷4.5で縮小）
+//   ・生成料理の利益は基準値で確定ではなく、レア度ごとの幅
+//     （DISH_PROFIT_RANGE_BY_RARITY。基準値の約0.7〜1.45倍で、
+//     隣のレア度と重なる）からランダムに決まる。
+//     「利益が高いからメニューに入れる」という判断が出るのが狙い
+//   ・手設定料理（マスターの4品）は data/dishes.json の固定値のまま
 
 function clampRarity(value) {
   const n = Number(value);
@@ -154,14 +157,20 @@ function calculateDishRarity(ingredient, seasoning) {
   return Math.max(ingredientRarity, seasoningRarity);
 }
 
-function getProfitMultiplier(rarity) {
-  return PROFIT_MULTIPLIER_BY_RARITY[clampRarity(rarity) - 1];
+// レア度ごとの利益の基準値を返す（予想表示や、利益が無い旧料理の救済に使う）
+function calculateDishProfit(rarity) {
+  return DISH_PROFIT_BASE_BY_RARITY[clampRarity(rarity) - 1];
 }
 
-// 利益をレア度から直接計算する（旧「消費合計×10G×倍率」と同額）
-function calculateDishProfit(rarity) {
-  const r = clampRarity(rarity);
-  return Math.round((r * 2 + 1) * INGREDIENT_UNIT_PRICE_G * getProfitMultiplier(r));
+// レア度ごとの利益の幅 [最小, 最大] を返す
+function getDishProfitRange(rarity) {
+  return DISH_PROFIT_RANGE_BY_RARITY[clampRarity(rarity) - 1];
+}
+
+// 生成料理の利益を、レア度ごとの幅からランダムに決める
+function rollDishProfit(rarity) {
+  const range = getDishProfitRange(rarity);
+  return range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
 }
 
 // 古いセーブデータ（レア度・利益がない料理）の救済。
@@ -346,9 +355,10 @@ function generateDish(ingredient, seasoning) {
   dish.ingredientId = ingredient.id;
   dish.seasoningId = seasoning.id;
   dish.rarity = calculateDishRarity(ingredient, seasoning);
-  dish.profit = calculateDishProfit(dish.rarity);
+  // 利益はレア度ごとの幅でばらつく（config.js の DISH_PROFIT_RANGE_BY_RARITY）
+  dish.profit = rollDishProfit(dish.rarity);
 
-  // 装飾品の dishProfitBonus（調理場の品）：利益への上乗せは、
+  // 装飾品の dishProfitBonus（調理場の品）：ばらつき後の利益への上乗せは、
   // 生成した時点で料理そのものに焼き込む【仮置き】
   const profitBonus =
     typeof getDecorationEffectValue === "function"
