@@ -84,16 +84,11 @@ function updateStatus() {
     renderMorningActions();
   }
 
-  // その日の依頼（「依頼状況」のビューに出す）
-  renderTodaysQuests(document.getElementById("questTodayMorning"));
+  // 調査進捗と派遣の記録（「調査状況」のビューに出す）
+  renderDispatchStatus(document.getElementById("dispatchStatus"));
+  renderDispatchHistory(document.getElementById("dispatchHistory"));
 
-  // 依頼傾向の設定欄（「依頼状況」ビューの今日の依頼タブに出す）
-  renderQuestTendencySettings(document.getElementById("questTendencyBox"));
-
-  // 進行中の依頼（「依頼状況」のビューに出す）
-  renderActiveQuests(document.getElementById("activeQuestsMorning"));
-
-  // 店主への依頼（「依頼状況」のビューに出す）と、今日の達成イベント
+  // 店主への依頼（「調査状況」のビューに出す）と、今日の達成イベント
   renderShopRequests(document.getElementById("shopRequestsMorning"));
   renderShopRequestEvents();
 
@@ -192,6 +187,9 @@ function createRatingLegend() {
 }
 
 function getFieldValue(adventurer, field) {
+  if (field.key === expeditionStaminaField.key) {
+    return ensureExpeditionStamina(adventurer);
+  }
   if (field.key in adventurer.abilities) {
     return adventurer.abilities[field.key];
   }
@@ -255,6 +253,14 @@ function getFieldDisplay(adventurer, field) {
 
   const value = getFieldValue(adventurer, field);
 
+  if (field.key === expeditionStaminaField.key) {
+    // スタミナは段階1で帯名（低／中／高）、段階2で正確な数字
+    if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
+      return String(value);
+    }
+    return getExpeditionStaminaTier(value).label;
+  }
+
   if (field.key in adventurer.abilities) {
     // 段階1は数値範囲ではなく段階名（低／中／高）で見せ、
     // 段階2で正確な数値を出す。
@@ -314,6 +320,37 @@ function renderAdventurerInfo(adventurer, container) {
       field.label + "：" + getFieldDisplay(adventurer, field);
     container.appendChild(line);
   });
+
+  // スタミナ（派遣用パラメータ）と調査の実績
+  const staminaLine = document.createElement("p");
+  staminaLine.textContent =
+    expeditionStaminaField.label +
+    "：" +
+    getFieldDisplay(adventurer, expeditionStaminaField);
+  container.appendChild(staminaLine);
+
+  const progress =
+    state && isPlainObject(state.adventurerProgress)
+      ? state.adventurerProgress[adventurer.id]
+      : null;
+  const totalSurvey = progress ? progress.totalSurvey || 0 : 0;
+  const needed =
+    typeof getRankUpSurveyNeeded === "function"
+      ? getRankUpSurveyNeeded(adventurer)
+      : null;
+  const surveyLine = document.createElement("p");
+  surveyLine.textContent =
+    "累計調査度：" +
+    totalSurvey +
+    (needed !== null
+      ? "（次のランクまであと" +
+        Math.max(
+          0,
+          needed - (progress ? progress.surveySinceRankUp || 0 : 0)
+        ) +
+        "）"
+      : "（最高ランク）");
+  container.appendChild(surveyLine);
 
   const personalityHeading = document.createElement("p");
   personalityHeading.textContent = "性格";
@@ -424,7 +461,7 @@ function renderAdventurers() {
     reaction.className = "dialogue";
     reaction.hidden = true;
 
-    // 今日の対応の案内（1人につき1日1つだけ。依頼の斡旋は全員の対応の後に
+    // 今日の対応の案内（1人につき1日1つだけ。調査派遣は全員の対応の後に
     // まとめて行う。文言の切り替えは tavern.js の
     // refreshAdventurerActionButtons が行う）
     const actionNote = document.createElement("p");
@@ -674,38 +711,38 @@ function showView(viewName) {
   scrollToTop();
 }
 
-// ===== 依頼状況ビューのタブ切り替え =====
-// 今日の依頼／進行中の依頼／店主への依頼を同時に出すと縦に長くなるので、
+// ===== 調査状況ビューのタブ切り替え =====
+// 調査進捗／派遣の記録／店主への依頼を同時に出すと縦に長くなるので、
 // タブで1つだけ出す（表示の切り替えだけ。内容の描画は updateStatus が
 // 各コンテナに対して常時行っている）。
 
-var questTab = "today";
+var dispatchTab = "progress";
 
-const QUEST_TAB_PANELS = {
-  today: "questPanelToday",
-  active: "questPanelActive",
-  shop: "questPanelShop"
+const DISPATCH_TAB_PANELS = {
+  progress: "dispatchPanelProgress",
+  history: "dispatchPanelHistory",
+  shop: "dispatchPanelShop"
 };
 
-function showQuestTab(tabName) {
-  if (!QUEST_TAB_PANELS[tabName]) {
-    tabName = "today";
+function showDispatchTab(tabName) {
+  if (!DISPATCH_TAB_PANELS[tabName]) {
+    tabName = "progress";
   }
-  questTab = tabName;
+  dispatchTab = tabName;
 
-  Object.keys(QUEST_TAB_PANELS).forEach(function(name) {
-    const el = document.getElementById(QUEST_TAB_PANELS[name]);
+  Object.keys(DISPATCH_TAB_PANELS).forEach(function(name) {
+    const el = document.getElementById(DISPATCH_TAB_PANELS[name]);
     if (el) {
       el.hidden = name !== tabName;
     }
   });
 
   document
-    .querySelectorAll("#questTabBar [data-quest-tab]")
+    .querySelectorAll("#dispatchTabBar [data-dispatch-tab]")
     .forEach(function(button) {
       button.classList.toggle(
         "active",
-        button.getAttribute("data-quest-tab") === tabName
+        button.getAttribute("data-dispatch-tab") === tabName
       );
     });
 }
@@ -1264,6 +1301,7 @@ function getRosterAbilityColumns() {
       })
     )
     .concat([
+      { key: expeditionStaminaField.key, label: expeditionStaminaField.label },
       { key: "bravery", label: "行動志向" },
       { key: "judgment", label: "判断志向" },
       { key: "friendship", label: "友好度" }
@@ -1292,11 +1330,23 @@ function getRosterSortValue(adventurer, key) {
   }
 
   const field = abilityFields
-    .concat(personalityFields)
+    .concat([expeditionStaminaField], personalityFields)
     .find(function(f) {
       return f.key === key;
     });
   const value = getFieldValue(adventurer, field);
+
+  if (key === expeditionStaminaField.key) {
+    // 正確値まで判明していればその数値。帯だけ判明しているときは
+    // その帯の中央値で代表させる（低=75、中=100、高=125）
+    if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
+      return value;
+    }
+    const tierIndex = DISPATCH_STAMINA_TIERS.indexOf(
+      getExpeditionStaminaTier(value)
+    );
+    return [75, 100, 125][tierIndex];
+  }
 
   if (key in adventurer.abilities) {
     // 正確値まで判明していればその数値。
@@ -1371,7 +1421,7 @@ function getRosterPageOf(adventurerId) {
 
 // 名前プルダウン（五十音順）。選ぶと該当ページへ跳ぶジャンプ専用で、
 // 表の並び順自体は変えない（能力表のソート中はソート後の並びでページを求める）。
-// 依頼中の冒険者も含める。
+// 派遣で不在の冒険者も含める。
 function createRosterNameSelect() {
   const select = document.createElement("select");
   select.className = "roster-name-select";
@@ -1536,37 +1586,26 @@ function createRosterRow(adventurer) {
   return row;
 }
 
-// 表の名前セル（依頼中の冒険者は、名前の横に印を付ける）
+// 表の名前セル（派遣で不在の冒険者は、名前の横に印を付ける）
 function createRosterNameCell(adventurer) {
   const cell = document.createElement("td");
   cell.className = "roster-name";
   let suffix = "";
-  const active =
-    typeof getActiveQuests === "function"
-      ? getActiveQuests().find(function (a) {
-          return a.adventurerId === adventurer.id;
-        })
-      : null;
-  if (active) {
-    suffix =
-      "（依頼中" +
-      (typeof active.remainingTurns === "number"
-        ? "・あと" + active.remainingTurns + "日で帰還"
-        : "") +
-      "）";
-  } else if (
+  if (
     state &&
     isPlainObject(state.adventurerProgress) &&
     state.adventurerProgress[adventurer.id] &&
     state.adventurerProgress[adventurer.id].awayUntilDay >= day
   ) {
-    suffix = "（帰還直後・明日来店）";
+    const returnIn =
+      state.adventurerProgress[adventurer.id].awayUntilDay - day + 1;
+    suffix = "（派遣中・あと" + returnIn + "日で来店）";
   }
   cell.textContent = adventurer.name + suffix;
   return cell;
 }
 
-// 能力の表：名前／ランク／能力4種／行動志向／判断志向／友好度
+// 能力の表：名前／ランク／能力4種／スタミナ／行動志向／判断志向／友好度
 // 能力と志向の表示は、判明段階に応じた既存の表示（getFieldDisplay）を使う。
 // 列見出しをタップするとその項目でソートし、
 // 降順（▼）→ 昇順（▲）→ 解除（ロスター順）と切り替わる。
@@ -1632,6 +1671,13 @@ function createRosterAbilityTable(list) {
       cell.textContent = getFieldDisplay(adventurer, field);
       row.appendChild(cell);
     });
+
+    const staminaCell = document.createElement("td");
+    staminaCell.textContent = getFieldDisplay(
+      adventurer,
+      expeditionStaminaField
+    );
+    row.appendChild(staminaCell);
 
     personalityFields.forEach(function(field) {
       const cell = document.createElement("td");

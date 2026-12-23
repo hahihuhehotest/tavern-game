@@ -16,31 +16,31 @@ function setupEventListeners() {
       showView("shop");
     });
 
-  // 営業の締め：全員の対応終了→依頼斡旋→冒険者同士のイベント
-  // →冒険者の様子（ある日だけ）→営業結果→次の日
+  // 営業の締め：全員の対応終了→派遣→冒険者同士のイベント
+  // →営業結果→次の日
   // （endDayButton は来客0人の日だけ押せる。その日は直接営業結果へ）
   document
     .getElementById("endDayButton")
     .addEventListener("click", finishTavernBusiness);
   document
-    .getElementById("finishBrokerageButton")
-    .addEventListener("click", finishQuestBrokerage);
+    .getElementById("confirmDispatchButton")
+    .addEventListener("click", confirmDispatch);
+  document
+    .getElementById("finishDispatchButton")
+    .addEventListener("click", finishDispatchPhase);
   document
     .getElementById("showDayResultButton")
-    .addEventListener("click", showDayResult);
-  document
-    .getElementById("showDayResultFromAdventureButton")
     .addEventListener("click", showDayResult);
   document
     .getElementById("nextDayButton")
     .addEventListener("click", goToNextDay);
 
-  // 依頼状況ビューのタブ切り替え
+  // 調査状況ビューのタブ切り替え
   document
-    .querySelectorAll("#questTabBar [data-quest-tab]")
+    .querySelectorAll("#dispatchTabBar [data-dispatch-tab]")
     .forEach(function (button) {
       button.addEventListener("click", function () {
-        showQuestTab(button.getAttribute("data-quest-tab"));
+        showDispatchTab(button.getAttribute("data-dispatch-tab"));
       });
     });
 
@@ -100,7 +100,7 @@ function setupEventListeners() {
     .addEventListener("click", closeBackAlleyList);
 
   // 広場の冒険者への対応（好みの会話・能力の会話・情報交換・雑談。
-  // 依頼の斡旋は広場ではしない）
+  // 調査派遣は広場では頼めない）
   document
     .getElementById("plazaPrefTalkButton")
     .addEventListener("click", function () {

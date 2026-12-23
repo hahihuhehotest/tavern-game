@@ -71,14 +71,10 @@ var todaysDailyReputation = null;
 
 // 営業の締めのステップ（保存しない）
 //   null       ：営業中（冒険者への対応）
-//   "brokerage"：依頼斡旋フェイズ
+//   "dispatch"：派遣フェイズ
 //   "pair"     ：冒険者同士のイベント画面
-//   "adventure"：冒険者の様子（依頼遂行中・完了の場面。ある日だけ）
 //   "result"   ：リザルト画面（一般客の精算済み。「次の日へ」で翌朝へ）
 var tavernClosingStep = null;
-
-// その日の冒険者の様子を表示済みか（営業結果の直前に1回だけ出す）
-var adventureScenesShown = false;
 
 // その日の一般客の精算が済んでいるか（二重精算の防止）
 var dayResultSettled = false;
@@ -663,8 +659,8 @@ var todaysDrinkOrders = {};
 // 2026-12-17 の「対応4種化」：営業中、各冒険者への対応は
 // 「好みの会話（pref）」「能力の会話（ability）」「情報交換（exchange）」
 // 「雑談（chat）」のうち1つだけ。どれか1つを実行したら、その日のその
-// 冒険者への対応は終わり。依頼の斡旋は対応とは別枠で、全員の対応の後に
-// 依頼斡旋フェイズでまとめて行う。
+// 冒険者への対応は終わり。調査派遣の依頼は対応とは別枠で、全員の対応の後に
+// 派遣フェイズでまとめて行う。
 // その日だけの記録なので、セーブには含めない。
 // { 冒険者ID: "pref" | "ability" | "exchange" | "chat" }
 var todaysActionsUsed = {};
@@ -684,7 +680,7 @@ function hasUsedTodaysAction(adventurerId) {
 }
 
 // その日の、その冒険者の機嫌が「悪（bad）」かどうか
-// 機嫌は quests.js の getTodaysMood（来店時の評価から決まる）で判定する。
+// 機嫌は dispatch.js の getTodaysMood（来店時の評価から決まる）で判定する。
 // 機嫌が悪い（料理も飲み物も注文しなかった）冒険者には対応できない
 // （従来どおり。依頼の自動受注だけは、機嫌が悪くても対象になる。
 //   ただし受諾判定のラインが上がるので、受けにくい）
@@ -752,7 +748,7 @@ function consumeAdventurerAction(index, kind) {
     }
   }
 
-  // 依頼斡旋フェイズは、ここでは始めない。
+  // 派遣フェイズは、ここでは始めない。
   // 「全員の対応を終える」ボタンを押した時点で始める
   // （nextAdventurer を見ること）
 
@@ -1324,11 +1320,20 @@ function renderPreparationMenu() {
             return typeof r.deadlineTurns === "number" ? r.deadlineTurns : 99;
           })) + "日）"
         : "店主への依頼なし";
-    const presented = state && state.questProcessedDay === day;
-    const questText = presented
-      ? "今日の依頼 " + getTodaysQuests().length + "件"
-      : "今日の依頼はまだ届いていません";
-    infoLine.textContent = requestText + "／" + questText;
+    const destinations =
+      typeof getDispatchDestinations === "function"
+        ? getDispatchDestinations()
+        : [];
+    const completedCount = destinations.filter(function (dest) {
+      return dest.survey >= 100;
+    }).length;
+    const dispatchText =
+      "調査できる場所 " +
+      destinations.length +
+      "か所（踏破 " +
+      completedCount +
+      "か所）";
+    infoLine.textContent = requestText + "／" + dispatchText;
     infoLine.hidden = false;
   }
 }
@@ -1771,9 +1776,10 @@ function openTavern() {
     todaysDrinkOrders = {};
     resetTodaysInfoExchanges();
     resetTodaysActions();
-    questBrokerageResults = null;
+    dispatchResults = null;
+    dispatchSelections = null;
 
-    // 今日来店する冒険者を決める（依頼で冒険中・帰還直後の人は来ない。
+    // 今日来店する冒険者を決める（派遣で不在の人は来ない。
     // 評判がしきい値に達していないランク帯の人も、まだ来店しない）
     // 来られる冒険者の中から、1日 VISITORS_PER_DAY 人までを抽選する
     checkRankUnlocks();
@@ -1787,9 +1793,7 @@ function openTavern() {
             "日目：" +
             adventurer.name +
             "は" +
-            (isAdventurerOnQuest(adventurer.id)
-              ? "依頼を受けて冒険中"
-              : "依頼から戻ったばかり") +
+            "調査派遣で不在" +
             "のため、本日は来店しない。",
         );
       } else {
@@ -1826,7 +1830,6 @@ function openTavern() {
 
     // 営業の締めのステップを営業中に戻す
     tavernClosingStep = null;
-    adventureScenesShown = false;
     dayResultSettled = false;
     settledDay = null;
     settledDayTotal = 0;
@@ -2077,7 +2080,7 @@ function nextAdventurer(index) {
   if (position === -1) return;
   if (handledCount <= position) return;
 
-  // 依頼斡旋フェイズは、「全員の対応を終える」ボタンを押したときに始める
+  // 派遣フェイズは、「全員の対応を終える」ボタンを押したときに始める
   // （最後の冒険者の対応を消費した時点では発生させない。
   //   ボタンの文言が「全員の対応を終える」になっているときだけが、
   //   そのボタンにあたる。「次の冒険者へ」のときは発生させない）
@@ -2090,8 +2093,8 @@ function nextAdventurer(index) {
   if (handledCount >= visitors.length) {
     addLog(day + "日目：全員への対応が終了。");
 
-    // 全員の対応が終わったら、依頼斡旋フェイズへ進む
-    // （来客・依頼が無い日は、その先へ。finishTavernBusiness）
+    // 全員の対応が終わったら、派遣フェイズへ進む
+    // （来客が無い日は、その先へ。finishTavernBusiness）
     if (finishingAll) {
       finishTavernBusiness();
     }
@@ -2105,100 +2108,242 @@ function nextAdventurer(index) {
   scrollToTop();
 }
 
-// ===== 依頼斡旋フェイズ（2026-12-17、自動受注化は2026-12-18）=====
-// 全員の対応を終えた後に、来客が順番に今日の依頼の中から
-// 受けたいものを自分で受ける（quests.js の runAutoQuestBrokerage）。
-// プレイヤーは依頼を指定せず、結果を見るだけ。
-// 機嫌が悪い冒険者も対象だが、受諾判定のラインが上がる
-// （quests.js の QUEST_ACCEPTANCE_LINES）ので受けにくい。
+// ===== 派遣フェイズ（2026-12-23、旧・依頼斡旋フェイズの置き換え）=====
+// 全員の対応を終えた後に、その日の来店者へ調査派遣を頼む。
+// 派遣先は解放済み地域の発見済み場所からプレイヤーが選ぶ。
+// 不機嫌な冒険者は受けない（それ以外は必ず受ける）。
+// 前回と同じ派遣先は初期選択として繰り返せる。
+// 確定するとその場で結果が判明する（dispatch.js の runDispatch）。
 
-// 自動受注の結果（その日だけの記録。null はまだ実行していない）
-var questBrokerageResults = null;
+// その日の派遣の選択（来店者の添字→"地方:場所番号"、"" は派遣しない）と結果
+var dispatchSelections = null;
+var dispatchResults = null;
 
-// 依頼斡旋フェイズの画面を描く（誰が何を受けたかの一覧）
-function renderQuestBrokerage() {
-  const list = document.getElementById("questBrokerageList");
+// 派遣先の選択肢の値を作る／読む
+function dispatchDestinationValue(area, placeIndex) {
+  return area + ":" + placeIndex;
+}
+
+function parseDispatchDestinationValue(value) {
+  if (!value) return null;
+  const separator = value.lastIndexOf(":");
+  if (separator < 0) return null;
+  return {
+    area: value.slice(0, separator),
+    placeIndex: Number(value.slice(separator + 1)),
+  };
+}
+
+// 派遣フェイズの画面を描く（確定前は選択欄、確定後は結果一覧）
+function renderDispatchPhase() {
+  const list = document.getElementById("dispatchList");
   if (!list) return;
   list.replaceChildren();
 
-  const results = Array.isArray(questBrokerageResults)
-    ? questBrokerageResults
-    : [];
+  const confirmButton = document.getElementById("confirmDispatchButton");
+  const finishButton = document.getElementById("finishDispatchButton");
 
-  if (results.length === 0) {
-    const note = document.createElement("p");
-    note.textContent = "今日は、依頼を受ける冒険者はいませんでした。";
-    list.appendChild(note);
+  // 確定後は結果だけを出す
+  if (Array.isArray(dispatchResults)) {
+    if (dispatchResults.length === 0) {
+      const note = document.createElement("p");
+      note.textContent = "今日は、誰も派遣しなかった。";
+      list.appendChild(note);
+    }
+    dispatchResults.forEach(function (result) {
+      const row = document.createElement("div");
+      row.className = "brokerage-row";
+      const line = document.createElement("p");
+      line.textContent = formatDispatchResultText(result);
+      row.appendChild(line);
+      list.appendChild(row);
+    });
+    if (confirmButton) confirmButton.hidden = true;
+    if (finishButton) finishButton.hidden = false;
     return;
   }
 
-  const remaining = document.createElement("p");
-  remaining.textContent =
-    "残りの今日の依頼：" + getTodaysQuests().length + "件";
-  list.appendChild(remaining);
+  if (confirmButton) confirmButton.hidden = false;
+  if (finishButton) finishButton.hidden = true;
 
-  results.forEach(function (entry) {
+  const destinations = getDispatchDestinations();
+  const visitors = Array.isArray(todaysVisitorIndexes)
+    ? todaysVisitorIndexes
+    : [];
+
+  visitors.forEach(function (index) {
+    const adventurer = adventurers[index];
+    if (!adventurer) return;
+
+    const mood = getTodaysMood(index);
     const row = document.createElement("div");
     row.className = "brokerage-row";
 
-    const line = document.createElement("p");
-    if (entry.quest) {
-      line.textContent =
-        entry.adventurer.name +
-        "は「" +
-        entry.quest.name +
-        "」を受けた。（" +
-        entry.quest.category +
-        "／ランク" +
-        entry.quest.rank +
-        "／報酬" +
-        entry.quest.reward +
-        "／期間" +
-        entry.quest.durationTurns +
-        "）";
-    } else {
-      line.textContent = entry.adventurer.name + "は依頼を受けなかった。";
-    }
-    const mood =
-      entry.result && entry.result.mood
-        ? entry.result.mood
-        : typeof getTodaysMood === "function"
-          ? getTodaysMood(entry.adventurerIndex)
-          : "normal";
-    line.textContent +=
-      "（機嫌：" +
-      (typeof getMoodLabel === "function" ? getMoodLabel(mood) : mood) +
+    const heading = document.createElement("p");
+    heading.textContent =
+      adventurer.name +
+      "（ランク" +
+      getAdventurerRank(adventurer) +
+      "／スタミナ" +
+      getExpeditionStaminaDisplay(adventurer) +
+      "／機嫌：" +
+      getMoodLabel(mood) +
       "）";
-    row.appendChild(line);
+    row.appendChild(heading);
 
+    if (mood === "bad") {
+      const note = document.createElement("p");
+      note.textContent = "機嫌が悪く、調査の依頼を受けない。";
+      row.appendChild(note);
+      list.appendChild(row);
+      return;
+    }
+
+    const select = document.createElement("select");
+    select.id = "dispatchSelect" + index;
+
+    const noneOption = document.createElement("option");
+    noneOption.value = "";
+    noneOption.textContent = "派遣しない";
+    select.appendChild(noneOption);
+
+    destinations.forEach(function (dest) {
+      const option = document.createElement("option");
+      option.value = dispatchDestinationValue(dest.area, dest.placeIndex);
+      option.textContent =
+        dest.area +
+        "・" +
+        dest.placeName +
+        "（調査度" +
+        dest.survey +
+        "％" +
+        (dest.survey >= 100 ? "・踏破済み" : "") +
+        "）";
+      select.appendChild(option);
+    });
+
+    select.value =
+      dispatchSelections && dispatchSelections[index]
+        ? dispatchSelections[index]
+        : "";
+
+    const note = document.createElement("p");
+    const updateNote = function () {
+      const chosen = parseDispatchDestinationValue(select.value);
+      if (!chosen) {
+        note.textContent = "";
+        return;
+      }
+      const dest = destinations.find(function (d) {
+        return d.area === chosen.area && d.placeIndex === chosen.placeIndex;
+      });
+      if (!dest) {
+        note.textContent = "";
+        return;
+      }
+      const last =
+        state.lastDispatchByAdventurer &&
+        state.lastDispatchByAdventurer[adventurer.id];
+      const isRepeat =
+        last &&
+        last.area === dest.area &&
+        last.placeIndex === dest.placeIndex;
+      const checkpointText =
+        dest.checkpoints.length > 0
+          ? dest.checkpoints
+              .map(function (cp) {
+                return (
+                  cp.boundary +
+                  "％：" +
+                  cp.label +
+                  (cp.cleared ? "（突破済み）" : "")
+                );
+              })
+              .join("、")
+          : "なし";
+      note.textContent =
+        (isRepeat ? "前回と同じ派遣先。" : "") +
+        "チェックポイント：" +
+        checkpointText;
+    };
+    select.addEventListener("change", function () {
+      if (!dispatchSelections) dispatchSelections = {};
+      dispatchSelections[index] = select.value;
+      updateNote();
+    });
+    updateNote();
+
+    row.appendChild(select);
+    row.appendChild(note);
     list.appendChild(row);
   });
 }
 
-// 依頼斡旋フェイズへ進む（全員の対応終了後）
-// 入った時点で自動受注を実行し、結果を表示する（1日1回だけ）
-function startQuestBrokerage() {
-  if (!Array.isArray(questBrokerageResults)) {
-    questBrokerageResults = runAutoQuestBrokerage(todaysVisitorIndexes);
+// 派遣フェイズへ進む（全員の対応終了後）
+// 初期選択は前回と同じ派遣先（まだ派遣できる場所のときだけ）
+function startDispatchPhase() {
+  if (!dispatchSelections) {
+    dispatchSelections = {};
+    const destinations = getDispatchDestinations();
+    (todaysVisitorIndexes || []).forEach(function (index) {
+      const adventurer = adventurers[index];
+      if (!adventurer) return;
+      if (getTodaysMood(index) === "bad") return;
+      const last =
+        state.lastDispatchByAdventurer &&
+        state.lastDispatchByAdventurer[adventurer.id];
+      if (
+        last &&
+        destinations.some(function (dest) {
+          return dest.area === last.area && dest.placeIndex === last.placeIndex;
+        })
+      ) {
+        dispatchSelections[index] = dispatchDestinationValue(
+          last.area,
+          last.placeIndex,
+        );
+      }
+    });
   }
-  renderQuestBrokerage();
-  setTavernClosingStep("brokerage");
+  renderDispatchPhase();
+  setTavernClosingStep("dispatch");
 }
 
-// 斡旋を終えて、冒険者同士のイベント（ペアが組めない日は冒険者の様子、
-// 様子も無い日はリザルト）へ進む
-function finishQuestBrokerage() {
+// 派遣を確定して実行する（結果はその場で判明する）
+function confirmDispatch() {
   if (phase !== "tavern") return;
-  if (tavernClosingStep !== "brokerage") return;
+  if (tavernClosingStep !== "dispatch") return;
+  if (Array.isArray(dispatchResults)) return;
+
+  dispatchResults = [];
+  (todaysVisitorIndexes || []).forEach(function (index) {
+    const adventurer = adventurers[index];
+    if (!adventurer) return;
+    const chosen = parseDispatchDestinationValue(
+      dispatchSelections ? dispatchSelections[index] : "",
+    );
+    if (!chosen) return;
+    dispatchResults.push(
+      runDispatch(adventurer, chosen.area, chosen.placeIndex, index),
+    );
+  });
+
+  renderDispatchPhase();
+  updateStatus();
+}
+
+// 派遣を終えて、冒険者同士のイベント（ペアが組めない日はリザルト）へ進む
+function finishDispatchPhase() {
+  if (phase !== "tavern") return;
+  if (tavernClosingStep !== "dispatch") return;
 
   if (hasPendingPairEvent()) {
     tryFirePairEvent();
     return;
   }
 
-  // showDayResult は斡旋中（"brokerage"）の呼び出しを弾くので、
-  // 斡旋を終えた印としてステップを戻してから進む
-  // （表示は直後の様子／リザルト画面で切り替わる）
+  // showDayResult は派遣中（"dispatch"）の呼び出しを弾くので、
+  // 派遣を終えた印としてステップを戻してから進む
   tavernClosingStep = null;
   showDayResult();
 }
@@ -2798,20 +2943,17 @@ function renderDaySummary(container) {
   container.appendChild(table);
 }
 
-// ===== 営業の締め（全員の対応終了→依頼斡旋→イベント→冒険者の様子→リザルト→翌朝） =====
+// ===== 営業の締め（全員の対応終了→派遣→イベント→リザルト→翌朝） =====
 
 // 営業画面のステップ表示を切り替える
-// step：null（営業中）／"brokerage"（依頼斡旋）／
-//       "pair"（冒険者同士のイベント）／"adventure"（冒険者の様子）／
-//       "result"（リザルト）
+// step：null（営業中）／"dispatch"（派遣）／
+//       "pair"（冒険者同士のイベント）／"result"（リザルト）
 function setTavernClosingStep(step) {
   const changed = tavernClosingStep !== step;
   tavernClosingStep = step;
   document.getElementById("tavernBusinessStep").hidden = step !== null;
-  document.getElementById("questBrokerageStep").hidden = step !== "brokerage";
+  document.getElementById("dispatchStep").hidden = step !== "dispatch";
   document.getElementById("pairEventStep").hidden = step !== "pair";
-  document.getElementById("adventureScenesStep").hidden =
-    step !== "adventure";
   document.getElementById("dayResultStep").hidden = step !== "result";
 
   // 締めのステップ（イベント画面／リザルト）へ進んだら先頭に戻す
@@ -2839,39 +2981,24 @@ function showPairEventStep(result) {
   document.getElementById("pairEventResult").textContent =
     result.resultLines.join("\n");
 
-  // 次が冒険者の様子か営業結果かで、ボタンの文言を合わせる
   document.getElementById("showDayResultButton").textContent =
-    !adventureScenesShown && hasTodaysRoadEventScenes()
-      ? "冒険者の様子を見る"
-      : "営業結果を見る";
+    "営業結果を見る";
 
   setTavernClosingStep("pair");
 }
 
-// 冒険者の様子（依頼遂行中・完了の場面）を表示する。
-// 様子が無い日・表示済みの日は false を返し、呼び出し側はそのまま進む
-function showAdventureScenesStep() {
-  if (adventureScenesShown) return false;
-  if (!hasTodaysRoadEventScenes()) return false;
-
-  adventureScenesShown = true;
-  renderRoadEventScenes();
-  setTavernClosingStep("adventure");
-  return true;
-}
-
 // 全員の対応が終わったときの入り口（「全員の対応を終える」ボタン、
 // 来客0人の日の「営業結果を見る」ボタン）。
-// 来客と今日の依頼がある日は依頼斡旋フェイズへ進む。
-// 斡旋する相手・依頼が無い日は、冒険者同士のイベント画面
-// （ペアが組めない日は冒険者の様子、それも無い日は直接リザルト）へ進む
+// 来客がいる日は派遣フェイズへ進む。
+// 来客が無い日は、冒険者同士のイベント画面
+// （ペアが組めない日は直接リザルト）へ進む
 function finishTavernBusiness() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== null) return;
   if (handledCount < getTodaysVisitorCount()) return;
 
-  if (getTodaysVisitorCount() > 0 && getTodaysQuests().length > 0) {
-    startQuestBrokerage();
+  if (getTodaysVisitorCount() > 0) {
+    startDispatchPhase();
     return;
   }
 
@@ -2887,18 +3014,13 @@ function finishTavernBusiness() {
 // （冒険者同士の出来事の一般客への影響は、精算の前に確定している）
 function showDayResult() {
   if (phase !== "tavern") return;
-  if (tavernClosingStep === "brokerage") return;
+  if (tavernClosingStep === "dispatch") return;
   if (handledCount < getTodaysVisitorCount()) return;
 
   // 保険：何らかの経路でイベント画面を経ずにここへ来ても、
   // 出来事の一般客への影響が消えないよう、先にイベント画面を表示する
   if (hasPendingPairEvent()) {
     tryFirePairEvent();
-    return;
-  }
-
-  // 冒険者の様子がある日は、営業結果の直前にそのステップを挟む
-  if (showAdventureScenesStep()) {
     return;
   }
 
@@ -2961,7 +3083,6 @@ function goToNextDay() {
   // 次の営業は、その時点のメニュー設定で改めて確定する
   todaysMenu = {};
   tavernClosingStep = null;
-  adventureScenesShown = false;
   dayResultSettled = false;
   settledDay = null;
   settledDayTotal = 0;
@@ -2990,12 +3111,10 @@ function endDay() {
 
   if (tavernClosingStep === "result") {
     goToNextDay();
-  } else if (tavernClosingStep === "adventure") {
-    showDayResult();
   } else if (tavernClosingStep === "pair") {
     showDayResult();
-  } else if (tavernClosingStep === "brokerage") {
-    finishQuestBrokerage();
+  } else if (tavernClosingStep === "dispatch") {
+    finishDispatchPhase();
   } else {
     finishTavernBusiness();
   }

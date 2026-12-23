@@ -101,8 +101,6 @@ function morning(action) {
     resetBackAlleyScreen();
   } else {
     phase = "preparation";
-    processDailyQuests();
-    processActiveQuests();
     processDailyShopRequests();
     updateMenuPreview();
     updatePreparationState();
@@ -542,8 +540,6 @@ function finishMarket() {
   if (phase !== "market") return;
 
   phase = "preparation";
-  processDailyQuests();
-  processActiveQuests();
   processDailyShopRequests();
   updateMenuPreview();
   updatePreparationState();
@@ -643,8 +639,6 @@ function finishCommerce() {
   if (phase !== "commerce") return;
 
   phase = "preparation";
-  processDailyQuests();
-  processActiveQuests();
   processDailyShopRequests();
   updateMenuPreview();
   updatePreparationState();
@@ -907,8 +901,6 @@ function finishBackAlley() {
   if (phase !== "backAlley") return;
 
   phase = "preparation";
-  processDailyQuests();
-  processActiveQuests();
   processDailyShopRequests();
   updateMenuPreview();
   updatePreparationState();
@@ -922,7 +914,7 @@ function finishBackAlley() {
 //      同日のユーザー訂正で広場に復活させた）
 //   ② 冒険者と話す（その場にいる冒険者3人の名前が選択肢に並び、
 //      1人を選ぶと、営業中と同じ対応4種（好みの会話／能力の会話／
-//      情報交換／雑談）ができる。依頼の斡旋は広場ではしない）
+//      情報交換／雑談）ができる。派遣は広場ではしない）
 //   ③ 宣伝をする（店のコンセプト＝料理の主材を1つ選んで広めると、
 //      数ターンの間、その主材が好きな冒険者が来店しやすくなる）
 // ①は誰の話が聞けるかランダムで、②は狙った冒険者と（候補に
@@ -963,14 +955,14 @@ function resetPlazaScreen() {
   renderPlazaOptions();
 }
 
-// その場にいる冒険者を引く：依頼に出ておらず、来店解禁済みの
+// その場にいる冒険者を引く：派遣で不在でなく、来店解禁済みの
 // 冒険者からランダムに3人（候補が3人未満なら全員）
 function drawPlazaCandidateIndexes() {
   checkRankUnlocks();
   const available = [];
 
   adventurers.forEach(function (adventurer, index) {
-    if (!isAdventurerOnQuest(adventurer.id) && isAdventurerUnlocked(adventurer)) {
+    if (!isAdventurerAway(adventurer.id) && isAdventurerUnlocked(adventurer)) {
       available.push(index);
     }
   });
@@ -1095,7 +1087,7 @@ function renderPlazaOptions() {
 function listGossipCandidates(adventurer) {
   const candidates = { ability: [], personality: [], preference: [] };
 
-  abilityFields.forEach(function (field) {
+  abilityFields.concat([expeditionStaminaField]).forEach(function (field) {
     if (knowledge[adventurer.id][field.key] < ABILITY_KNOWLEDGE_MAX_STAGE) {
       candidates.ability.push({ type: "ability", field: field });
     }
@@ -1212,8 +1204,15 @@ function listenToGossip() {
         rating +
         "）だと分かった。";
   } else if (item.type === "ability") {
-    const value = adventurer.abilities[item.field.key];
-    const band = getAbilityBand(value);
+    const isStamina = item.field.key === expeditionStaminaField.key;
+    const value = isStamina
+      ? ensureExpeditionStamina(adventurer)
+      : adventurer.abilities[item.field.key];
+    const band = isStamina
+      ? { "低": "low", "中": "mid", "高": "high" }[
+          getExpeditionStaminaTier(value).label
+        ]
+      : getAbilityBand(value);
 
     talk = GOSSIP_ABILITY_TEXTS[item.field.key][band]
       .split("{n}")
@@ -1679,8 +1678,6 @@ function finishPlaza() {
   if (phase !== "plaza") return;
 
   phase = "preparation";
-  processDailyQuests();
-  processActiveQuests();
   processDailyShopRequests();
   updateMenuPreview();
   updatePreparationState();

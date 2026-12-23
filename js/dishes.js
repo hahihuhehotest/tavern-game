@@ -1417,8 +1417,6 @@ function finishCooking() {
   addLog(day + "日目：仕込みを終えた。");
 
   phase = "preparation";
-  processDailyQuests();
-  processActiveQuests();
   processDailyShopRequests();
   updateMenuPreview();
   updatePreparationState();

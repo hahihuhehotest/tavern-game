@@ -4,9 +4,9 @@
 // 仕組み（2026-12-11 ユーザー設計）：
 // - data/region-events.json の各イベントは地域（任意で場所）に紐づき、
 //   発生条件（areaInfo / placeSurvey / development のAND）を持つ。
-// - 進行中クエストの中間イベント抽選では、行き先地域が一致し、条件を
-//   満たし、未入手の限定イベントが通常イベントより重み付けで優先される
-//   （確実にはしない。運が悪いと遭遇できないことがある）。
+// - 派遣調査では、発生条件（調査度○％以上など）を満たした状態で
+//   その場所を探索すると、確率で入手できる（dispatch.js。
+//   確実にはしない。運が悪いと見つからないことがある）。
 // - サポートは2段構え：市場の噂で地域・場所のヒントが聞ける（morning.js）。
 //   発生条件を満たしていれば、商会④でお金を払って報酬を直接入手できる。
 // - 報酬は食材・調味料・飲み物のいずれかで、マスター側の acquisition.route が
@@ -90,43 +90,20 @@ function areRegionEventConditionsMet(event) {
   });
 }
 
-// そのクエストの道中イベント候補になる限定イベント一覧
-// （行き先地域が一致し、発生条件を満たし、未入手のもの）
-function getEligibleRegionEventsForQuest(quest) {
-  if (!quest || !quest.tags || !quest.tags.area) return [];
-
+// その派遣で獲得候補になる限定イベント一覧
+// （派遣先の地域が一致し、場所指定があるものは場所も一致し、
+//   発生条件を満たし、未入手のもの）
+function getEligibleRegionEventsForDispatch(area, placeIndex) {
   return getRegionEvents().filter(function (event) {
-    return (
-      event.area === quest.tags.area &&
-      !isRegionEventObtained(event) &&
-      areRegionEventConditionsMet(event)
-    );
+    if (event.area !== area) return false;
+    if (
+      Number.isInteger(event.placeIndex) &&
+      event.placeIndex !== placeIndex
+    ) {
+      return false;
+    }
+    return !isRegionEventObtained(event) && areRegionEventConditionsMet(event);
   });
-}
-
-// 中間イベントの抽選で、限定イベントが選ばれるかを決める。
-// 通常イベントの重み REGION_EVENT_NORMAL_WEIGHT に対して、該当する
-// 限定イベント1件ごとに REGION_EVENT_WEIGHT の重みで抽選する。
-// 限定イベントが選ばれたらそのイベント、通常イベントなら null を返す。
-// randomValue を渡すと、その値（0以上1未満）で抽選する（テスト用）。
-function chooseRegionEventForQuest(quest, randomValue) {
-  const eligible = getEligibleRegionEventsForQuest(quest);
-  if (eligible.length === 0) return null;
-
-  const normalWeight = REGION_EVENT_NORMAL_WEIGHT;
-  const eventWeight = REGION_EVENT_WEIGHT;
-  const totalWeight = normalWeight + eventWeight * eligible.length;
-  const roll =
-    (typeof randomValue === "number" ? randomValue : Math.random()) *
-    totalWeight;
-
-  if (roll < normalWeight) return null;
-
-  const index = Math.min(
-    eligible.length - 1,
-    Math.floor((roll - normalWeight) / eventWeight),
-  );
-  return eligible[index];
 }
 
 // イベントの報酬を入手する（所有に追加し、入手済みとして記録する）

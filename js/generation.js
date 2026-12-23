@@ -345,6 +345,8 @@ function generateAdventurer(rank, nameDrawer, usedIds, purposes) {
     race: race,
     rank: rank,
     abilities: generateAbilities(rank, race),
+    // スタミナは能力とは独立の派遣用パラメータ（dispatch.js）
+    expeditionStamina: rollExpeditionStamina(rank),
     personality: { bravery: bravery, judgment: judgment },
     gender: gender,
     personalityType: personalityType,

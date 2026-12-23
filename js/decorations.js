@@ -9,13 +9,13 @@
 // softenBad → pair-events.js の険悪の緩和
 // pairExtraBonus → pair-events.js の追加イベント発生率
 // generalBonus → tavern.js の一般客の人数（宣伝倍率の前に加算、最後にキャパで切る）
-// abilityBoost → quests.js の依頼の解決判定のみ（受諾判定・表示には効かない）
+// abilityBoost → dispatch.js のチェックポイント判定のみ（表示には効かない）
 // evalBonus → adventurer.js の好み評価の平均
 // talkExtra → tavern.js／morning.js の好みの会話・能力の会話の判明数
 // infoRegionBonus → regions.js の情報交換（指定した地方のとき）
 // infoBonus → regions.js の情報交換
-// questRewardBonus → quests.js の依頼解決時の支払い
-// moodSave → quests.js の機嫌判定（その日1回だけ抽選し、結果を使い回す）
+// questRewardBonus → dispatch.js の礼金（キーは旧名のまま）
+// moodSave → dispatch.js の機嫌判定（その日1回だけ抽選し、結果を使い回す）
 // tagChanceBonus → dishes.js の特殊タグ付与率（調理場の品）
 // dishProfitBonus → dishes.js の料理生成時の利益（調理場の品。生成時に焼き込む）
 
@@ -152,7 +152,7 @@ max = Math.max(max, item.effect.value);
 return max;
 }
 
-// 能力+の、能力ごとの最大値（無ければ0）。効くのは依頼の解決判定だけ
+// 能力+の、能力ごとの最大値（無ければ0）。効くのはチェックポイント判定だけ
 function getDecorationAbilityBoost(abilityKey) {
 let max = 0;
 getEquippedDecorationItems().forEach(function (item) {
@@ -243,7 +243,7 @@ return "冒険者同士の良イベントで、追加イベントの発生率 +"
 case "generalBonus":
 return "一般客 +" + effect.value + "人";
 case "abilityBoost":
-return "依頼の解決判定で" + getDecorationAbilityLabel(effect.ability) + " +" + effect.value;
+return "調査のチェックポイント判定で" + getDecorationAbilityLabel(effect.ability) + " +" + effect.value;
 case "evalBonus":
 return "料理と飲み物の好み評価の平均 +" + effect.value;
 case "talkExtra":
@@ -253,7 +253,7 @@ return "情報交換で" + effect.area + "の情報量 +" + effect.value;
 case "infoBonus":
 return "情報交換の情報量 +" + effect.value;
 case "questRewardBonus":
-return "依頼報酬 +" + percent + "％";
+return "開拓本部からの礼金 +" + percent + "％";
 case "moodSave":
 return "何も注文しなかった冒険者が、" + percent + "％の確率で不機嫌にならない";
 case "tagChanceBonus":
@@ -496,7 +496,7 @@ updateStatus();
 
 // ===== 冒険者の手土産 =====
 
-// 依頼の達成時（成功・大成功）に呼ばれる。友好度が高いほど確率が上がる【仮置き】
+// 派遣調査の完了時に呼ばれる。友好度が高いほど確率が上がる【仮置き】
 // gift 区分の未所持品からランダムに1つもらう。もらえたら装飾品、無ければ null
 function maybeGiveDecorationGift(adventurer) {
 if (!adventurer) {

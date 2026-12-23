@@ -12,12 +12,13 @@
 //                  メニュー料理と出す飲み物のID。dishIds / drinkIds が
 //                  null のときは未設定で、先頭の手持ちを既定として出す。
 //                  空配列は「出さない」の明示的な設定）
-//   todaysQuests：その日に提示されている依頼の一覧（questCounter は依頼IDの連番、
-//                  questProcessedDay は、その日の依頼を提示した日の記録。
-//                  旧セーブの questStock（依頼の在庫）は読み捨てる）
-//   activeQuests：冒険者が受けて、進行中の依頼の一覧
-//   adventurerProgress：冒険者ごとの冒険の実績（今のランク、同ランクでの成功数、
-//                  成功・受諾の累計、帰還直後で来店しない日の記録）
+//   dispatchCheckpoints：突破済みチェックポイントのキー一覧
+//                  （"地方:場所番号:境目" の文字列。dispatch.js が管理する）
+//   lastDispatchByAdventurer：冒険者ごとの前回の派遣先（繰り返し導線用）
+//   dispatchHistory：派遣の記録（新しい順。dispatch.js が管理する）
+//   adventurerProgress：冒険者ごとの実績（今のランク、累計獲得調査度、
+//                  今のランクで稼いだ調査度、派遣回数、
+//                  派遣の都合で来店しない日の記録）
 //   adventurerFriendship：店主（プレイヤー）と冒険者それぞれの友好度
 //                  （冒険者IDごとに、0〜100 の数で保存する）
 //   regionProgress：地方ごとの情報度・調査度（情報度、街道、場所ごと、
@@ -45,7 +46,7 @@
 //                  （"地方:番号" の文字列。発見の通知に使う。発見自体は
 //                  regionProgress から導出する。regions.js の
 //                  checkPlaceUnlocks が更新する）
-//   shopRequests：店主への依頼の一覧（斡旋する依頼とは別枠。shopRequestCounter は
+//   shopRequests：店主への依頼の一覧（派遣調査とは別枠。shopRequestCounter は
 //                  依頼IDの連番、requestProcessedDay は、その日に依頼の
 //                  発生判定・期限処理をしたかの記録）
 //   adventurers ：冒険者ごとの { knowledge（情報の判明状況）, intimacy（親密さ）, flags }
@@ -175,14 +176,10 @@ function createNewState() {
     // 先頭の手持ち料理・飲み物が既定として出る）
     menuSelection: { dishIds: null, drinkIds: null },
     dishes: { counter: 0, list: [] },
-    todaysQuests: [],
-    questCounter: 0,
-    questProcessedDay: 0,
-    // 依頼傾向（依頼状況画面で設定。null は指定なし。quests.js が管理する）
-    // area：地域／category：種類／rank：中心ランク／rankFloor：ランク下限
-    questTendency: { area: null, category: null, rank: null, rankFloor: null },
-    adventureProcessedDay: 0,
-    activeQuests: [],
+    // 派遣調査（dispatch.js が管理する）
+    dispatchCheckpoints: [],
+    lastDispatchByAdventurer: {},
+    dispatchHistory: [],
     shopRequests: [],
     shopRequestCounter: 0,
     requestProcessedDay: 0,
@@ -317,32 +314,69 @@ function normalizeState(saved) {
     list: Array.isArray(savedDishes.list) ? savedDishes.list : [],
   };
 
-  // その日の依頼（無い古いセーブでは空にする）。
-  // 旧仕様の依頼の在庫（questStock）は、仕組みの作り替えに伴い読み捨てる
-  // （進行中の依頼は下でそのまま引き継ぐ）
-  result.todaysQuests = Array.isArray(s.todaysQuests)
-    ? s.todaysQuests.filter(isPlainObject)
-    : [];
+  // 旧・依頼システムの記録（todaysQuests／activeQuests／questTendency 等）は
+  // 派遣調査への置き換え（形式バージョン4、2026-12-23）に伴い読み捨てる。
+  // 進行中の依頼は破棄され、不在状態は下の adventurerProgress で解除する。
 
-  // 依頼傾向（無い古いセーブでは全て指定なし。不正な値は指定なしに戻す。
-  // 地域は解放済みかどうかを生成時に見るので、ここでは文字列かどうかだけ見る）
-  const savedTendency = isPlainObject(s.questTendency) ? s.questTendency : {};
-  const validQuestRanks = ["S", "A", "B", "C", "D", "E", "F", "G"];
-  result.questTendency = {
-    area:
-      typeof savedTendency.area === "string" && savedTendency.area
-        ? savedTendency.area
-        : null,
-    category: ["討伐", "採取", "調査", "研究"].includes(savedTendency.category)
-      ? savedTendency.category
-      : null,
-    rank: validQuestRanks.includes(savedTendency.rank)
-      ? savedTendency.rank
-      : null,
-    rankFloor: validQuestRanks.includes(savedTendency.rankFloor)
-      ? savedTendency.rankFloor
-      : null,
-  };
+  // 突破済みチェックポイント（無い古いセーブでは空にする。
+  // "地方:場所番号:境目" の形で、実在する場所のものだけ引き継ぐ）
+  result.dispatchCheckpoints = [];
+  if (Array.isArray(s.dispatchCheckpoints)) {
+    s.dispatchCheckpoints.forEach(function (key) {
+      if (typeof key !== "string") return;
+      const parts = key.split(":");
+      if (parts.length !== 3) return;
+      const area = parts[0];
+      const placeIndex = Number(parts[1]);
+      const boundary = Number(parts[2]);
+      if (
+        getRegionAreas().includes(area) &&
+        Number.isInteger(placeIndex) &&
+        placeIndex >= 0 &&
+        placeIndex < getRegionPlaceCount(area) &&
+        [25, 50, 75].includes(boundary) &&
+        !result.dispatchCheckpoints.includes(key)
+      ) {
+        result.dispatchCheckpoints.push(key);
+      }
+    });
+  }
+
+  // 冒険者ごとの前回の派遣先（実在する場所のものだけ引き継ぐ）
+  result.lastDispatchByAdventurer = {};
+  if (isPlainObject(s.lastDispatchByAdventurer)) {
+    Object.keys(s.lastDispatchByAdventurer).forEach(function (id) {
+      const saved = s.lastDispatchByAdventurer[id];
+      if (
+        isPlainObject(saved) &&
+        getRegionAreas().includes(saved.area) &&
+        Number.isInteger(saved.placeIndex) &&
+        saved.placeIndex >= 0 &&
+        saved.placeIndex < getRegionPlaceCount(saved.area)
+      ) {
+        result.lastDispatchByAdventurer[id] = {
+          area: saved.area,
+          placeIndex: saved.placeIndex,
+        };
+      }
+    });
+  }
+
+  // 派遣の記録（形の整ったものだけ、上限件数まで引き継ぐ）
+  result.dispatchHistory = [];
+  if (Array.isArray(s.dispatchHistory)) {
+    result.dispatchHistory = s.dispatchHistory
+      .filter(function (entry) {
+        return (
+          isPlainObject(entry) &&
+          Number.isInteger(entry.day) &&
+          typeof entry.adventurerName === "string" &&
+          typeof entry.area === "string" &&
+          typeof entry.placeName === "string"
+        );
+      })
+      .slice(0, DISPATCH_HISTORY_MAX);
+  }
 
   // メニュー設定（無い古いセーブでは未設定＝null で、先頭の手持ちが
   // 既定として出る。配列のときは文字列IDだけを重複なしで残す。
@@ -361,65 +395,6 @@ function normalizeState(saved) {
     dishIds: normalizeMenuIds(savedMenuSelection.dishIds),
     drinkIds: normalizeMenuIds(savedMenuSelection.drinkIds),
   };
-
-  // 進行中の依頼（無い古いセーブでは空にする）
-  result.activeQuests = Array.isArray(s.activeQuests)
-    ? s.activeQuests.filter(isPlainObject)
-    : [];
-
-  // 依頼IDの連番（壊れていたら、残っている依頼のIDから一番大きい番号を引き継ぐ）
-  if (Number.isInteger(s.questCounter) && s.questCounter >= 0) {
-    result.questCounter = s.questCounter;
-  } else {
-    const remainingQuests = result.todaysQuests.concat(
-      result.activeQuests.map(function (active) {
-        return active.quest;
-      }),
-    );
-    result.questCounter = remainingQuests.reduce(function (max, q) {
-      const match =
-        q && typeof q.id === "string" ? /^q(\d+)$/.exec(q.id) : null;
-      return match ? Math.max(max, Number(match[1])) : max;
-    }, 0);
-  }
-
-  result.questProcessedDay =
-    Number.isInteger(s.questProcessedDay) && s.questProcessedDay >= 0
-      ? s.questProcessedDay
-      : 0;
-
-  // 旧仕様（依頼の在庫）のセーブでは、その日の依頼がまだ提示されていないので、
-  // 次の営業準備で新しく提示されるよう、提示済みの記録を戻す
-  if (Array.isArray(s.questStock) && !Array.isArray(s.todaysQuests)) {
-    result.questProcessedDay = 0;
-  }
-
-  // 冒険の進行処理をした日の記録（依頼の追加処理とは別に数える）
-  result.adventureProcessedDay =
-    Number.isInteger(s.adventureProcessedDay) && s.adventureProcessedDay >= 0
-      ? s.adventureProcessedDay
-      : 0;
-
-  // 依頼タグの改名（2026-12-08）：旧セーブに残っている旧タグ名を新タグ名に置き換える
-  // （値の置換のみで、セーブの形式は変えない）
-  const RENAMED_QUEST_TAGS = { 指名手配: "賞金首", 社会貢献: "慈善" };
-  const renameQuestTags = function (quest) {
-    if (!isPlainObject(quest) || !isPlainObject(quest.tags)) return;
-    ["area", "target"].forEach(function (key) {
-      if (RENAMED_QUEST_TAGS[quest.tags[key]]) {
-        quest.tags[key] = RENAMED_QUEST_TAGS[quest.tags[key]];
-      }
-    });
-    if (Array.isArray(quest.tags.others)) {
-      quest.tags.others = quest.tags.others.map(function (tag) {
-        return RENAMED_QUEST_TAGS[tag] || tag;
-      });
-    }
-  };
-  result.todaysQuests.forEach(renameQuestTags);
-  result.activeQuests.forEach(function (active) {
-    renameQuestTags(active.quest);
-  });
 
   // 店主への依頼（無い古いセーブでは空にする）
   // 現行の条件（spec：対象品＋指定項目）の形の依頼だけを残す。
@@ -465,8 +440,11 @@ function normalizeState(saved) {
       ? s.requestProcessedDay
       : 0;
 
-  // 冒険者ごとの冒険の実績（無い古いセーブでは空にする）
-  // rank は「ランクが上がって、マスターと違う値になったとき」だけ入る（null はマスター通り）
+  // 冒険者ごとの実績（無い古いセーブでは空にする）
+  // rank は「ランクが上がって、マスターと違う値になったとき」だけ入る
+  // （null はマスター通り）。旧形式の成功数等の記録は読み捨てる。
+  // 旧形式（バージョン3以下）のセーブでは、進行中だった依頼の不在を解除する
+  const savedStateVersion = Number.isInteger(s.version) ? s.version : 1;
   result.adventurerProgress = {};
   if (isPlainObject(s.adventurerProgress)) {
     Object.keys(s.adventurerProgress).forEach(function (id) {
@@ -478,22 +456,26 @@ function normalizeState(saved) {
           typeof saved.rank === "string" && saved.rank !== ""
             ? saved.rank
             : null,
-        successesAtRank:
-          Number.isInteger(saved.successesAtRank) && saved.successesAtRank >= 0
-            ? saved.successesAtRank
+        totalSurvey:
+          Number.isInteger(saved.totalSurvey) && saved.totalSurvey >= 0
+            ? saved.totalSurvey
             : 0,
-        totalSuccess:
-          Number.isInteger(saved.totalSuccess) && saved.totalSuccess >= 0
-            ? saved.totalSuccess
+        surveySinceRankUp:
+          Number.isInteger(saved.surveySinceRankUp) &&
+          saved.surveySinceRankUp >= 0
+            ? saved.surveySinceRankUp
             : 0,
-        totalAccepted:
-          Number.isInteger(saved.totalAccepted) && saved.totalAccepted >= 0
-            ? saved.totalAccepted
+        totalDispatches:
+          Number.isInteger(saved.totalDispatches) &&
+          saved.totalDispatches >= 0
+            ? saved.totalDispatches
             : 0,
         awayUntilDay:
-          Number.isInteger(saved.awayUntilDay) && saved.awayUntilDay >= 0
-            ? saved.awayUntilDay
-            : 0,
+          savedStateVersion < 4
+            ? 0
+            : Number.isInteger(saved.awayUntilDay) && saved.awayUntilDay >= 0
+              ? saved.awayUntilDay
+              : 0,
       };
     });
   }
@@ -825,6 +807,16 @@ function ensureAdventurerState(a) {
     }
   });
 
+  // スタミナ（派遣用パラメータ）の判明段階は能力と同じ0〜2
+  // （旧セーブには無いので、未判明から始まる）
+  if (
+    !Number.isInteger(k.expeditionStamina) ||
+    k.expeditionStamina < 0 ||
+    k.expeditionStamina > ABILITY_KNOWLEDGE_MAX_STAGE
+  ) {
+    k.expeditionStamina = 0;
+  }
+
   // 性格（勇敢さ・判断傾向）は1回で確定するので、途中段階のものは確定に直す
   personalityFields.forEach(function (field) {
     if (k[field.key] > 0) {
@@ -1155,6 +1147,12 @@ function applyRosterToGame(isNewGame) {
     state.rosterAdventurers = isNewGame
       ? generateRunRoster()
       : cloneGameData(adventurerMaster);
+  }
+
+  // スタミナ（派遣用パラメータ）が無い冒険者に付与する
+  // （旧セーブの名簿・固定コア用。dispatch.js）
+  if (typeof ensureExpeditionStamina === "function") {
+    state.rosterAdventurers.forEach(ensureExpeditionStamina);
   }
 
   // 飲み物の好みを新方式（理想値）にそろえる

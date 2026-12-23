@@ -1,5 +1,5 @@
 // ===== このファイルについて =====
-// 地方・情報度・調査度・開拓度（依頼システム第4段階）。
+// 地方・情報度・調査度・開拓度。
 //
 // 地方（3×3 の9地方）ごとに、次の値を 0〜100 で持つ（state.regionProgress）：
 //   info  ：情報度（その地方全体の理解度）
@@ -13,12 +13,13 @@
 // 場所の段階解放：各地方の場所は6か所で、後半の場所には解放条件がある
 // （data/regions.json の unlock。同じ地方の他の場所の調査度が一定以上で解放）。
 // 解放は調査度から導出する（isPlaceUnlocked）ので、未解放の場所には
-// 情報交換・情報を買う・依頼などで調査度が付かず、世界の情報では
+// 情報交換・情報を買う・派遣などで調査度が付かず、世界の情報では
 // 「未発見」と表示される。新しい場所が見つかったら、地方の解放と
 // 同じ方式で1回だけ知らせる（checkPlaceUnlocks）。
 //
 // 値が増える出どころは3つ：
-//   ① 依頼の解決と中間イベント（quests.js から呼ばれる）
+//   ① 派遣調査（dispatch.js から呼ばれる。場所の調査度が主で、
+//      情報度・街道・大型・竜も連動して進む）
 //   ② 酒場での会話の選択肢「情報を交換する」（冒険者ごと1日1回）
 //   ③ 朝の行動（市場の買い物の噂話／商会の「情報を買う」）
 // 時間経過による低下はなし。
@@ -27,7 +28,7 @@
 // 隣り合う地方は、その地方の開拓度が一定以上になると解放される
 // （isAreaUnlocked。閾値は config の REGION_UNLOCK_DEVELOPMENT_RATE）。
 // 解放は進み具合から導出するので、旧セーブで進捗のある地方は
-// そのまま解放済みになる。未解放の地方には依頼が届かず、
+// そのまま解放済みになる。未解放の地方には派遣できず、
 // 情報交換・情報を買う・市場の噂話の対象にもならない。
 // 表示は「世界の情報」ビュー（地域情報の表）。
 
@@ -44,7 +45,7 @@ function getRegionData(area) {
   );
 }
 
-// 地方の一覧を返す（マスターの並び順。読み込めていないときは依頼の地方一覧で代用）
+// 地方の一覧を返す（マスターの並び順。読み込めていないときは既定の地方一覧で代用）
 function getRegionAreas() {
   if (Array.isArray(regionsData) && regionsData.length > 0) {
     return regionsData.map(function (region) {
@@ -52,7 +53,7 @@ function getRegionAreas() {
     });
   }
 
-  return QUEST_AREAS.slice();
+  return ["東", "西", "南", "北", "中央"];
 }
 
 // その地方の場所の数を返す（マスターが無ければ 3）
@@ -173,8 +174,9 @@ function getRegionProgress(area) {
 }
 
 // その地方の情報・調査を増やす
-// gains：{ info, road, place, large, dragon }（無い項目は 0 として扱う）
-// place は「探索できる場所のうちランダムな1つ」にだけ加わる
+// gains：{ info, road, place, placeIndex, large, dragon }（無い項目は 0）
+// place は、placeIndex の指定があればその場所に、無ければ
+// 「探索できる場所のうちランダムな1つ」に加わる
 // （まだ見つかっていない場所には加わらない）
 // 戻り値：{ placeIndex, placeName }（place を加えた場所。加えなければ placeIndex は -1）
 function addRegionInfo(area, gains) {
@@ -192,7 +194,11 @@ function addRegionInfo(area, gains) {
     const unlockedIndexes = getUnlockedPlaceIndexes(area);
 
     if (unlockedIndexes.length > 0) {
-      const placeIndex = pickRandom(unlockedIndexes);
+      const placeIndex =
+        Number.isInteger(gains.placeIndex) &&
+        unlockedIndexes.includes(gains.placeIndex)
+          ? gains.placeIndex
+          : pickRandom(unlockedIndexes);
       progress.places[placeIndex] = clampRegionValue(
         progress.places[placeIndex] + gains.place,
       );
@@ -532,69 +538,9 @@ function checkPlaceUnlocks() {
   return newly;
 }
 
-// ===== 出どころ①：依頼（quests.js から呼ばれる）=====
-
-// 依頼の解決時に、その地方の情報・調査を増やす
-// result は "great"（大成功）／"success"（成功）／"failed"（未達成）
-function applyQuestResolutionRegionGains(quest, result) {
-  if (!quest || !quest.tags || !quest.tags.area) return;
-
-  const area = quest.tags.area;
-
-  const base =
-    result === "great"
-      ? REGION_GAIN_QUEST_GREAT
-      : result === "success"
-        ? REGION_GAIN_QUEST_SUCCESS
-        : REGION_GAIN_QUEST_FAILED;
-
-  const gains = { info: base.info, road: base.road, place: base.place };
-
-  // 対象が大型モンスター・竜の依頼は、その対象の調査も増える
-  const targetGain =
-    result === "failed" ? REGION_GAIN_TARGET_FAILED : REGION_GAIN_TARGET_SUCCESS;
-  if (quest.tags.target === "大型") gains.large = targetGain;
-  if (quest.tags.target === "竜") gains.dragon = targetGain;
-
-  // 「調査」分類の依頼は、情報度が追加で増える
-  if (quest.category === "調査") {
-    gains.info += REGION_GAIN_SURVEY_INFO_BONUS;
-  }
-
-  const applied = addRegionInfo(area, gains);
-
-  addLog(
-    day +
-      "日目：依頼の成果で、" +
-      area +
-      "の情報が集まった（" +
-      formatRegionGainParts(area, gains, applied.placeName) +
-      "）。",
-  );
-}
-
-// 依頼の中間イベントで、その地方の調査を少し増やす
-// 戻り値は、記録の文章に付け足す短い文（増えなければ空）
-function applyQuestEventRegionGains(quest, outcome) {
-  if (!quest || !quest.tags || !quest.tags.area) return "";
-
-  const area = quest.tags.area;
-  const gains = { road: outcome.points };
-
-  if (outcome.result === "success" || outcome.result === "great") {
-    gains.place = REGION_GAIN_EVENT_PLACE;
-  }
-
-  if (outcome.result === "great") {
-    if (quest.tags.target === "大型") gains.large = REGION_GAIN_EVENT_TARGET;
-    if (quest.tags.target === "竜") gains.dragon = REGION_GAIN_EVENT_TARGET;
-  }
-
-  const applied = addRegionInfo(area, gains);
-  const parts = formatRegionGainParts(area, gains, applied.placeName);
-
-  return parts ? area + "の調査が進んだ（" + parts + "）" : "";
-}
+// ===== 出どころ①：派遣調査（dispatch.js から呼ばれる）=====
+// 場所の調査度と、連動する情報度・街道・大型・竜は、
+// dispatch.js の runDispatch が addRegionInfo で直接加算する。
 
 // ===== 出どころ②：酒場での情報交換 =====
 // 冒険者ごとに1日1回まで（その日だけの記録。保存しない）。
@@ -691,7 +637,7 @@ function performInfoExchange(adventurer) {
 // 中身は performInfoExchange（朝の広場と共用）。
 // 情報交換はその日のその冒険者への対応1つぶんになる
 // （交換したら、好みの会話・能力の会話・雑談はできない。
-//   友好度は上がらない。依頼の斡旋は後のフェイズで別枠）。
+//   友好度は上がらない。派遣は後のフェイズで別枠）。
 function exchangeInfoWithAdventurer(index) {
   if (phase !== "tavern") return;
   if (index !== currentAdventurerIndex) return;

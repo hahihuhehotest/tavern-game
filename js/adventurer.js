@@ -735,11 +735,16 @@ function discoverPreference(adventurer, menu, evaluation) {
 // まだ判明しきっていない情報項目の一覧
 // （能力は段階2で正確な数字まで判明、性格は段階3で確定）
 function getAvailableFields(adventurer) {
-  return abilityFields.concat(personalityFields).filter(function (field) {
-    const maxStage =
-      field.key in adventurer.abilities ? ABILITY_KNOWLEDGE_MAX_STAGE : 3;
-    return knowledge[adventurer.id][field.key] < maxStage;
-  });
+  return abilityFields
+    .concat([expeditionStaminaField], personalityFields)
+    .filter(function (field) {
+      const maxStage =
+        field.key in adventurer.abilities ||
+        field.key === expeditionStaminaField.key
+          ? ABILITY_KNOWLEDGE_MAX_STAGE
+          : 3;
+      return knowledge[adventurer.id][field.key] < maxStage;
+    });
 }
 
 // 情報項目を amount 段階だけ進める
@@ -748,7 +753,8 @@ function getAvailableFields(adventurer) {
 // すでに判明しきっている項目は進めず、開示文も出さない（空文字を返す）。
 // 通常の呼び出し元は未判明の項目だけを候補にするので、これは安全網。
 function advanceField(adventurer, field, amount) {
-  const isAbility = field.key in adventurer.abilities;
+  const isStamina = field.key === expeditionStaminaField.key;
+  const isAbility = field.key in adventurer.abilities || isStamina;
   const maxStage = isAbility ? ABILITY_KNOWLEDGE_MAX_STAGE : 3;
   const before = knowledge[adventurer.id][field.key];
 
@@ -772,6 +778,24 @@ function advanceField(adventurer, field, amount) {
   }
 
   const value = getFieldValue(adventurer, field);
+
+  if (isStamina) {
+    if (after === 1) {
+      const tier = getExpeditionStaminaTier(value);
+      return (
+        field.label +
+        "は" +
+        tier.label +
+        "（" +
+        tier.min +
+        "〜" +
+        (tier.max >= 999 ? "" : tier.max) +
+        "）とわかった。"
+      );
+    }
+    return field.label + "の正確な値が " + value + " と判明した。";
+  }
+
   const display = getAbilityRevealDisplay(value, after);
 
   if (after === 1) {
@@ -802,12 +826,15 @@ function fillTalkTemplate(adventurer, template, valuePhrase) {
 // 好みの会話と同じ作り。2026-12-18）
 function buildAbilityTalkBlock(adventurer, field, before, after, summary, withOpener) {
   const tone = getPersonalityTone(adventurer);
-  const isAbility = field.key in adventurer.abilities;
+  const isStamina = field.key === expeditionStaminaField.key;
+  const isAbility = field.key in adventurer.abilities || isStamina;
 
   let answer = null;
 
   if (isAbility) {
-    const band = getAbilityTier(adventurer.abilities[field.key]).label;
+    const band = isStamina
+      ? getExpeditionStaminaTier(ensureExpeditionStamina(adventurer)).label
+      : getAbilityTier(adventurer.abilities[field.key]).label;
     const byBand = ABILITY_TALK_TEXTS[field.key][band];
     answer = pickRandom(byBand[tone] || byBand["穏やか"]);
   } else {

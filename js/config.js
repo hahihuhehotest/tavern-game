@@ -14,7 +14,7 @@ const GAME_VERSION = "0.32";
 //    飲み物利益は最低1Gの水準に縮小し、生成料理の利益は
 //    レア度ごとの幅でばらつくようになった。旧セーブ（2以下）の
 //    所持中の生成料理の利益は、読み込み時に÷4.5（四捨五入）で移行する
-const STATE_VERSION = 3;
+const STATE_VERSION = 4;
 
 // セーブデータの保存先
 const SAVE_STORAGE_KEY = "tavernGame_save_v1";
@@ -330,12 +330,12 @@ const DECORATION_PLACE_LABELS = { entrance: "玄関", interior: "店内", kitche
 //   softenBad        : ペアイベントが険悪になったとき value の確率で「普通」に緩和する
 //   pairExtraBonus   : ペアイベント良イベントの追加イベント発生率 +value（確率に加算）
 //   generalBonus     : 一般客 +value 人（宣伝倍率の前に加算し、最後にキャパで切る）
-//   abilityBoost     : 依頼の「解決判定」でのみ、指定能力 +value（受諾判定・表示には効かない）
+//   abilityBoost     : 派遣調査のチェックポイント判定でのみ、指定能力 +value（表示には効かない）
 //   evalBonus        : 料理と飲み物の好み評価の平均に +value
 //   talkExtra        : 好みの会話・能力の会話の判明 +value（上機嫌の追加分とは別枠で重なる）
 //   infoRegionBonus  : 指定した地方の情報交換の情報量 +value
 //   infoBonus        : 情報交換の情報量 +value
-//   questRewardBonus : 依頼報酬 +value（割合。解決時の支払いに乗算）
+//   questRewardBonus : 派遣調査の礼金 +value（割合。礼金に乗算。キーは旧名のまま）
 //   moodSave         : 料理・飲み物どちらも注文しなかった冒険者が value の確率で不機嫌にならない
 //                      （その日の機嫌判定で1回だけ抽選し、結果はその日中一貫させる）
 //   tagChanceBonus   : （調理場）料理生成時の特殊タグ付与率 +value ポイント
@@ -360,7 +360,7 @@ const DECORATION_TAG_CHANCE_CAP = 30;
 const SEASONING_FIXED_TAG_CHANCE_BONUS = 10;
 const SEASONING_FIXED_TAG_CHANCE_CAP = 40;
 
-// 冒険者の手土産：依頼の達成時（成功・大成功）、友好度×この割合の確率で
+// 冒険者の手土産：派遣調査の完了時、友好度×この割合の確率で
 // gift 区分の未所持品を1つもらえる【仮置き】
 const DECORATION_GIFT_CHANCE_PER_FRIENDSHIP = 0.0015; // 友好度100で15％
 const DECORATION_GIFT_CHANCE_MAX = 0.15; // 確率の上限【仮置き】
@@ -515,7 +515,7 @@ const GOSSIP_TOPIC_TEXTS = {
 const GOSSIP_ABILITY_TEXTS = {
   stamina: {
     high: "{n}は、なかなかへこたれないタフな奴だぜ。",
-    mid: "{n}の体力は、人並みってところだな。",
+    mid: "{n}の力は、人並みってところだな。",
     low: "{n}は、すぐに息が上がっちまうらしい。"
   },
   magic: {
@@ -532,6 +532,11 @@ const GOSSIP_ABILITY_TEXTS = {
     high: "{n}は、場数を踏んだ手練れだぜ。",
     mid: "{n}は、そこそこ経験を積んでるな。",
     low: "{n}は、まだまだこれからの奴だな。"
+  },
+  expeditionStamina: {
+    high: "{n}は、どこまでも歩いていけるタフな奴だぜ。",
+    mid: "{n}のスタミナは、人並みってところだな。",
+    low: "{n}は、長く歩くのが苦手らしいぜ。"
   }
 };
 
@@ -769,9 +774,9 @@ const INFO_EXCHANGE_TEXTS_BY_TONE = {
 // 判明が複数項目のときは最初の1項目だけに付ける
 const ABILITY_TALK_OPENERS = {
   stamina: {
-    "豪快": "{fp}の体力か？",
-    "冷静": "{fp}の体力ですか。",
-    "穏やか": "{fp}の体力を知りたい？"
+    "豪快": "{fp}の力か？",
+    "冷静": "{fp}の力ですか。",
+    "穏やか": "{fp}の力を知りたい？"
   },
   magic: {
     "豪快": "{fp}の観察眼か？",
@@ -797,6 +802,13 @@ const ABILITY_TALK_OPENERS = {
     "豪快": "{fp}の考え方か？",
     "冷静": "{fp}の考え方ですか。",
     "穏やか": "{fp}の考え方かい？"
+  },
+  // スタミナは能力とは別の派遣用パラメータ（2026-12-23 派遣調査）。
+  // 能力の会話で一緒に判明する
+  expeditionStamina: {
+    "豪快": "{fp}のスタミナか？",
+    "冷静": "{fp}のスタミナですか。",
+    "穏やか": "{fp}のスタミナを知りたい？"
   }
 };
 
@@ -805,29 +817,29 @@ const ABILITY_TALK_TEXTS = {
   stamina: {
     "高": {
       "豪快": [
-        "体力仕事なら{fp}に任せろ！荷物運びから大岩退けまで、どんと来いだ！",
+        "力仕事なら{fp}に任せろ！荷物運びから大岩退けまで、どんと来いだ！",
         "力仕事は{fp}の得意分野だ。疲れ知らずってやつだな！"
       ],
       "冷静": [
-        "体力には自信があります。長丁場の依頼でも、最後まで動けますよ",
-        "力仕事は得意な方です。体力の配分も考えて動いています"
+        "力には自信があります。重いものでも、どんと来いですよ",
+        "力仕事は得意な方です。力の配分も考えて動いています"
       ],
       "穏やか": [
         "体を使う仕事は得意だよ。重い荷物も、任せてくれていいからね",
-        "体力には自信があるんだ。長く歩くのも平気だよ"
+        "力には自信があるんだ。重い荷物も平気だよ"
       ]
     },
     "中": {
       "豪快": [
-        "体力はまあ普通だな。無茶しなきゃ十分動けるぜ",
+        "力はまあ普通だな。無茶しなきゃ十分動けるぜ",
         "力仕事はそこそこだ。得意ってほどじゃねえが、困りはしない"
       ],
       "冷静": [
-        "体力は平均的です。無理のない範囲なら問題ありません",
-        "体力仕事は可もなく不可もなく、といったところですね"
+        "力は平均的です。無理のない範囲なら問題ありません",
+        "力仕事は可もなく不可もなく、といったところですね"
       ],
       "穏やか": [
-        "体力は普通くらいかな。無理をしなければ大丈夫だよ",
+        "力は普通くらいかな。無理をしなければ大丈夫だよ",
         "力仕事はそこそこ。休み休みなら平気だよ"
       ]
     },
@@ -837,12 +849,56 @@ const ABILITY_TALK_TEXTS = {
         "力仕事は苦手だな…すぐ息が上がっちまう"
       ],
       "冷静": [
-        "体力には自信がありません。力仕事は、できれば避けたいですね",
+        "力には自信がありません。力仕事は、できれば避けたいですね",
         "体を使う仕事は苦手です。頭を使う方で役に立ちますよ"
       ],
       "穏やか": [
         "あまり体を使うのは得意じゃないけど…頑張るよ",
-        "体力はあんまりないんだ。重いものは少し苦手かな"
+        "力はあんまりないんだ。重いものは少し苦手かな"
+      ]
+    }
+  },
+  expeditionStamina: {
+    "高": {
+      "豪快": [
+        "歩き回るのは{fp}の得意分野だ！何日でも歩き続けられるぜ！",
+        "スタミナなら負けねえ。奥まで進んで帰ってくるさ！"
+      ],
+      "冷静": [
+        "長距離の移動には慣れています。かなり奥まで進めますよ",
+        "スタミナには自信があります。計画的に歩けば遠くまで行けます"
+      ],
+      "穏やか": [
+        "長く歩くのは平気だよ。遠くまで行って帰ってこられるからね",
+        "スタミナはある方なんだ。奥の方まで進めるよ"
+      ]
+    },
+    "中": {
+      "豪快": [
+        "スタミナはまあ普通だな。無理しなきゃそこそこ進めるぜ",
+        "歩くのはそこそこだ。休み休みなら奥まで行ける"
+      ],
+      "冷静": [
+        "スタミナは平均的です。無理のない範囲で進めますよ",
+        "長距離は可もなく不可もなくですね。配分を考えて歩きます"
+      ],
+      "穏やか": [
+        "スタミナは普通くらいかな。休みながらなら大丈夫だよ",
+        "歩くのはそこそこ。あまり無理はできないけどね"
+      ]
+    },
+    "低": {
+      "豪快": [
+        "長く歩くのは苦手だな…すぐへばっちまう",
+        "スタミナはあんまりねえな。近場なら任せな！"
+      ],
+      "冷静": [
+        "スタミナには自信がありません。長距離は避けたいですね",
+        "歩き続けるのは苦手です。近場の調査なら役に立てますよ"
+      ],
+      "穏やか": [
+        "長く歩くのは苦手なんだ…すぐ疲れちゃう",
+        "スタミナはあんまりないかな。近くの場所なら大丈夫だよ"
       ]
     }
   },
@@ -1255,11 +1311,15 @@ const DRINK_DIRECTION_TEXTS = {
 // key は冒険者データ（adventurers.json）の名前、label は画面に出す名前
 // （「洞察」の key は、データを変えなくて済むよう、以前のまま magic にしてある）
 const abilityFields = [
-  { key: "stamina", label: "体力" },
+  { key: "stamina", label: "力" },
   { key: "magic", label: "洞察" },
   { key: "speed", label: "速さ" },
   { key: "experience", label: "経験" }
 ];
+
+// スタミナは能力とは独立の派遣用パラメータ（2026-12-23 派遣調査）。
+// 能力の会話・噂話・情報表示では能力と同じ扱いで判明する
+const expeditionStaminaField = { key: "expeditionStamina", label: "スタミナ" };
 
 const personalityFields = [
   {
@@ -1428,218 +1488,126 @@ const PREF_CATEGORIES = {
 
 const PREF_CATEGORY_NAMES = ["dish", "drink"];
 
-// ===== 依頼の設定 =====
-// 計算式（ランク算出・報酬）は「酒場ゲーム8」で決まったもの。
-// まだ決まっていなかった数値（その日の依頼の件数、竜の出現条件など）は仮置きで、
-// あとから調整する前提。
+// ===== 派遣調査の設定（2026-12-23 抜本置き換え）=====
+// 旧・依頼システム（毎日提示・自動受注・傾向設定）は廃止し、
+// プレイヤーがその日の来店者に場所を指定して調査派遣を頼む形にした。
+// 設定上、開拓本部が調査活動に金を出し、斡旋した酒場には
+// 礼金（基礎報酬＋進んだ調査度に応じた額）が出る。プレイヤーは払わない。
+// 仕組みは dispatch.js。数値はどれも【仮置き】で、あとから調整する前提。
 
-// その日に提示される依頼の件数【仮置き】
-// 依頼の在庫管理は廃止し、毎日この件数が新しく届く（2026-12-17 ユーザー決定）。
-// 受け手がいなかった依頼は翌日に消え、新しい依頼に入れ替わる。
-const QUEST_DAILY_COUNT = 5;
-
-// 低ランクの依頼の保証【仮置き】
-// その日の依頼の中に、次のランクの依頼を最低1件ずつ混ぜる。
-// 届く依頼のランクが偏ると、ランクの低い冒険者が受けられる依頼が無くなるため。
-// ただし依頼傾向でランク指定・ランク下限が設定されているときは、
-// 指定を優先して保証は外す（2026-12-18 ユーザー決定）。
-const QUEST_GUARANTEED_RANKS = ["F", "G"];
-
-// ===== 依頼傾向の設定（2026-12-18 ユーザー決定）=====
-// プレイヤーは依頼の生成傾向だけを指定でき、受注は冒険者が自分で行う。
-// 設定は依頼状況画面で変更し、セーブ（state.questTendency）に保持する。
-// 傾向は「出やすくなる程度」で、望む依頼だけが出るようにはしない
-// （禁止できるのはランク下限の1つだけ）。
-// 装飾品で傾向をさらに寄せる余地は将来用（今回は未実装）。
-
-// 地域を指定したとき、その地域の依頼になる確率【仮置き】
-// （残りは解放済み地域から均等に選ぶので、指定地域の割合は半分強になる）
-const QUEST_TENDENCY_AREA_CHANCE = 0.5;
-
-// 種類を指定したとき、その種類の依頼になる確率【仮置き】
-// （残りは QUEST_CATEGORY_RATES の割合で選ぶ）
-const QUEST_TENDENCY_CATEGORY_CHANCE = 0.5;
-
-// ランクを指定したときの分布【仮置き】
-// 中心ランクが center、上下1ランクが adjacent ずつ
-// （例：E指定で D25／E50／F25）。上限・下限に当たる分は寄せる。
-const QUEST_TENDENCY_RANK_WEIGHTS = { center: 50, adjacent: 25 };
-
-// 保証用の依頼を作るときの、作り直しの上限回数【仮置き】
-const QUEST_GUARANTEED_RANK_RETRIES = 50;
-
-// 竜を対象にする依頼の出現条件は、評判ではなく「その地方の情報度」で
-// 縛ることにした（2026-12-05 のユーザー決定）。
-// QUEST_DRAGON_MIN_REPUTATION は旧仕様の名残として経緯を残すだけで、もう使わない。
-const QUEST_DRAGON_MIN_REPUTATION = 10;
-
-// 竜を対象にする依頼は、その地方の情報度がこれ以上でないと出現しない【仮置き】
-const DRAGON_QUEST_MIN_AREA_INFO = 50;
-
-// 届く依頼のランク上限【仮置き】
-// 上限は「評判による上限」と「その地方の開拓度による上限」の低い方で決まる。
-// 評判が高くても、その地域の調査が進んでいなければ危険な依頼は来ないし、
-// 地域の調査が進んでいても、評判が低い店に格の高い依頼は頼まれない。
-// 評判側のしきい値は2026-12-17に2倍へ引き上げ【仮置き】（開拓度側は据え置き）
-const QUEST_RANK_CAP_BY_REPUTATION = [
-  { min: 0, rank: "F" },
-  { min: 30, rank: "E" },
-  { min: 80, rank: "D" },
-  { min: 160, rank: "C" },
-  { min: 280, rank: "B" },
-  { min: 440, rank: "A" },
-  { min: 700, rank: "S" },
-];
-const QUEST_RANK_CAP_BY_DEVELOPMENT = [
-  { min: 0, rank: "F" },
-  { min: 10, rank: "E" },
-  { min: 25, rank: "D" },
-  { min: 40, rank: "C" },
-  { min: 60, rank: "B" },
-  { min: 80, rank: "A" },
-  { min: 95, rank: "S" },
-];
-
-// 上限を超えた依頼を作り直す回数の上限【仮置き】
-// 超えた分は捨てて作り直し、上限まで繰り返しても上限以下にならなければ
-// 安全な低ランク依頼（ランクF）で代える。
-const QUEST_RANK_CAP_RETRIES = 50;
-
-// 依頼の分類と出現割合（rate の合計が 100 になるようにする）
-const QUEST_CATEGORY_RATES = [
-  { category: "討伐", rate: 20 },
-  { category: "採取", rate: 30 },
-  { category: "調査", rate: 30 },
-  { category: "研究", rate: 20 }
-];
-
-// 依頼人の補正（報酬計算の α に加える値）
-const QUEST_CLIENT_BONUS = {
-  "村人": 0,
-  "村長": 5,
-  "有力者": 5,
-  "商人": 10,
-  "大商人": 15,
-  "領主": 20,
-  "国": 20
+// スタミナ（派遣で消費する独立パラメータ。能力「力」とは別物）
+// 生成時にランクごとの範囲でランダムに決まる【仮置き】
+const DISPATCH_STAMINA_BY_RANK = {
+  S: [115, 140],
+  A: [105, 140],
+  B: [95, 140],
+  C: [85, 125],
+  D: [75, 115],
+  E: [70, 105],
+  F: [65, 95],
+  G: [60, 90]
 };
 
-// 依頼ランクの係数（報酬計算に使う）
-const QUEST_RANK_COEFFICIENTS = {
-  G: 1,
-  F: 2,
-  E: 3,
-  D: 4,
-  C: 5,
-  B: 6,
-  A: 7,
-  S: 8
-};
-
-// ===== 依頼の紹介・受諾判定の設定（「⑭ 依頼の紹介・受諾判定」）=====
-// 受諾ラインと判定の配点は「⑭」で決まったもの。
-// Notion で決まっていなかった数値（能力値→ランクの換算、調査度の段階分け）は
-// 仮置きで、あとから調整する前提。
-
-// 冒険者の能力値（1〜10）を、能力ランク（S〜G）に直す目安【仮置き】
-// 冒険者データの能力値は 1〜8（多くは 2〜7）に集まっているので、
-// 7 を C、6 を D とし、上は B・A・S、下は E・F・G に振る。
-// min 以上の値なら、その行のランクになる（上から順に見る）
-const ABILITY_RANK_THRESHOLDS = [
-  { min: 10, rank: "S" },
-  { min: 9, rank: "A" },
-  { min: 8, rank: "B" },
-  { min: 7, rank: "C" },
-  { min: 6, rank: "D" },
-  { min: 5, rank: "E" },
-  { min: 4, rank: "F" },
-  { min: 1, rank: "G" }
+// スタミナの判明段階（低／中／高）の境界【仮置き】
+// 能力の会話で段階1はこの帯、段階2で正確な数字が判明する
+const DISPATCH_STAMINA_TIERS = [
+  { label: "低", min: 0, max: 85 },
+  { label: "中", min: 86, max: 115 },
+  { label: "高", min: 116, max: 999 }
 ];
 
-// 依頼の行き先の調査度（0〜100）を、受諾判定で使う4段階に分ける境目【仮置き】
-// 高：high 以上／普通：normal 以上／低：low 以上／無：それ未満（= 0）
-// （報酬計算では調査度を 0〜10 に直して使うが、受諾判定ではこの4段階で見る）
-const QUEST_SURVEY_BANDS = { high: 70, normal: 40, low: 1 };
+// 場所の調査度は25％ごとの4区画で進む
+const DISPATCH_SEGMENT_SIZE = 25;
 
-// 受注は自動化した（2026-12-18 ユーザー決定）：
-// 依頼斡旋フェイズで来客が順番に、受諾ポイントが最も高い依頼を自分で受ける。
-// プレイヤーが依頼を指定する紹介は廃止した。
+// 区画1つ（25％）を進むのに必要なスタミナ【仮置き】
+// 未踏の区画は重く、調査済みの区画の通過は軽い。
+// 何度も派遣して序盤の調査度が上がるほど、奥まで進めるようになる
+const DISPATCH_STAMINA_COST_NEW_SEGMENT = 60;
+const DISPATCH_STAMINA_COST_KNOWN_SEGMENT = 15;
 
-// 受諾ライン（その日の機嫌ごと）。合計ポイントがこれ以上なら受ける
-// good：ご機嫌（料理と飲み物の両方が好物）／normal：普通／bad：不機嫌（両方とも注文せず）
-const QUEST_ACCEPTANCE_LINES = { good: 3, normal: 4, bad: 5 };
-
-// ===== 依頼の進行（冒険）の設定 =====
-// 進行の流れ自体（期間、中間イベントは偶数ターン・最大3回、最終ターンの結果判定、
-// 未達成時は道中評価ぶんだけ支払う）は「⑬ 依頼の進行」で決まったもの。
-// 成功率の計算式そのものは Notion に無かったので、以下の成功率まわりは【仮置き】で、
-// あとから調整する前提。
-
-// 中間イベントが、判定のあるターンに発生する確率【仮置き】
-const QUEST_EVENT_CHANCE = 0.5;
-
-// 中間イベントの上限回数（1つの依頼につき）
-const QUEST_EVENT_MAX = 3;
-
-// 地域限定イベント（data/region-events.json）の抽選の重み【仮置き】
-// 中間イベントが発生したとき、通常イベント（重み NORMAL）に対して、
-// 条件を満たした限定イベント1件ごとに重み EVENT で抽選する。
-// 限定1件なら 10/(1+10) ≒ 91％で限定イベントになる（通常の10倍の重み）。
-// 確実にはしない（運が悪いと遭遇できないことがあり、商会④の救済に意味が残る）
-const REGION_EVENT_NORMAL_WEIGHT = 1;
-const REGION_EVENT_WEIGHT = 10;
-
-// 商会④「重要な情報を買う」の既定価格【仮置き】（G）
-// イベントマスターに price がある場合はそちらを使う
-const REGION_EVENT_DEFAULT_PRICE = 1000;
-
-// 中間イベントの結果と、そのときの道中評価（情報値も同じだけ増える）
-// rate は割合（合計が 100 になるようにする）
-const QUEST_EVENT_OUTCOMES = [
-  { result: "great", label: "大成功", points: 2, rate: 20 },
-  { result: "success", label: "成功", points: 1, rate: 50 },
-  { result: "none", label: "成果なし", points: 0, rate: 30 }
+// チェックポイント（区画の境目の固定イベント）
+// 場所ごとに1〜2個、境目（25／50／75％）に置かれる。種類と判定能力は
+// 場所ごとに決定的に決まる（dispatch.js）。突破したら次回以降は素通り。
+// 判定は「能力値＋装飾品補正＋乱数（-2〜+2）」が難易度以上で突破【仮置き】
+const DISPATCH_CHECKPOINT_TYPES = [
+  { kind: "pack", label: "群れとの遭遇", ability: "stamina" },
+  { kind: "terrain", label: "困難な地形", ability: "speed" },
+  { kind: "mystery", label: "謎の仕掛け", ability: "magic" },
+  { kind: "large", label: "大型との遭遇", ability: "stamina", experienceBonus: true }
 ];
 
-// 最終結果の成功率（％）【仮置き】
-//   基本値 ＋（冒険者ランクが依頼ランクより上の段数 × PER_RANK_STEP）
-//         ＋（推奨能力と1段差以内だった項目数 × PER_ABILITY_MATCH）
-// を、MIN〜MAX の範囲に収める
-const QUEST_SUCCESS_BASE_CHANCE = 60;
-const QUEST_SUCCESS_PER_RANK_STEP = 10;
-const QUEST_SUCCESS_PER_ABILITY_MATCH = 5;
-const QUEST_SUCCESS_MIN_CHANCE = 5;
-const QUEST_SUCCESS_MAX_CHANCE = 95;
+// チェックポイントの難易度の基準（境目の深さごと）【仮置き】
+// 実際の難易度は基準＋場所ごとの0〜2の上乗せ
+const DISPATCH_CHECKPOINT_DIFFICULTY_BY_BOUNDARY = { 25: 4, 50: 6, 75: 8 };
 
-// 大成功になるのは、成功判定の乱数が「成功率 × この割合」未満のとき【仮置き】
-const QUEST_GREAT_CHANCE_RATIO = 0.25;
+// 大型との遭遇で、経験が判定に加わる割合【仮置き】
+// 経験値÷この値（切り捨て）が判定に加算される
+const DISPATCH_CHECKPOINT_EXPERIENCE_DIVISOR = 3;
 
-// 道中評価型の依頼は、成功したうえで道中評価がこれ以上なら大成功に格上げする【仮置き】
-const QUEST_ROAD_GREAT_THRESHOLD = 4;
+// 道中のランダムイベント【仮置き】
+// 区画の境目を越えるたびに、この確率で1つ発生する（1派遣あたり上限あり）
+const DISPATCH_EVENT_CHANCE = 0.4;
+const DISPATCH_EVENT_MAX_PER_DISPATCH = 3;
 
-// 道中評価 1 点あたりの追加報酬（G）。Notion でも「仮に1点=100G」とされていた値
-const QUEST_ROAD_POINT_GOLD = 100;
+// 道中イベントの内容と割合（rate の合計が100になるようにする）【仮置き】
+// stamina：スタミナ増減／survey：調査度の追加進行
+const DISPATCH_EVENT_OUTCOMES = [
+  { kind: "spring", label: "清らかな泉で休めた", stamina: 20, rate: 25 },
+  { kind: "shortcut", label: "近道を見つけた", survey: 5, rate: 20 },
+  { kind: "weather", label: "悪天候に足止めされた", stamina: -15, rate: 25 },
+  { kind: "detour", label: "道に迷って時間を取られた", stamina: -10, rate: 15 },
+  { kind: "scenery", label: "珍しい景色を見た", stamina: 5, rate: 15 }
+];
 
-// 冒険者ランクの上昇：今のランクと同じランクの依頼を、この回数成功すると1段上がる
-// （「冒険者」の決定事項。ランクダウンはなし）
-const QUEST_RANK_UP_SUCCESSES = 3;
+// 地域限定の品（食材・調味料・飲み物原料）の獲得【仮置き】
+// 発生条件（調査度○％以上など）を満たした状態でその場所を探索すると、
+// この確率で1つ入手できる。どうしても出ない場合の救済は商会④
+const DISPATCH_ITEM_EVENT_CHANCE = 0.35;
 
-// クエスト達成で上がる店の評判（依頼ランクごと）【仮置き】
-// 成功でこの値、大成功で QUEST_GREAT_REPUTATION_MULTIPLIER 倍（端数切り上げ）。
-// 未達成では評判は変わらない
-const QUEST_REPUTATION_BY_RANK = {
-  G: 1,
-  F: 2,
-  E: 3,
-  D: 4,
-  C: 5,
-  B: 6,
-  A: 7,
-  S: 8
+// 礼金（開拓本部から酒場へ）【仮置き】
+// 基礎報酬＋新規に進んだ調査度1％あたりの額。
+// 装飾品 questRewardBonus が割合で乗る
+const DISPATCH_REWARD_BASE = 100;
+const DISPATCH_REWARD_PER_SURVEY = 5;
+
+// 評判の上昇【仮置き】
+// 区画到達（25／50／75／100％）ごとに SEGMENT、場所踏破（100％到達）で
+// 追加で COMPLETE、チェックポイント初突破で CHECKPOINT
+const DISPATCH_REPUTATION_SEGMENT = 1;
+const DISPATCH_REPUTATION_COMPLETE = 2;
+const DISPATCH_REPUTATION_CHECKPOINT = 1;
+
+// 場所調査の進行に連動して進む、地域の情報度・街道の係数【仮置き】
+// 新規に進んだ調査度×係数（切り上げ）だけ加わる。
+// 隣接地方の解放（開拓度50％）が場所平均83％を要求しないための連動
+const DISPATCH_REGION_INFO_RATE = 0.2;
+const DISPATCH_REGION_ROAD_RATE = 0.15;
+
+// 大型・竜の調査度の進み【仮置き】
+// 大型との遭遇チェックポイント突破で LARGE、場所踏破で DRAGON が加わる
+const DISPATCH_LARGE_SURVEY_GAIN = 25;
+const DISPATCH_DRAGON_SURVEY_GAIN = 5;
+
+// 派遣した冒険者が来店しない期間（ターン）【仮置き】
+// 到達した調査度が深いほど長くなる（境目未満／50％以上／踏破）
+const DISPATCH_ABSENCE_TURNS = { shallow: 2, deep: 3, complete: 4 };
+const DISPATCH_ABSENCE_DEEP_SURVEY = 50;
+
+// ランクアップ：獲得した調査度の加算式【仮置き】
+// 今のランクから次のランクへ上がるのに必要な、そのランクで稼いだ
+// 新規調査度の累計。余りは次のランクへ持ち越す
+const DISPATCH_RANK_UP_SURVEY = {
+  G: 60,
+  F: 90,
+  E: 130,
+  D: 180,
+  C: 240,
+  B: 320,
+  A: 420
 };
 
-// 大成功時の評判上昇の倍率【仮置き】（端数は切り上げ）
-const QUEST_GREAT_REPUTATION_MULTIPLIER = 1.5;
+// 派遣の記録（調査状況ビューの「派遣の記録」タブ）の保持件数
+const DISPATCH_HISTORY_MAX = 20;
 
 // ===== 料理のレア度と特殊タグの設定 =====
 
@@ -1679,7 +1647,7 @@ const SPECIAL_TAGS = [
 ];
 
 // ===== 店主への依頼の設定 =====
-// 斡旋する依頼（quests.js）とは別枠で、店主（プレイヤー）に
+// 派遣調査とは別枠で、店主（プレイヤー）に
 // 「〇〇という料理を作ってほしい」と頼まれる依頼。仕組みは requests.js。
 // 毎ターン、所持している高レアの食材・調味料の中からランダムに1つ選んで、
 // 「その品を使った料理」を求める依頼が確率で届く（新しい食材を使う動機づけ）。
@@ -1873,7 +1841,7 @@ const DAILY_REPUTATION_ORDER_RATIO = 1.5;
 const PAIR_ADDITIONAL_CHANCE_PER_POINT = 0.25;
 
 // 追加イベントの金額【仮置き】
-//   体力の一致（腕自慢大会）：一般客も巻き込んで、この金額が直接入る
+//   力の一致（腕自慢大会）：一般客も巻き込んで、この金額が直接入る
 //   料理・飲み物の好みの一致（大盤振る舞い）：奢ってもらって、この金額が入る
 //   物を壊されたときの損害：この金額を失う（所持金がこれ未満なら、所持金まで）
 const PAIR_STAMINA_EVENT_GOLD = 100;
@@ -1886,7 +1854,7 @@ const PAIR_BREAKAGE_GOLD = 100;
 
 // ===== 店主と冒険者の友好度の設定 =====
 // 友好度は、店主（プレイヤー）と冒険者それぞれの間の関係を表す数（0〜100）。
-// 料理・飲み物が好物だったとき、会話したとき、依頼を成功させたときに上がる。
+// 料理・飲み物が好物だったとき、雑談したとき、派遣調査を終えたときに上がる。
 // 下がることはない。
 // もう1つの軸「好みの判明率」（その冒険者の好みがどれだけ判明しているか、
 // 0〜100％）との平均が「関係性」で、情報交換のボーナスに使う
@@ -1906,9 +1874,10 @@ const FRIENDSHIP_GAIN_DRINK_FAVORITE = 3;
 // （料理・飲み物が好物だった分と、雑談の分だけ。2026-12-17 ユーザー決定）
 const FRIENDSHIP_GAIN_CHAT = 3;
 
-// 斡旋した依頼の結果ごとの上昇【仮置き】（未達成では上がらない）
-const FRIENDSHIP_GAIN_QUEST_SUCCESS = 5;
-const FRIENDSHIP_GAIN_QUEST_GREAT = 8;
+// 派遣調査の完了ごとの上昇【仮置き】
+// 踏破・チェックポイント突破があった派遣は追加で上がる
+const FRIENDSHIP_GAIN_DISPATCH = 5;
+const FRIENDSHIP_GAIN_DISPATCH_BONUS = 2;
 
 // 冒険者同士の良イベントで、店主との友好度が上がるときの上昇【仮置き】
 const PAIR_FRIENDSHIP_GAIN = 2;
@@ -1930,26 +1899,6 @@ const PAIR_FRIENDSHIP_GAIN = 2;
 // 解放の判定は regions.js の isAreaUnlocked が、進み具合から導出する。
 const REGION_START_AREA = "南東";
 const REGION_UNLOCK_DEVELOPMENT_RATE = 50;
-
-// 依頼の解決で、その地方に得られる情報・調査【仮置き】
-// （場所は、その地方の探索できる場所のうちランダムな1つに加わる）
-const REGION_GAIN_QUEST_GREAT = { info: 3, road: 4, place: 6 };
-const REGION_GAIN_QUEST_SUCCESS = { info: 2, road: 3, place: 4 };
-const REGION_GAIN_QUEST_FAILED = { info: 1, road: 1, place: 2 };
-
-// 対象が大型モンスター／竜の依頼で、対象ぶんに得られる調査【仮置き】
-// 成功・大成功のとき／未達成のとき
-const REGION_GAIN_TARGET_SUCCESS = 5;
-const REGION_GAIN_TARGET_FAILED = 2;
-
-// 「調査」分類の依頼は、情報度が追加で得られる【仮置き】
-const REGION_GAIN_SURVEY_INFO_BONUS = 2;
-
-// 依頼の中間イベントで、その地方に得られる調査【仮置き】
-// 街道は中間イベントの道中評価（成果なし0／成功1／大成功2）と同じだけ。
-// 場所は成功・大成功のときだけ。対象（大型・竜）は大成功のときだけ。
-const REGION_GAIN_EVENT_PLACE = 1;
-const REGION_GAIN_EVENT_TARGET = 1;
 
 // 酒場での「情報を交換する」で得られる情報の基本量【仮置き】
 // 冒険者の今のランク（ランクアップ後を含む）で決まる。
