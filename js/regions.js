@@ -4,7 +4,10 @@
 // 地方（3×3 の9地方）ごとに、次の値を 0〜100 で持つ（state.regionProgress）：
 //   info  ：情報度（その地方全体の理解度）
 //   road  ：調査度（街道）
-//   places：調査度（場所ごと。data/regions.json の場所の並びと同じ順）
+//   places：調査度合計（場所ごと。data/regions.json の場所の並びと同じ順）
+//   placeAreas：場所ごとの4エリア（A〜D）の調査度（各0〜25）。
+//     places[i] は placeAreas[i] の合計と常に一致させる（合計で判定する
+//     場所解放条件・地域イベント条件・商会条件・開拓度は従来どおり）
 //   large ：調査度（大型モンスター）
 //   dragon：調査度（竜）
 // 開拓度 ＝（info ＋ road ＋ places の合計 ＋ large ＋ dragon）÷（要素数 × 100）× 100％
@@ -109,14 +112,95 @@ function clampRegionValue(value) {
   return Math.min(100, Math.max(0, Math.floor(value)));
 }
 
+// エリア調査度1つを、0〜25 の整数に収める（数字でなければ 0）
+function clampPlaceAreaValue(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.min(
+    DISPATCH_SEGMENT_SIZE,
+    Math.max(0, Math.floor(value)),
+  );
+}
+
+// 場所の調査度合計を、Aから順に25ずつ配分してエリア調査度にする
+// （旧セーブ移行用。例：合計40 → A25・B15・C0・D0）
+function distributePlaceSurveyToAreas(total) {
+  let remaining = clampRegionValue(total);
+  const areas = [];
+  for (let i = 0; i < DISPATCH_AREA_COUNT; i++) {
+    const value = Math.min(DISPATCH_SEGMENT_SIZE, remaining);
+    areas.push(value);
+    remaining -= value;
+  }
+  return areas;
+}
+
+// 保存データのエリア調査度を整える。
+// 配列として保存されていればそれを正とし、無ければ合計から配分する
+// （旧セーブ移行。合計と食い違う場合はエリア側を優先する）
+function normalizePlaceAreas(savedAreas, total) {
+  if (!Array.isArray(savedAreas)) {
+    return distributePlaceSurveyToAreas(total);
+  }
+  const areas = [];
+  for (let i = 0; i < DISPATCH_AREA_COUNT; i++) {
+    areas.push(clampPlaceAreaValue(savedAreas[i]));
+  }
+  return areas;
+}
+
+// エリア調査度の合計（場所の調査度合計）
+function sumPlaceAreas(areas) {
+  return (areas || []).reduce(function (total, value) {
+    return total + clampPlaceAreaValue(value);
+  }, 0);
+}
+
+// エリア別の進み具合の表示（例："A5・B1・C0・D0"）
+function formatPlaceAreaSurveys(areas) {
+  const normalized = normalizePlaceAreas(areas, 0);
+  return normalized
+    .map(function (value, index) {
+      return DISPATCH_AREA_LABELS[index] + value;
+    })
+    .join("・");
+}
+
+// 地方1つぶんの進み具合に placeAreas が無ければ補い、
+// places（合計）をエリア合計に合わせる
+function ensurePlaceAreas(progress, area) {
+  const placeCount = getRegionPlaceCount(area);
+  if (!Array.isArray(progress.places)) progress.places = [];
+  if (!Array.isArray(progress.placeAreas)) progress.placeAreas = [];
+
+  for (let i = 0; i < placeCount; i++) {
+    progress.placeAreas[i] = normalizePlaceAreas(
+      progress.placeAreas[i],
+      progress.places[i],
+    );
+    progress.places[i] = sumPlaceAreas(progress.placeAreas[i]);
+  }
+  progress.places.length = placeCount;
+  progress.placeAreas.length = placeCount;
+  return progress;
+}
+
 // 地方1つぶんの、最初の進み具合を作る
 function createDefaultRegionProgress(area) {
   const places = [];
+  const placeAreas = [];
   for (let i = 0; i < getRegionPlaceCount(area); i++) {
     places.push(0);
+    placeAreas.push([0, 0, 0, 0]);
   }
 
-  return { info: 0, road: 0, places: places, large: 0, dragon: 0 };
+  return {
+    info: 0,
+    road: 0,
+    places: places,
+    placeAreas: placeAreas,
+    large: 0,
+    dragon: 0,
+  };
 }
 
 // 全地方ぶんの、最初の進み具合を作る
@@ -151,6 +235,19 @@ function normalizeRegionProgress(raw) {
           progress.places[i] = clampRegionValue(saved.places[i]);
         }
       }
+
+      // エリア調査度（旧セーブに無ければ合計をAから順に配分する移行。
+      // 保存されていればエリア側を正として合計を合わせ直す）
+      const savedAreas = Array.isArray(saved.placeAreas)
+        ? saved.placeAreas
+        : [];
+      for (let i = 0; i < progress.places.length; i++) {
+        progress.placeAreas[i] = normalizePlaceAreas(
+          savedAreas[i],
+          progress.places[i],
+        );
+        progress.places[i] = sumPlaceAreas(progress.placeAreas[i]);
+      }
     }
 
     result[area] = progress;
@@ -173,12 +270,16 @@ function getRegionProgress(area) {
     state.regionProgress[area] = createDefaultRegionProgress(area);
   }
 
-  return state.regionProgress[area];
+  return ensurePlaceAreas(state.regionProgress[area], area);
 }
 
 // その地方の情報・調査を増やす
-// gains：{ info, road, place, placeIndex, large, dragon }（無い項目は 0）
-// place は、placeIndex の指定があればその場所に、無ければ
+// gains：{ info, road, place, placeAreas, placeIndex, large, dragon }
+// （無い項目は 0）
+// placeAreas は派遣調査用で、エリアごとの増加分 [A, B, C, D] を
+// そのまま加える。place は合計への加算（情報交換・朝の行動用）で、
+// Aから順に空きへ配分する。どちらも合計 places を合わせ直す。
+// place / placeAreas は、placeIndex の指定があればその場所に、無ければ
 // 「探索できる場所のうちランダムな1つ」に加わる
 // （まだ見つかっていない場所には加わらない）
 // 戻り値：{ placeIndex, placeName }（place を加えた場所。加えなければ placeIndex は -1）
@@ -193,7 +294,7 @@ function addRegionInfo(area, gains) {
   progress.large = clampRegionValue(progress.large + (gains.large || 0));
   progress.dragon = clampRegionValue(progress.dragon + (gains.dragon || 0));
 
-  if (gains.place) {
+  if (gains.place || Array.isArray(gains.placeAreas)) {
     const unlockedIndexes = getUnlockedPlaceIndexes(area);
 
     if (unlockedIndexes.length > 0) {
@@ -202,9 +303,29 @@ function addRegionInfo(area, gains) {
         unlockedIndexes.includes(gains.placeIndex)
           ? gains.placeIndex
           : pickRandom(unlockedIndexes);
-      progress.places[placeIndex] = clampRegionValue(
-        progress.places[placeIndex] + gains.place,
-      );
+      const areas = progress.placeAreas[placeIndex];
+
+      if (Array.isArray(gains.placeAreas)) {
+        // 派遣調査：エリアごとの増加分をそのまま加える（各25で頭打ち）
+        for (let i = 0; i < DISPATCH_AREA_COUNT; i++) {
+          const gain = gains.placeAreas[i];
+          if (typeof gain === "number" && gain > 0) {
+            areas[i] = clampPlaceAreaValue(areas[i] + gain);
+          }
+        }
+      } else {
+        // 合計への加算（情報交換など）：Aから順に空きへ配分する
+        let remaining = Math.max(0, Math.floor(gains.place));
+        for (let i = 0; i < DISPATCH_AREA_COUNT && remaining > 0; i++) {
+          const gain = Math.min(
+            DISPATCH_SEGMENT_SIZE - areas[i],
+            remaining,
+          );
+          areas[i] += gain;
+          remaining -= gain;
+        }
+      }
+      progress.places[placeIndex] = sumPlaceAreas(areas);
       result.placeIndex = placeIndex;
       result.placeName = getRegionPlaceName(area, placeIndex);
     }
@@ -306,11 +427,18 @@ function snapshotRegionProgress(progressMap, area) {
   const places = [];
   const placeCount = getRegionPlaceCount(area);
   for (let i = 0; i < placeCount; i++) {
-    places.push(
-      Array.isArray(saved.places) && typeof saved.places[i] === "number"
-        ? saved.places[i]
-        : 0,
-    );
+    // 合計が保存されていればそれ、無ければエリア調査度の合計
+    // （エリア側だけあるデータでも解放判定がずれないように）
+    if (Array.isArray(saved.places) && typeof saved.places[i] === "number") {
+      places.push(saved.places[i]);
+    } else if (
+      Array.isArray(saved.placeAreas) &&
+      Array.isArray(saved.placeAreas[i])
+    ) {
+      places.push(sumPlaceAreas(saved.placeAreas[i]));
+    } else {
+      places.push(0);
+    }
   }
 
   return {
@@ -819,7 +947,14 @@ function renderRegionInfo(container) {
     const placesText = progress.places
       .map(function (value, placeIndex) {
         if (!isPlaceUnlocked(area, placeIndex)) return "未発見";
-        return getRegionPlaceName(area, placeIndex) + "：" + value;
+        return (
+          getRegionPlaceName(area, placeIndex) +
+          "：" +
+          value +
+          "（" +
+          formatPlaceAreaSurveys(progress.placeAreas[placeIndex]) +
+          "）"
+        );
       })
       .join("、");
 

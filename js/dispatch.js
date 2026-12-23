@@ -16,17 +16,24 @@
 //   翌朝、朝の行動の前に「派遣の報告」ステップで表示・反映する
 //   （礼金・評判・調査度・獲得物・ランクアップはその時点で加算。
 //     リロードしても結果は変わらない）。
-//   派遣した冒険者は1〜3ターン来店しない（到達区画の深さ連動【仮置き】）。
+//   派遣した冒険者は1〜3ターン来店しない（到達した深さ連動【仮置き】）。
 //
-// 調査の進み方：
-//   場所の調査度は25％ごとの4区画。未踏区画の踏破にはスタミナ60、
-//   調査済み区画の通過には15かかる【仮置き】。区画の途中でも
-//   進んだ分だけ調査度が加算される。撤退ラインは行動志向×判断志向で
+// 調査の進み方（2026-12-24、4エリア制に変更）：
+//   場所は4つのエリア（A〜D）に分かれ、各エリアに調査度0〜25がある。
+//   場所の調査度合計（0〜100）は4エリアの合計で、場所解放条件・
+//   地域イベント条件・開拓度・礼金・評判マイルストーンは合計で判定する。
+//   エリア通過のスタミナ消費は、そのエリアの調査度で決まる
+//   （調査度0で60、25で下限15、間は比例【仮置き】）。
+//   1回の派遣でエリアを通過すると、そのエリアの調査度が+5進む
+//   （5回通過で完全調査、6回目から下限コスト）。途中で撤退した
+//   エリアは、進んだ割合に応じて+5未満だけ進む。1回でAが
+//   完全調査にはならない。撤退ラインは行動志向×判断志向で
 //   決まり（普通×普通30％、勇敢・直感は各-10％、慎重・熟考は各+10％で
 //   10〜50％【仮置き】）、残りがそこまで減ったら撤退して帰還する。
 //   スタミナ0で帰還すると休養が長引く。
-//   区画の境目にはチェックポイント（固定イベント）があり、
-//   判定に失敗するとそこで帰還する。突破したら次回以降は素通り。
+//   エリアの境目にはチェックポイント（固定イベント）があり、
+//   境界に到達した派遣で判定し、失敗するとそこで帰還する。
+//   突破したら次回以降は素通り。
 //   道中イベントでスタミナ増減・調査度追加・地域限定の品の獲得がある。
 //
 // スタミナは能力「力」とは独立のパラメータ。
@@ -324,57 +331,59 @@ function getExpeditionStaminaDisplay(adventurer) {
   return getExpeditionStaminaTier(max).label;
 }
 
-// 残りスタミナでその場所をどこまで進めるかの見込み（調査度の到達目安）
+// エリア1つを通過するスタミナ消費【仮置き】
+// そのエリアの調査度0で60、25（完全調査）で下限15、間は比例する
+// （調査度5→51、10→42、15→33、20→24）
+function getDispatchAreaPassCost(areaSurvey) {
+  const rate =
+    clampPlaceAreaValue(areaSurvey) / DISPATCH_SEGMENT_SIZE;
+  return (
+    DISPATCH_STAMINA_COST_AREA_MAX -
+    (DISPATCH_STAMINA_COST_AREA_MAX - DISPATCH_STAMINA_COST_AREA_MIN) *
+      rate
+  );
+}
+
+// 途中で撤退したエリアの調査度の進み【仮置き】
+// 進んだ割合（通過コストに対する使ったスタミナの割合）に応じて、
+// 通過時の+5未満だけ進む（四捨五入。各エリア25で頭打ち）
+function getDispatchPartialAreaGain(areaSurvey, fraction) {
+  const gain = Math.round(
+    DISPATCH_AREA_SURVEY_GAIN_PER_PASS *
+      Math.min(1, Math.max(0, fraction)),
+  );
+  return Math.min(
+    DISPATCH_SEGMENT_SIZE - clampPlaceAreaValue(areaSurvey),
+    gain,
+  );
+}
+
+// 残りスタミナでその場所の調査度合計がどこまで進むかの見込み
 // チェックポイント判定と道中イベントは含めない、素の進行だけの計算。
-// initialSurvey は現在の調査度（報告待ちの分を含む見込み値でもよい）
+// initialAreas は現在のエリア調査度 [A, B, C, D]
+// （報告待ちの分を含む見込み値でもよい。合計の数字でも受け付ける）
 // retreatStamina は撤退ラインで、使えるのは残りからそれを引いた分だけ
-function estimateDispatchReachSurvey(stamina, initialSurvey, retreatStamina) {
-  let survey = 0;
+function estimateDispatchReachSurvey(stamina, initialAreas, retreatStamina) {
+  const areas = Array.isArray(initialAreas)
+    ? normalizePlaceAreas(initialAreas, 0)
+    : distributePlaceSurveyToAreas(initialAreas || 0);
   let remaining = Math.max(0, stamina - (retreatStamina || 0));
 
-  while (survey < 100 && remaining > 0) {
-    const nextBoundary = Math.min(
-      100,
-      (Math.floor(survey / DISPATCH_SEGMENT_SIZE) + 1) *
-        DISPATCH_SEGMENT_SIZE,
-    );
-    const knownPart = Math.max(
-      0,
-      Math.min(nextBoundary, initialSurvey) - survey,
-    );
-    const newPart = nextBoundary - survey - knownPart;
-    const cost =
-      (knownPart * DISPATCH_STAMINA_COST_KNOWN_SEGMENT +
-        newPart * DISPATCH_STAMINA_COST_NEW_SEGMENT) /
-      DISPATCH_SEGMENT_SIZE;
-
+  for (let i = 0; i < DISPATCH_AREA_COUNT && remaining > 0; i++) {
+    const cost = getDispatchAreaPassCost(areas[i]);
     if (remaining < cost) {
-      // 境目までは届かない。残りで進める分だけ進む
-      let left = remaining;
-      if (knownPart > 0) {
-        const advance = Math.min(
-          knownPart,
-          (left * DISPATCH_SEGMENT_SIZE) /
-            DISPATCH_STAMINA_COST_KNOWN_SEGMENT,
-        );
-        survey += advance;
-        left -=
-          (advance * DISPATCH_STAMINA_COST_KNOWN_SEGMENT) /
-          DISPATCH_SEGMENT_SIZE;
-      }
-      if (left > 0 && survey >= initialSurvey) {
-        survey +=
-          (left * DISPATCH_SEGMENT_SIZE) /
-          DISPATCH_STAMINA_COST_NEW_SEGMENT;
-      }
+      // 途中で撤退するエリアは、進んだ割合ぶんだけ進む
+      areas[i] += getDispatchPartialAreaGain(areas[i], remaining / cost);
       break;
     }
-
     remaining -= cost;
-    survey = nextBoundary;
+    areas[i] = Math.min(
+      DISPATCH_SEGMENT_SIZE,
+      areas[i] + DISPATCH_AREA_SURVEY_GAIN_PER_PASS,
+    );
   }
 
-  return Math.min(100, Math.floor(survey));
+  return sumPlaceAreas(areas);
 }
 
 // ===== 機嫌・不在 =====
@@ -442,16 +451,44 @@ function getPendingDispatchReports() {
   return state.pendingDispatchReports;
 }
 
-// 報告待ちの分まで含めた、その場所の調査度の見込み値
+// 報告待ちの分まで含めた、その場所のエリア調査度の見込み値
 // （同じ夜に複数人を同じ場所へ派遣しても、進行が二重にならないように）
-function getProjectedPlaceSurvey(area, placeIndex) {
-  let survey = getRegionProgress(area).places[placeIndex] || 0;
+function getProjectedPlaceAreas(area, placeIndex) {
+  const progress = getRegionProgress(area);
+  const areas = normalizePlaceAreas(
+    progress.placeAreas[placeIndex],
+    progress.places[placeIndex],
+  );
+
   getPendingDispatchReports().forEach(function (report) {
-    if (report.area === area && report.placeIndex === placeIndex) {
-      survey = Math.max(survey, report.finalSurvey || 0);
+    if (report.area !== area || report.placeIndex !== placeIndex) return;
+
+    if (Array.isArray(report.finalAreas)) {
+      // 報告待ちで確定しているエリア調査度まで進んだものとして扱う
+      for (let i = 0; i < DISPATCH_AREA_COUNT; i++) {
+        areas[i] = Math.max(
+          areas[i],
+          clampPlaceAreaValue(report.finalAreas[i]),
+        );
+      }
+    } else if (report.gained > 0) {
+      // エリア内訳の無い旧形式の報告待ちは、反映時と同じく
+      // Aから順に空きへ配分した見込みにする
+      let remaining = report.gained;
+      for (let i = 0; i < DISPATCH_AREA_COUNT && remaining > 0; i++) {
+        const gain = Math.min(DISPATCH_SEGMENT_SIZE - areas[i], remaining);
+        areas[i] += gain;
+        remaining -= gain;
+      }
     }
   });
-  return survey;
+
+  return areas;
+}
+
+// 報告待ちの分まで含めた、その場所の調査度合計の見込み値
+function getProjectedPlaceSurvey(area, placeIndex) {
+  return sumPlaceAreas(getProjectedPlaceAreas(area, placeIndex));
 }
 
 // 報告待ちで突破が確定しているチェックポイントか
@@ -469,19 +506,28 @@ function isCheckpointPendingCleared(area, placeIndex, boundary) {
 }
 
 // 派遣できる場所の一覧（解放済み地域の、発見済み場所）
-// survey は現在の調査度、projectedSurvey は報告待ち分を含む見込み値
-// 戻り値：[{ area, placeIndex, placeName, survey, projectedSurvey, checkpoints }]
+// survey / areas は現在の調査度合計とエリア別、
+// projectedSurvey / projectedAreas は報告待ち分を含む見込み値
+// 戻り値：[{ area, placeIndex, placeName, survey, areas,
+//             projectedSurvey, projectedAreas, checkpoints }]
 function getDispatchDestinations() {
   const destinations = [];
 
   getUnlockedAreas().forEach(function (area) {
     getUnlockedPlaceIndexes(area).forEach(function (placeIndex) {
+      const progress = getRegionProgress(area);
+      const projectedAreas = getProjectedPlaceAreas(area, placeIndex);
       destinations.push({
         area: area,
         placeIndex: placeIndex,
         placeName: getRegionPlaceName(area, placeIndex),
-        survey: getRegionProgress(area).places[placeIndex] || 0,
-        projectedSurvey: getProjectedPlaceSurvey(area, placeIndex),
+        survey: progress.places[placeIndex] || 0,
+        areas: normalizePlaceAreas(
+          progress.placeAreas[placeIndex],
+          progress.places[placeIndex],
+        ),
+        projectedSurvey: sumPlaceAreas(projectedAreas),
+        projectedAreas: projectedAreas,
         checkpoints: getPlaceCheckpoints(area, placeIndex),
       });
     });
@@ -633,109 +679,60 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
     };
   }
 
-  // 報告待ちの分まで含めた調査度から進む
+  // 報告待ちの分まで含めたエリア調査度から進む
   // （同じ夜に複数人を同じ場所へ派遣しても二重に進まない）
-  const initialSurvey = getProjectedPlaceSurvey(area, placeIndex);
+  const initialAreas = getProjectedPlaceAreas(area, placeIndex);
+  const initialSurvey = sumPlaceAreas(initialAreas);
+  const areas = initialAreas.slice();
+  const areaGains = [0, 0, 0, 0];
   const checkpoints = getPlaceCheckpoints(area, placeIndex);
 
   const staminaBefore = getCurrentExpeditionStamina(adventurer);
   let stamina = staminaBefore;
   // 撤退ライン（行動志向×判断志向で決まる）。残りがここまで減ったら撤退する
   const retreatStamina = getDispatchRetreatStamina(adventurer);
-  // 入口（0％）から進む。調査済み部分は通過コスト15／区画、
-  // 未踏部分は60／区画。撤退ラインまで減ったらそこで帰還する
-  let survey = 0;
+  // 入口からA→B→C→Dの順に進む。エリア通過の消費はそのエリアの
+  // 調査度で決まり（0で60、25で下限15）、通過するとそのエリアの
+  // 調査度が+5進む。撤退ラインまで減ったらそこで帰還する。
+  // depth は到達した深さ（0〜100。不在期間の判定に使う）
+  let depth = 0;
   const lines = [];
   const clearedNow = [];
   let stoppedAtCheckpoint = null;
   let eventCount = 0;
 
-  // 1％進むのに必要なスタミナ（調査済み区画の通過は軽い）
-  const costPerPercent = function (position) {
-    return position < initialSurvey
-      ? DISPATCH_STAMINA_COST_KNOWN_SEGMENT / DISPATCH_SEGMENT_SIZE
-      : DISPATCH_STAMINA_COST_NEW_SEGMENT / DISPATCH_SEGMENT_SIZE;
-  };
+  for (let i = 0; i < DISPATCH_AREA_COUNT; i++) {
+    if (stamina <= retreatStamina) break;
 
-  // 境目（25／50／75／100）を1つずつ越えながら進む
-  while (survey < 100 && stamina > retreatStamina) {
-    // 境目ちょうどで止まっている未突破チェックポイントは、進む前に判定する
-    // （前回失敗して境目で帰還した場合や、道中イベントで境目まで進んだ場合）
-    const standingCheckpoint = checkpoints.find(function (cp) {
-      return cp.boundary === survey && survey > 0 && !cp.cleared;
-    });
-    if (standingCheckpoint) {
-      const result = rollCheckpoint(adventurer, standingCheckpoint);
-      if (result.success) {
-        standingCheckpoint.cleared = true;
-        clearedNow.push(standingCheckpoint);
-        lines.push(
-          standingCheckpoint.label +
-            "を突破した（" +
-            result.abilityLabel +
-            "判定 " +
-            result.score +
-            "／難易度" +
-            result.difficulty +
-            "）。次回からは素通りできる。",
-        );
-      } else {
-        stoppedAtCheckpoint = standingCheckpoint;
-        lines.push(
-          standingCheckpoint.label +
-            "に阻まれて引き返した（" +
-            result.abilityLabel +
-            "判定 " +
-            result.score +
-            "／難易度" +
-            result.difficulty +
-            "）。",
-        );
-        break;
-      }
-    }
+    const cost = getDispatchAreaPassCost(areas[i]);
+    const usable = stamina - retreatStamina;
 
-    const nextBoundary =
-      Math.min(
-        100,
-        (Math.floor(survey / DISPATCH_SEGMENT_SIZE) + 1) *
-          DISPATCH_SEGMENT_SIZE,
-      );
-
-    // 次の境目までのスタミナ消費（調査済み部分と未踏部分で単価が違う）
-    const knownPart = Math.max(
-      0,
-      Math.min(nextBoundary, initialSurvey) - survey,
-    );
-    const newPart = nextBoundary - survey - knownPart;
-    const cost =
-      knownPart * costPerPercent(survey) +
-      newPart * costPerPercent(initialSurvey);
-
-    if (stamina - retreatStamina < cost) {
-      // 境目までは届かない。撤退ラインを残して進める分だけ進んで帰還
-      let remaining = stamina - retreatStamina;
-      if (knownPart > 0) {
-        const advanceKnown = Math.min(
-          knownPart,
-          remaining / costPerPercent(survey),
-        );
-        survey += advanceKnown;
-        remaining -= advanceKnown * costPerPercent(survey);
-      }
-      if (remaining > 0 && survey >= initialSurvey) {
-        survey += remaining / costPerPercent(initialSurvey);
-      }
+    if (usable < cost) {
+      // エリアの途中で撤退する。進んだ割合ぶんだけ調査度が進む
+      const fraction = usable / cost;
+      const gain = getDispatchPartialAreaGain(areas[i], fraction);
+      areas[i] += gain;
+      areaGains[i] += gain;
+      depth = i * DISPATCH_SEGMENT_SIZE + DISPATCH_SEGMENT_SIZE * fraction;
       stamina = retreatStamina;
       break;
     }
 
+    // エリアを通過した
     stamina -= cost;
-    survey = nextBoundary;
+    depth = (i + 1) * DISPATCH_SEGMENT_SIZE;
+    const gain = Math.min(
+      DISPATCH_AREA_SURVEY_GAIN_PER_PASS,
+      DISPATCH_SEGMENT_SIZE - areas[i],
+    );
+    areas[i] += gain;
+    areaGains[i] += gain;
 
-    // チェックポイント（境目にあり、未突破のもの）
+    // チェックポイント（エリアの境目にあり、未突破のもの）は
+    // 境界に到達したこの派遣で判定する。失敗したらそこで帰還
+    // （通過したエリアの調査度は進んだまま）
     const checkpoint = checkpoints.find(function (cp) {
-      return cp.boundary === nextBoundary && !cp.cleared;
+      return cp.boundary === depth && !cp.cleared;
     });
     if (checkpoint) {
       const result = rollCheckpoint(adventurer, checkpoint);
@@ -768,9 +765,9 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
       }
     }
 
-    // 道中イベント（境目を越えるたびに抽選）
+    // 道中イベント（エリアの境目を越えるたびに抽選）
     if (
-      survey < 100 &&
+      depth < 100 &&
       eventCount < DISPATCH_EVENT_MAX_PER_DISPATCH &&
       Math.random() < DISPATCH_EVENT_CHANCE
     ) {
@@ -787,18 +784,18 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
         );
       }
       if (outcome.survey) {
-        // 未突破チェックポイントの境目は飛び越えない（境目で止まる）
-        const nextCheckpoint = checkpoints.find(function (cp) {
-          return !cp.cleared && cp.boundary > survey;
-        });
-        const cap = nextCheckpoint ? nextCheckpoint.boundary : 100;
-        const before = survey;
-        survey = Math.min(cap, survey + outcome.survey);
+        // 近道などの調査度の追加進行は、次に入るエリアの調査度に加わる
+        // （各エリア25で頭打ち。未突破チェックポイントの先のエリアには
+        //   境界を越えてからでないと加わらない）
+        const nextIndex = i + 1;
+        const eventGain = Math.min(
+          outcome.survey,
+          DISPATCH_SEGMENT_SIZE - areas[nextIndex],
+        );
+        areas[nextIndex] += eventGain;
+        areaGains[nextIndex] += eventGain;
         lines.push(
-          outcome.label +
-            "（調査度+" +
-            Math.floor(survey - before) +
-            "％）。",
+          outcome.label + "（調査度+" + eventGain + "％）。",
         );
       }
     }
@@ -807,25 +804,25 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
   // 撤退ラインまで減って帰還した場合の報告文
   // （スタミナ0の場合は、後段の休養ペナルティの文に寄せる）
   if (
-    survey < 100 &&
+    depth < 100 &&
     !stoppedAtCheckpoint &&
     stamina > 0 &&
     stamina <= retreatStamina
   ) {
     lines.push(
-      survey === 0 && staminaBefore <= retreatStamina
+      depth === 0 && staminaBefore <= retreatStamina
         ? "出発時点でスタミナが少なく、無理をせずすぐに引き返した。"
         : "スタミナの残りが少なくなったので、無理をせず撤退した。",
     );
   }
 
-  // 到達位置が既存の調査度に届かなくても、調査度は後退しない
-  const reachedSurvey = Math.min(100, Math.floor(survey));
-  const finalSurvey = Math.max(initialSurvey, reachedSurvey);
+  // 調査度合計は4エリアの合計。後退はしない
+  const reachedSurvey = Math.min(100, Math.floor(depth));
+  const finalSurvey = sumPlaceAreas(areas);
   const gained = Math.max(0, finalSurvey - initialSurvey);
   const completed = initialSurvey < 100 && finalSurvey >= 100;
 
-  // 区画到達（新規に越えた境目）の数
+  // 評判マイルストーン（合計調査度が新規に越えた25／50／75／100の数）
   let segmentsReached = 0;
   [25, 50, 75, 100].forEach(function (boundary) {
     if (initialSurvey < boundary && finalSurvey >= boundary) {
@@ -880,7 +877,7 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
       (1 + rewardBonusRate),
   );
 
-  // 評判（区画到達・踏破・チェックポイント初突破）
+  // 評判（合計マイルストーン・踏破・チェックポイント初突破）
   const reputationGain =
     segmentsReached * DISPATCH_REPUTATION_SEGMENT +
     (completed ? DISPATCH_REPUTATION_COMPLETE : 0) +
@@ -907,7 +904,7 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
     );
   }
 
-  // 不在（到達区画の深さ連動＋スタミナ0の追加分）。
+  // 不在（到達した深さ連動＋スタミナ0の追加分）。
   // 来店判定に使うので派遣時に確定する
   const absenceTurns =
     (completed
@@ -942,6 +939,10 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
     placeName: placeName,
     initialSurvey: initialSurvey,
     finalSurvey: finalSurvey,
+    initialAreas: initialAreas,
+    finalAreas: areas,
+    areaGains: areaGains,
+    reachedDepth: reachedSurvey,
     gained: gained,
     completed: completed,
     segmentsReached: segmentsReached,
@@ -999,11 +1000,16 @@ function applyPendingDispatchReports() {
     });
 
     // 調査度と地域連動を反映する
+    // エリア内訳のある報告はエリアごとに、無い旧形式の報告は
+    // 合計をAから順に配分して反映する
     const gains = report.regionGains || {};
     addRegionInfo(report.area, {
       info: gains.info || 0,
       road: gains.road || 0,
-      place: report.gained,
+      place: Array.isArray(report.areaGains) ? 0 : report.gained,
+      placeAreas: Array.isArray(report.areaGains)
+        ? report.areaGains
+        : null,
       placeIndex: report.placeIndex,
       large: gains.large || 0,
       dragon: gains.dragon || 0,
@@ -1148,6 +1154,9 @@ function formatDispatchResultText(result) {
       "％→" +
       result.finalSurvey +
       "％" +
+      (Array.isArray(result.finalAreas)
+        ? "、" + formatPlaceAreaSurveys(result.finalAreas)
+        : "") +
       (result.completed ? "・踏破" : "") +
       "）。",
   );
@@ -1184,6 +1193,9 @@ function recordDispatchHistory(result) {
     placeName: result.placeName,
     initialSurvey: result.initialSurvey,
     finalSurvey: result.finalSurvey,
+    finalAreas: Array.isArray(result.finalAreas)
+      ? result.finalAreas.slice()
+      : null,
     gained: result.gained,
     completed: result.completed,
     reward: result.reward,
@@ -1244,10 +1256,16 @@ function renderDispatchStatus(container) {
         dest.area,
         dest.placeName,
         dest.survey +
-          "％" +
+          "％（" +
+          formatPlaceAreaSurveys(dest.areas) +
+          "）" +
           (dest.survey >= 100 ? "（踏破）" : "") +
           (dest.projectedSurvey > dest.survey
-            ? "（報告待ちで" + dest.projectedSurvey + "％）"
+            ? "（報告待ちで" +
+              dest.projectedSurvey +
+              "％：" +
+              formatPlaceAreaSurveys(dest.projectedAreas) +
+              "）"
             : ""),
         checkpointText,
       ],
@@ -1328,6 +1346,9 @@ function renderDispatchHistory(container) {
       "％→" +
       entry.finalSurvey +
       "％" +
+      (Array.isArray(entry.finalAreas)
+        ? "、" + formatPlaceAreaSurveys(entry.finalAreas)
+        : "") +
       (entry.completed ? "・踏破" : "") +
       "）。礼金" +
       entry.reward +

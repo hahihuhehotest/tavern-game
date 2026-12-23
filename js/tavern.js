@@ -2258,9 +2258,13 @@ function renderDispatchPhase() {
         dest.placeName +
         "（調査度" +
         dest.survey +
-        "％" +
+        "％、" +
+        formatPlaceAreaSurveys(dest.areas) +
         (dest.projectedSurvey > dest.survey
-          ? "、報告待ちで" + dest.projectedSurvey + "％"
+          ? "、報告待ちで" +
+            dest.projectedSurvey +
+            "％：" +
+            formatPlaceAreaSurveys(dest.projectedAreas)
           : "") +
         (dest.projectedSurvey >= 100 ? "・踏破済み" : "") +
         "）";
@@ -2349,24 +2353,25 @@ function renderDispatchPhase() {
         const maxStamina = getMaxExpeditionStamina(adventurer);
         const baseText =
           "残りスタミナ" + currentStamina + "／" + maxStamina + "で、";
-        // 温存する側（ラインが高い）ほど到達は浅く、深く行く側ほど深い
+        // 温存する側（ラインが高い）ほど進行は小さく、深く行く側ほど大きい。
+        // 見込みはエリア調査度と通過コストを反映した、調査度合計の到達目安
         const shallowReach = estimateDispatchReachSurvey(
           currentStamina,
-          dest.projectedSurvey,
+          dest.projectedAreas,
           Math.ceil(maxStamina * retreatRange.max),
         );
         const deepReach = estimateDispatchReachSurvey(
           currentStamina,
-          dest.projectedSurvey,
+          dest.projectedAreas,
           Math.ceil(maxStamina * retreatRange.min),
         );
         estimateText =
           baseText +
-          "調査度" +
+          "調査度が" +
           (shallowReach === deepReach
             ? shallowReach + "％あたり"
             : shallowReach + "〜" + deepReach + "％あたり") +
-          "まで進める見込み（" +
+          "まで進む見込み（" +
           retreatText +
           "。チェックポイントと道中イベントで前後する）。";
       } else {

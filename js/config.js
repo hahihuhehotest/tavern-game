@@ -19,7 +19,10 @@ const GAME_VERSION = "0.32";
 // 5：派遣の結果報告を翌朝にし、スタミナを持続・回復する形にした
 //    （2026-12-23）。旧セーブ（4以下）には報告待ちが無く、
 //    スタミナは満タンから始まる
-const STATE_VERSION = 5;
+// 6：場所の調査を4エリア（各0〜25）制にした（2026-12-24）。
+//    旧セーブ（5以下）の場所調査度合計は、読み込み時に
+//    Aから順に25ずつ配分してエリア調査度にする
+const STATE_VERSION = 6;
 
 // セーブデータの保存先
 const SAVE_STORAGE_KEY = "tavernGame_save_v1";
@@ -1521,16 +1524,23 @@ const DISPATCH_STAMINA_TIERS = [
   { label: "高", min: 116, max: 999 }
 ];
 
-// 場所の調査度は25％ごとの4区画で進む
+// 場所は4つのエリア（A〜D）に分かれ、各エリアに調査度0〜25がある
+// （2026-12-24）。場所の調査度合計（0〜100）は4エリアの合計で、
+// 場所解放条件・地域イベント条件・開拓度・礼金などは合計で判定する。
+// エリアを通過するスタミナ消費は、そのエリアの調査度で決まる【仮置き】：
+// 調査度0（情報なし）で60、25（完全調査）で下限15、間は比例
+// （調査度5→51、10→42、15→33、20→24）。
+// 1回の派遣でエリアを通過すると、そのエリアの調査度が+5進む【仮置き】
+// （5回通過で完全調査になり、6回目から下限コストで通れる）。
+// 途中で撤退したエリアは、進んだ割合に応じて+5未満だけ進む
 const DISPATCH_SEGMENT_SIZE = 25;
+const DISPATCH_AREA_COUNT = 4;
+const DISPATCH_AREA_LABELS = ["A", "B", "C", "D"];
+const DISPATCH_STAMINA_COST_AREA_MAX = 60;
+const DISPATCH_STAMINA_COST_AREA_MIN = 15;
+const DISPATCH_AREA_SURVEY_GAIN_PER_PASS = 5;
 
-// 区画1つ（25％）を進むのに必要なスタミナ【仮置き】
-// 未踏の区画は重く、調査済みの区画の通過は軽い。
-// 何度も派遣して序盤の調査度が上がるほど、奥まで進めるようになる
-const DISPATCH_STAMINA_COST_NEW_SEGMENT = 60;
-const DISPATCH_STAMINA_COST_KNOWN_SEGMENT = 15;
-
-// チェックポイント（区画の境目の固定イベント）
+// チェックポイント（エリアの境目の固定イベント）
 // 場所ごとに1〜2個、境目（25／50／75％）に置かれる。種類と判定能力は
 // 場所ごとに決定的に決まる（dispatch.js）。突破したら次回以降は素通り。
 // 判定は「能力値＋装飾品補正＋乱数（-2〜+2）」が難易度以上で突破【仮置き】
@@ -1550,12 +1560,12 @@ const DISPATCH_CHECKPOINT_DIFFICULTY_BY_BOUNDARY = { 25: 4, 50: 6, 75: 8 };
 const DISPATCH_CHECKPOINT_EXPERIENCE_DIVISOR = 3;
 
 // 道中のランダムイベント【仮置き】
-// 区画の境目を越えるたびに、この確率で1つ発生する（1派遣あたり上限あり）
+// エリアの境目を越えるたびに、この確率で1つ発生する（1派遣あたり上限あり）
 const DISPATCH_EVENT_CHANCE = 0.4;
 const DISPATCH_EVENT_MAX_PER_DISPATCH = 3;
 
 // 道中イベントの内容と割合（rate の合計が100になるようにする）【仮置き】
-// stamina：スタミナ増減／survey：調査度の追加進行
+// stamina：スタミナ増減／survey：次に入るエリアの調査度の追加進行
 const DISPATCH_EVENT_OUTCOMES = [
   { kind: "spring", label: "清らかな泉で休めた", stamina: 20, rate: 25 },
   { kind: "shortcut", label: "近道を見つけた", survey: 5, rate: 20 },
@@ -1578,7 +1588,7 @@ const DISPATCH_REWARD_BASE = 50;
 const DISPATCH_REWARD_PER_SURVEY = 1;
 
 // 評判の上昇【仮置き】
-// 区画到達（25／50／75／100％）ごとに SEGMENT、場所踏破（100％到達）で
+// 合計調査度が25／50／75／100％を越えるごとに SEGMENT、場所踏破（100％到達）で
 // 追加で COMPLETE、チェックポイント初突破で CHECKPOINT
 const DISPATCH_REPUTATION_SEGMENT = 1;
 const DISPATCH_REPUTATION_COMPLETE = 2;

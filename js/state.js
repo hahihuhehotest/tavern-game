@@ -24,8 +24,9 @@
 //                  派遣の都合で来店しない日の記録）
 //   adventurerFriendship：店主（プレイヤー）と冒険者それぞれの友好度
 //                  （冒険者IDごとに、0〜100 の数で保存する）
-//   regionProgress：地方ごとの情報度・調査度（情報度、街道、場所ごと、
-//                  大型モンスター、竜。どれも 0〜100。regions.js が管理する）
+//   regionProgress：地方ごとの情報度・調査度（情報度、街道、場所ごとの
+//                  調査度合計と4エリア別調査度、大型モンスター、竜。
+//                  合計は 0〜100、エリア別は各 0〜25。regions.js が管理する）
 //   knownUnlockedAreas：解放済みとして把握している地方の一覧
 //                  （新規解放の通知に使う。解放自体は regionProgress から
 //                  導出する。regions.js の checkRegionUnlocks が更新する）
