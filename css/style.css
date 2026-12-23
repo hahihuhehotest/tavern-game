@@ -539,10 +539,27 @@ label {
   margin: 0;
 }
 .brokerage-row {
-  margin: 10px 0;
+  margin: 6px 0;
+  /* 固定ヘッダーの下に潜らないよう、スクロール先に余白を持たせる */
+  scroll-margin-top: 132px;
 }
 .brokerage-row select {
   margin-right: 4px;
+  max-width: 100%;
+}
+/* 派遣フェイズ：3人分＋確定ボタンがなるべく1画面に収まるよう圧縮する */
+.dispatch-heading {
+  margin: 4px 0 2px;
+  font-weight: bold;
+}
+.dispatch-note {
+  margin: 2px 0 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+section {
+  scroll-margin-top: 132px;
 }
 
 /* ---------- 冒険者一覧の表（情報ビュー） ---------- */
