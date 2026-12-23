@@ -1598,14 +1598,33 @@ const DISPATCH_DRAGON_SURVEY_GAIN = 5;
 // 結果報告は翌朝（朝の行動の前）で、不在はそのあとも続く
 const DISPATCH_ABSENCE_TURNS = { shallow: 1, deep: 2, complete: 3 };
 
+// 撤退ライン（行動志向で決まる）【仮置き】
+// スタミナの残りが上限のこの割合まで減ったら、そこで撤退して帰還する。
+// 慎重は温存して回転を速くし、勇敢は限界まで進む代わりに
+// 回復が遅く、スタミナ0帰還のペナルティも受けやすい
+const DISPATCH_RETREAT_STAMINA_RATE = {
+  cautious: 0.3,
+  normal: 0.15,
+  brave: 0
+};
+
 // スタミナの回復【仮置き】
 // スタミナは派遣で消費した分が残り、1ターン（1日）ごとに回復する
-// （不在中も回復する）。来店して料理を食べると追加で回復し、
-// お気に入りの料理では回復量が増える（飲み物は対象外）。
+// （不在中も回復する）。1ターンの回復量は残量が多いほど増える
+// （基礎＋割合分×現在／上限。残り80％で34、20％で16）。
+// 温存して戻る冒険者はすぐ満タン近くまで回復し、
+// 使い果たした冒険者は底からゆっくり回復する。
+// 来店して料理を食べると追加で回復し、お気に入りの料理では
+// 回復量が増える（飲み物は対象外）。
 // 上限は生成時に決まるスタミナ値（DISPATCH_STAMINA_BY_RANK）
-const DISPATCH_STAMINA_RECOVERY_PER_TURN = 25;
+const DISPATCH_STAMINA_RECOVERY_BASE = 10;
+const DISPATCH_STAMINA_RECOVERY_RATE = 30;
 const DISPATCH_STAMINA_RECOVERY_DISH = 10;
 const DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE = 20;
+
+// スタミナ0で帰還した場合の追加不在（ターン）【仮置き】
+// 本格的な行方不明・負傷は未実装で、まずは休養が長引く程度に留める
+const DISPATCH_EXHAUSTED_EXTRA_ABSENCE_TURNS = 2;
 const DISPATCH_ABSENCE_DEEP_SURVEY = 50;
 
 // ランクアップ：獲得した調査度の加算式【仮置き】

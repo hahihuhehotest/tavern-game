@@ -21,7 +21,9 @@
 // 調査の進み方：
 //   場所の調査度は25％ごとの4区画。未踏区画の踏破にはスタミナ60、
 //   調査済み区画の通過には15かかる【仮置き】。区画の途中でも
-//   進んだ分だけ調査度が加算される。スタミナが切れたら帰還する。
+//   進んだ分だけ調査度が加算される。撤退ラインは行動志向で決まり
+//   （慎重30％／普通15％／勇敢0％【仮置き】）、残りがそこまで
+//   減ったら撤退して帰還する。スタミナ0で帰還すると休養が長引く。
 //   区画の境目にはチェックポイント（固定イベント）があり、
 //   判定に失敗するとそこで帰還する。突破したら次回以降は素通り。
 //   道中イベントでスタミナ増減・調査度追加・地域限定の品の獲得がある。
@@ -30,6 +32,8 @@
 // 上限は adventurer.expeditionStamina（生成時にランクごとの範囲で決まる）、
 // 現在値は adventurerProgress.currentStamina に保持する。
 // 派遣で消費した分が残り、1ターンごとに回復する（不在中も回復）。
+// 回復量は残量が多いほど増える【仮置き】ので、温存して戻る
+// 慎重な冒険者は回転が速く、使い果たす勇敢な冒険者は回復が遅い。
 // 来店して料理を食べると追加で回復する（お気に入りは多め。tavern.js）。
 // 能力の会話・噂話で判明する（段階1：上限の帯 低／中／高、
 // 段階2：現在値／上限の正確な数字）。未判明の間は派遣画面でも
@@ -201,15 +205,56 @@ function recoverExpeditionStamina(adventurer, amount) {
   return after - before;
 }
 
+// 1ターンのスタミナ回復量【仮置き】
+// 基礎＋割合分×（現在／上限）。残量が多いほど回復量も増える
+// （残り80％で34、20％で16）。上限で頭打ちになるのは回復側の処理
+function getExpeditionStaminaRecoveryPerTurn(adventurer) {
+  const max = getMaxExpeditionStamina(adventurer);
+  const current = getCurrentExpeditionStamina(adventurer);
+  if (max <= 0) return DISPATCH_STAMINA_RECOVERY_BASE;
+  return Math.round(
+    DISPATCH_STAMINA_RECOVERY_BASE +
+      DISPATCH_STAMINA_RECOVERY_RATE * (current / max),
+  );
+}
+
 // 1ターンぶんのスタミナ回復（日付が進むときに全員へ。不在中も回復する）
 function recoverAllExpeditionStamina() {
   if (!Array.isArray(adventurers)) return;
   adventurers.forEach(function (adventurer) {
     recoverExpeditionStamina(
       adventurer,
-      DISPATCH_STAMINA_RECOVERY_PER_TURN,
+      getExpeditionStaminaRecoveryPerTurn(adventurer),
     );
   });
+}
+
+// 撤退ラインの割合（行動志向で決まる）【仮置き】
+// 慎重30％／普通15％／勇敢0％。志向が不明なデータは普通扱い
+function getDispatchRetreatRate(adventurer) {
+  const bravery =
+    adventurer && adventurer.personality
+      ? adventurer.personality.bravery
+      : null;
+  const rate = DISPATCH_RETREAT_STAMINA_RATE[bravery];
+  return typeof rate === "number"
+    ? rate
+    : DISPATCH_RETREAT_STAMINA_RATE.normal;
+}
+
+// 撤退ラインのスタミナ値（残りがここまで減ったら撤退する）
+function getDispatchRetreatStamina(adventurer) {
+  return Math.ceil(
+    getMaxExpeditionStamina(adventurer) *
+      getDispatchRetreatRate(adventurer),
+  );
+}
+
+// 行動志向が正確に判明しているか（段階3で確定）
+// 撤退ラインの表示は、判明しているときだけ志向名とあわせて出す
+function isBraveryKnown(adventurer) {
+  const entry = knowledge[adventurer.id];
+  return !!entry && (entry.bravery || 0) >= 3;
 }
 
 // スタミナの判明段階（0：未判明／1：上限の帯／2：正確な数字）
@@ -233,9 +278,10 @@ function getExpeditionStaminaDisplay(adventurer) {
 // 残りスタミナでその場所をどこまで進めるかの見込み（調査度の到達目安）
 // チェックポイント判定と道中イベントは含めない、素の進行だけの計算。
 // initialSurvey は現在の調査度（報告待ちの分を含む見込み値でもよい）
-function estimateDispatchReachSurvey(stamina, initialSurvey) {
+// retreatStamina は撤退ラインで、使えるのは残りからそれを引いた分だけ
+function estimateDispatchReachSurvey(stamina, initialSurvey, retreatStamina) {
   let survey = 0;
-  let remaining = stamina;
+  let remaining = Math.max(0, stamina - (retreatStamina || 0));
 
   while (survey < 100 && remaining > 0) {
     const nextBoundary = Math.min(
@@ -545,8 +591,10 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
 
   const staminaBefore = getCurrentExpeditionStamina(adventurer);
   let stamina = staminaBefore;
+  // 撤退ライン（行動志向で決まる）。残りがここまで減ったら撤退する
+  const retreatStamina = getDispatchRetreatStamina(adventurer);
   // 入口（0％）から進む。調査済み部分は通過コスト15／区画、
-  // 未踏部分は60／区画。スタミナが切れたらそこで帰還する
+  // 未踏部分は60／区画。撤退ラインまで減ったらそこで帰還する
   let survey = 0;
   const lines = [];
   const clearedNow = [];
@@ -561,7 +609,7 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
   };
 
   // 境目（25／50／75／100）を1つずつ越えながら進む
-  while (survey < 100 && stamina > 0) {
+  while (survey < 100 && stamina > retreatStamina) {
     // 境目ちょうどで止まっている未突破チェックポイントは、進む前に判定する
     // （前回失敗して境目で帰還した場合や、道中イベントで境目まで進んだ場合）
     const standingCheckpoint = checkpoints.find(function (cp) {
@@ -615,9 +663,9 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
       knownPart * costPerPercent(survey) +
       newPart * costPerPercent(initialSurvey);
 
-    if (stamina < cost) {
-      // 境目までは届かない。残りスタミナで進める分だけ進んで帰還
-      let remaining = stamina;
+    if (stamina - retreatStamina < cost) {
+      // 境目までは届かない。撤退ラインを残して進める分だけ進んで帰還
+      let remaining = stamina - retreatStamina;
       if (knownPart > 0) {
         const advanceKnown = Math.min(
           knownPart,
@@ -629,7 +677,7 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
       if (remaining > 0 && survey >= initialSurvey) {
         survey += remaining / costPerPercent(initialSurvey);
       }
-      stamina = 0;
+      stamina = retreatStamina;
       break;
     }
 
@@ -707,7 +755,24 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
     }
   }
 
-  const finalSurvey = Math.min(100, Math.floor(survey));
+  // 撤退ラインまで減って帰還した場合の報告文
+  // （スタミナ0の場合は、後段の休養ペナルティの文に寄せる）
+  if (
+    survey < 100 &&
+    !stoppedAtCheckpoint &&
+    stamina > 0 &&
+    stamina <= retreatStamina
+  ) {
+    lines.push(
+      survey === 0 && staminaBefore <= retreatStamina
+        ? "出発時点でスタミナが少なく、無理をせずすぐに引き返した。"
+        : "スタミナの残りが少なくなったので、無理をせず撤退した。",
+    );
+  }
+
+  // 到達位置が既存の調査度に届かなくても、調査度は後退しない
+  const reachedSurvey = Math.min(100, Math.floor(survey));
+  const finalSurvey = Math.max(initialSurvey, reachedSurvey);
   const gained = Math.max(0, finalSurvey - initialSurvey);
   const completed = initialSurvey < 100 && finalSurvey >= 100;
 
@@ -779,12 +844,28 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
       ? FRIENDSHIP_GAIN_DISPATCH_BONUS
       : 0);
 
-  // 不在（到達区画の深さ連動）。来店判定に使うので派遣時に確定する
-  const absenceTurns = completed
-    ? DISPATCH_ABSENCE_TURNS.complete
-    : finalSurvey >= DISPATCH_ABSENCE_DEEP_SURVEY
-      ? DISPATCH_ABSENCE_TURNS.deep
-      : DISPATCH_ABSENCE_TURNS.shallow;
+  // スタミナ0で帰還したら、休養が長引く【仮置き】
+  // （本格的な行方不明・負傷は未実装）
+  const exhausted = stamina <= 0;
+  const extraAbsenceTurns = exhausted
+    ? DISPATCH_EXHAUSTED_EXTRA_ABSENCE_TURNS
+    : 0;
+  if (exhausted) {
+    lines.push(
+      "スタミナを使い果たして帰還した。しばらく休養が必要だ（不在+" +
+        extraAbsenceTurns +
+        "ターン）。",
+    );
+  }
+
+  // 不在（到達区画の深さ連動＋スタミナ0の追加分）。
+  // 来店判定に使うので派遣時に確定する
+  const absenceTurns =
+    (completed
+      ? DISPATCH_ABSENCE_TURNS.complete
+      : reachedSurvey >= DISPATCH_ABSENCE_DEEP_SURVEY
+        ? DISPATCH_ABSENCE_TURNS.deep
+        : DISPATCH_ABSENCE_TURNS.shallow) + extraAbsenceTurns;
   const advProgress = getAdventurerProgress(adventurer.id);
   advProgress.awayUntilDay = day + absenceTurns;
 
@@ -826,6 +907,9 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
     reputationGain: reputationGain,
     friendshipGain: friendshipGain,
     absenceTurns: absenceTurns,
+    exhausted: exhausted,
+    extraAbsenceTurns: extraAbsenceTurns,
+    retreatStamina: retreatStamina,
     staminaBefore: staminaBefore,
     staminaAfter: staminaAfter,
     regionGains: {

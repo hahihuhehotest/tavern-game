@@ -2309,21 +2309,64 @@ function renderDispatchPhase() {
               .join("、")
           : "なし";
       // 到達見込みはスタミナが正確に判明しているときだけ出す
-      // （未判明・帯のみのときは、残量も見込みも出さない）
+      // （未判明・帯のみのときは、残量も見込みも出さない）。
+      // 撤退ラインは行動志向で決まる。志向が正確に判明していれば
+      // ライン込みの見込みを出し、未判明のときは志向を漏らさないよう
+      // 全志向ぶんの幅（慎重〜勇敢）で出す
       const staminaStage = getExpeditionStaminaKnowledgeStage(adventurer);
-      const estimateText =
-        staminaStage >= ABILITY_KNOWLEDGE_MAX_STAGE
-          ? "残りスタミナ" +
-            getCurrentExpeditionStamina(adventurer) +
-            "／" +
-            getMaxExpeditionStamina(adventurer) +
-            "で、調査度" +
+      const braveryLabels = { cautious: "慎重", normal: "普通", brave: "勇敢" };
+      let estimateText;
+      if (staminaStage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
+        const currentStamina = getCurrentExpeditionStamina(adventurer);
+        const maxStamina = getMaxExpeditionStamina(adventurer);
+        const baseText =
+          "残りスタミナ" + currentStamina + "／" + maxStamina + "で、";
+        if (isBraveryKnown(adventurer)) {
+          const bravery = adventurer.personality.bravery;
+          const retreatRate = getDispatchRetreatRate(adventurer);
+          estimateText =
+            baseText +
+            "調査度" +
             estimateDispatchReachSurvey(
-              getCurrentExpeditionStamina(adventurer),
+              currentStamina,
               dest.projectedSurvey,
+              getDispatchRetreatStamina(adventurer),
             ) +
-            "％あたりまで進める見込み（チェックポイントと道中イベントで前後する）。"
-          : "スタミナが正確に判明すると、到達見込みが分かる。";
+            "％あたりまで進める見込み（" +
+            braveryLabels[bravery] +
+            "なので残り" +
+            Math.round(retreatRate * 100) +
+            "％で撤退。チェックポイントと道中イベントで前後する）。";
+        } else {
+          const cautiousReach = estimateDispatchReachSurvey(
+            currentStamina,
+            dest.projectedSurvey,
+            Math.ceil(maxStamina * DISPATCH_RETREAT_STAMINA_RATE.cautious),
+          );
+          const braveReach = estimateDispatchReachSurvey(
+            currentStamina,
+            dest.projectedSurvey,
+            0,
+          );
+          estimateText =
+            baseText +
+            "調査度" +
+            (cautiousReach === braveReach
+              ? cautiousReach + "％あたり"
+              : cautiousReach + "〜" + braveReach + "％あたり") +
+            "まで進める見込み（撤退の判断は行動志向による。チェックポイントと道中イベントで前後する）。";
+        }
+      } else {
+        estimateText = "スタミナが正確に判明すると、到達見込みが分かる。";
+        if (isBraveryKnown(adventurer)) {
+          const bravery = adventurer.personality.bravery;
+          estimateText +=
+            braveryLabels[bravery] +
+            "なので、スタミナ残り" +
+            Math.round(getDispatchRetreatRate(adventurer) * 100) +
+            "％で撤退する。";
+        }
+      }
       note.textContent =
         (isRepeat ? "前回と同じ派遣先。" : "") +
         estimateText +
