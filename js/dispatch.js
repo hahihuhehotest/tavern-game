@@ -219,6 +219,17 @@ function getExpeditionStaminaRecoveryPerTurn(adventurer) {
   );
 }
 
+// 料理を食べたときのスタミナ回復量【仮置き】
+// 固定値ではなくスタミナ上限への割合（通常10％、お気に入り20％）。
+// 上限60で通常+6／お気に入り+12、上限140で+14／+28
+function getDishStaminaRecovery(adventurer, isFavorite) {
+  const max = getMaxExpeditionStamina(adventurer);
+  const rate = isFavorite
+    ? DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE_RATE
+    : DISPATCH_STAMINA_RECOVERY_DISH_RATE;
+  return Math.round(max * rate);
+}
+
 // 1ターンぶんのスタミナ回復（日付が進むときに全員へ。不在中も回復する）
 function recoverAllExpeditionStamina() {
   if (!Array.isArray(adventurers)) return;

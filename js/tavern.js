@@ -1565,15 +1565,13 @@ function showAdventurer(index) {
     addFriendship(adventurer.id, FRIENDSHIP_GAIN_DISH_FAVORITE);
   }
 
-  // 料理を食べるとスタミナが回復する（お気に入りは多め。飲み物は対象外）
+  // 料理を食べるとスタミナが回復する（上限への割合。お気に入りは多め。飲み物は対象外）
   // 同じ来店で二重に回復しないよう、来店記録に残して1回だけにする
   let staminaRecovered = 0;
   if (dishServed && chosenDish && !alreadyServedToday) {
     staminaRecovered = recoverExpeditionStamina(
       adventurer,
-      evaluation.dishFavorite
-        ? DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE
-        : DISPATCH_STAMINA_RECOVERY_DISH,
+      getDishStaminaRecovery(adventurer, evaluation.dishFavorite),
     );
     stored.staminaRecovered = staminaRecovered;
     if (staminaRecovered > 0 && typeof saveGame === "function") {

@@ -1625,12 +1625,16 @@ const DISPATCH_RETREAT_JUDGMENT_OFFSET = {
 // 温存して戻る冒険者はすぐ満タン近くまで回復し、
 // 使い果たした冒険者は底からゆっくり回復する。
 // 来店して料理を食べると追加で回復し、お気に入りの料理では
-// 回復量が増える（飲み物は対象外）。
+// 回復量が増える（飲み物は対象外）。回復量は固定値ではなく
+// スタミナ上限への割合で決める（上限10％、お気に入り20％）。
+// 固定値だと上限の小さい冒険者ほど相対的に得をして、
+// 深く行く勇敢な冒険者が有利になりすぎるため
+// （今後の料理のスタミナ効果も割合加算が方針。2026-12-23決定）。
 // 上限は生成時に決まるスタミナ値（DISPATCH_STAMINA_BY_RANK）
 const DISPATCH_STAMINA_RECOVERY_BASE = 10;
 const DISPATCH_STAMINA_RECOVERY_RATE = 30;
-const DISPATCH_STAMINA_RECOVERY_DISH = 10;
-const DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE = 20;
+const DISPATCH_STAMINA_RECOVERY_DISH_RATE = 0.1;
+const DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE_RATE = 0.2;
 
 // スタミナ0で帰還した場合の追加不在（ターン）【仮置き】
 // 本格的な行方不明・負傷は未実装で、まずは休養が長引く程度に留める
