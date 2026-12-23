@@ -35,6 +35,11 @@ function setupEventListeners() {
     .getElementById("nextDayButton")
     .addEventListener("click", goToNextDay);
 
+  // 派遣の報告（翌朝、朝の行動の前）
+  document
+    .getElementById("finishDispatchReportButton")
+    .addEventListener("click", finishDispatchReport);
+
   // 調査状況ビューのタブ切り替え
   document
     .querySelectorAll("#dispatchTabBar [data-dispatch-tab]")
@@ -174,6 +179,12 @@ async function initGame() {
     // セーブデータの読み込み（なければ新しいゲーム）
     const isNewGame = loadGame();
 
+    // 報告待ちの派遣があり、報告日の朝なら、朝の行動の前に報告を出す
+    // （派遣した夜にリロードした場合は報告日がまだ来ていないので出ない）
+    if (typeof showDispatchReportStep === "function") {
+      showDispatchReportStep();
+    }
+
     // 画面の準備
     renderAdventurers();
     renderDishSelect();
@@ -229,6 +240,7 @@ async function initGame() {
     document.getElementById("loadErrorMessage").textContent = error.message;
 
     [
+      "dispatchReportSection",
       "morningSection",
       "cookingSection",
       "marketSection",

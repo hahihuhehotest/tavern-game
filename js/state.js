@@ -16,6 +16,9 @@
 //                  （"地方:場所番号:境目" の文字列。dispatch.js が管理する）
 //   lastDispatchByAdventurer：冒険者ごとの前回の派遣先（繰り返し導線用）
 //   dispatchHistory：派遣の記録（新しい順。dispatch.js が管理する）
+//   pendingDispatchReports：報告待ちの派遣結果（派遣した夜に判定を確定し、
+//                  翌朝の報告で礼金・評判・調査度などを反映する。
+//                  dispatch.js が管理する）
 //   adventurerProgress：冒険者ごとの実績（今のランク、累計獲得調査度、
 //                  今のランクで稼いだ調査度、派遣回数、
 //                  派遣の都合で来店しない日の記録）
@@ -180,6 +183,7 @@ function createNewState() {
     dispatchCheckpoints: [],
     lastDispatchByAdventurer: {},
     dispatchHistory: [],
+    pendingDispatchReports: [],
     shopRequests: [],
     shopRequestCounter: 0,
     requestProcessedDay: 0,
@@ -378,6 +382,33 @@ function normalizeState(saved) {
       .slice(0, DISPATCH_HISTORY_MAX);
   }
 
+  // 報告待ちの派遣結果（無い古いセーブでは空にする。
+  // 形の整ったものだけ引き継ぐ。反映は翌朝の報告ステップで1回だけ行い、
+  // 反映済みのものは一覧から外れるので、リロードで二重に反映されない）
+  result.pendingDispatchReports = [];
+  if (Array.isArray(s.pendingDispatchReports)) {
+    result.pendingDispatchReports = s.pendingDispatchReports.filter(
+      function (report) {
+        return (
+          isPlainObject(report) &&
+          report.accepted === true &&
+          Number.isInteger(report.dispatchDay) &&
+          Number.isInteger(report.reportDay) &&
+          typeof report.adventurerId === "string" &&
+          typeof report.adventurerName === "string" &&
+          getRegionAreas().includes(report.area) &&
+          Number.isInteger(report.placeIndex) &&
+          report.placeIndex >= 0 &&
+          report.placeIndex < getRegionPlaceCount(report.area) &&
+          typeof report.placeName === "string" &&
+          Number.isInteger(report.initialSurvey) &&
+          Number.isInteger(report.finalSurvey) &&
+          Number.isInteger(report.gained)
+        );
+      },
+    );
+  }
+
   // メニュー設定（無い古いセーブでは未設定＝null で、先頭の手持ちが
   // 既定として出る。配列のときは文字列IDだけを重複なしで残す。
   // 空配列は「出さない」の明示的な設定としてそのまま残す。
@@ -476,6 +507,13 @@ function normalizeState(saved) {
             : Number.isInteger(saved.awayUntilDay) && saved.awayUntilDay >= 0
               ? saved.awayUntilDay
               : 0,
+        // スタミナの現在値（null は満タン。旧セーブでは満タンから始まる。
+        // 上限は冒険者ごとの expeditionStamina で、表示・消費側で丸める）
+        currentStamina:
+          Number.isInteger(saved.currentStamina) &&
+          saved.currentStamina >= 0
+            ? saved.currentStamina
+            : null,
       };
     });
   }

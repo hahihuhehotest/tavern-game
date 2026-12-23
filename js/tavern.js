@@ -1401,6 +1401,9 @@ function skipDay() {
   currentAdventurerIndex = 0;
   todaysMenu = {};
 
+  // 1ターンぶんのスタミナ回復（不在中も回復する）
+  recoverAllExpeditionStamina();
+
   // 新しい朝は、朝の行動をまだ実行していない状態に戻す（morning.js）
   morningActed = false;
 
@@ -1410,7 +1413,11 @@ function skipDay() {
   clearPrepMessage();
 
   addLog(day + "日目：新しい朝を迎えました。");
-  updateStatus();
+
+  // 派遣の報告があれば、朝の行動の前に報告ステップを出す
+  if (!showDispatchReportStep()) {
+    updateStatus();
+  }
 }
 
 // ===== 酒場の営業 =====
@@ -1530,6 +1537,9 @@ function showAdventurer(index) {
   // 料理の注文も1回だけ数える（料理は無制限に出せる）
   const dishServed = !!evaluation.dishOrdered;
 
+  const alreadyServedToday = !!(
+    todaysDrinkOrders[index] && todaysDrinkOrders[index].served
+  );
   todaysDrinkOrders[index] = {
     cutoffParams: pickDish.cutoffParams,
     cutoffBlocked: pickDish.cutoffBlocked,
@@ -1553,6 +1563,22 @@ function showAdventurer(index) {
   // 店主との友好度：好物の料理・飲み物を出せたら上がる（1回だけ。下がることはない）
   if (evaluation.dishFavorite) {
     addFriendship(adventurer.id, FRIENDSHIP_GAIN_DISH_FAVORITE);
+  }
+
+  // 料理を食べるとスタミナが回復する（お気に入りは多め。飲み物は対象外）
+  // 同じ来店で二重に回復しないよう、来店記録に残して1回だけにする
+  let staminaRecovered = 0;
+  if (dishServed && chosenDish && !alreadyServedToday) {
+    staminaRecovered = recoverExpeditionStamina(
+      adventurer,
+      evaluation.dishFavorite
+        ? DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE
+        : DISPATCH_STAMINA_RECOVERY_DISH,
+    );
+    stored.staminaRecovered = staminaRecovered;
+    if (staminaRecovered > 0 && typeof saveGame === "function") {
+      saveGame();
+    }
   }
   if (evaluation.drinkFavorite) {
     addFriendship(adventurer.id, FRIENDSHIP_GAIN_DRINK_FAVORITE);
@@ -1612,6 +1638,11 @@ function showAdventurer(index) {
         : null,
       fallbackDrinkName: fallbackDrinkName,
     });
+
+  if (staminaRecovered > 0) {
+    reactionText +=
+      "\n（料理を食べて、スタミナが" + staminaRecovered + "回復した）";
+  }
 
   if (hints.length > 0) {
     reactionText +=
@@ -1725,6 +1756,9 @@ function showAdventurer(index) {
         : "") +
       (evaluation.dishTagHate
         ? " 料理の特殊タグ「" + evaluation.dishTagHate + "」が苦手だった。"
+        : "") +
+      (staminaRecovered > 0
+        ? " スタミナ+" + staminaRecovered + "回復。"
         : "") +
       " 売上：" +
       formatSales(sales) +
@@ -2113,9 +2147,12 @@ function nextAdventurer(index) {
 // 派遣先は解放済み地域の発見済み場所からプレイヤーが選ぶ。
 // 不機嫌な冒険者は受けない（それ以外は必ず受ける）。
 // 前回と同じ派遣先は初期選択として繰り返せる。
-// 確定するとその場で結果が判明する（dispatch.js の runDispatch）。
+// 確定した夜は出発までで、結果は翌朝の報告で判明する
+// （判定は dispatch.js の planDispatch が確定して保持する）。
+// スタミナは消費した分が残り、1日ごとに回復するので、
+// 半端な残量で派遣するか、回復を待つかを選べる。
 
-// その日の派遣の選択（来店者の添字→"地方:場所番号"、"" は派遣しない）と結果
+// その日の派遣の選択（来店者の添字→"地方:場所番号"、"" は派遣しない）と出発記録
 var dispatchSelections = null;
 var dispatchResults = null;
 
@@ -2143,7 +2180,7 @@ function renderDispatchPhase() {
   const confirmButton = document.getElementById("confirmDispatchButton");
   const finishButton = document.getElementById("finishDispatchButton");
 
-  // 確定後は結果だけを出す
+  // 確定後は出発の記録だけを出す（結果は翌朝の報告で）
   if (Array.isArray(dispatchResults)) {
     if (dispatchResults.length === 0) {
       const note = document.createElement("p");
@@ -2154,7 +2191,14 @@ function renderDispatchPhase() {
       const row = document.createElement("div");
       row.className = "brokerage-row";
       const line = document.createElement("p");
-      line.textContent = formatDispatchResultText(result);
+      line.textContent = result.accepted
+        ? result.adventurerName +
+          "は" +
+          result.area +
+          "「" +
+          result.placeName +
+          "」の調査へ出発した。報告は明日の朝に届く。"
+        : result.lines.join("");
       row.appendChild(line);
       list.appendChild(row);
     });
@@ -2217,7 +2261,10 @@ function renderDispatchPhase() {
         "（調査度" +
         dest.survey +
         "％" +
-        (dest.survey >= 100 ? "・踏破済み" : "") +
+        (dest.projectedSurvey > dest.survey
+          ? "、報告待ちで" + dest.projectedSurvey + "％"
+          : "") +
+        (dest.projectedSurvey >= 100 ? "・踏破済み" : "") +
         "）";
       select.appendChild(option);
     });
@@ -2261,8 +2308,25 @@ function renderDispatchPhase() {
               })
               .join("、")
           : "なし";
+      // 到達見込みはスタミナが正確に判明しているときだけ出す
+      // （未判明・帯のみのときは、残量も見込みも出さない）
+      const staminaStage = getExpeditionStaminaKnowledgeStage(adventurer);
+      const estimateText =
+        staminaStage >= ABILITY_KNOWLEDGE_MAX_STAGE
+          ? "残りスタミナ" +
+            getCurrentExpeditionStamina(adventurer) +
+            "／" +
+            getMaxExpeditionStamina(adventurer) +
+            "で、調査度" +
+            estimateDispatchReachSurvey(
+              getCurrentExpeditionStamina(adventurer),
+              dest.projectedSurvey,
+            ) +
+            "％あたりまで進める見込み（チェックポイントと道中イベントで前後する）。"
+          : "スタミナが正確に判明すると、到達見込みが分かる。";
       note.textContent =
         (isRepeat ? "前回と同じ派遣先。" : "") +
+        estimateText +
         "チェックポイント：" +
         checkpointText;
     };
@@ -2309,7 +2373,7 @@ function startDispatchPhase() {
   setTavernClosingStep("dispatch");
 }
 
-// 派遣を確定して実行する（結果はその場で判明する）
+// 派遣を確定する（判定は内部で確定して保持し、結果は翌朝の報告で出す）
 function confirmDispatch() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== "dispatch") return;
@@ -2324,7 +2388,7 @@ function confirmDispatch() {
     );
     if (!chosen) return;
     dispatchResults.push(
-      runDispatch(adventurer, chosen.area, chosen.placeIndex, index),
+      planDispatch(adventurer, chosen.area, chosen.placeIndex, index),
     );
   });
 
@@ -3087,6 +3151,10 @@ function goToNextDay() {
   phase = "morning";
   handledCount = 0;
   currentAdventurerIndex = 0;
+
+  // 1ターンぶんのスタミナ回復（不在中も回復する）
+  recoverAllExpeditionStamina();
+
   // その日の営業で確定したメニューはここで終わり。
   // 次の営業は、その時点のメニュー設定で改めて確定する
   todaysMenu = {};
@@ -3109,7 +3177,11 @@ function goToNextDay() {
   renderDaySummary(document.getElementById("morningSummary"));
 
   addLog(day + "日目：新しい朝を迎えました。");
-  updateStatus();
+
+  // 派遣の報告があれば、朝の行動の前に報告ステップを出す
+  if (!showDispatchReportStep()) {
+    updateStatus();
+  }
 }
 
 // 営業の締めを1ステップ進める（旧 endDay の互換用。

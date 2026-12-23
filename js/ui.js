@@ -52,6 +52,7 @@ function updateStatus() {
   document.getElementById("reputation").textContent = reputation;
 
   const phaseNames = {
+    dispatchReport: "派遣の報告",
     morning: "朝の行動",
     cooking: "酒場で仕込み",
     market: "市場",
@@ -63,6 +64,8 @@ function updateStatus() {
   };
 
   document.getElementById("phase").textContent = phaseNames[phase];
+  document.getElementById("dispatchReportSection").hidden =
+    phase !== "dispatchReport";
   document.getElementById("morningSection").hidden = phase !== "morning";
   document.getElementById("cookingSection").hidden = phase !== "cooking";
   document.getElementById("marketSection").hidden = phase !== "market";
@@ -254,9 +257,10 @@ function getFieldDisplay(adventurer, field) {
   const value = getFieldValue(adventurer, field);
 
   if (field.key === expeditionStaminaField.key) {
-    // スタミナは段階1で帯名（低／中／高）、段階2で正確な数字
+    // スタミナは段階1で上限の帯名（低／中／高）、
+    // 段階2で現在値／上限の正確な数字
     if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
-      return String(value);
+      return getCurrentExpeditionStamina(adventurer) + "／" + value;
     }
     return getExpeditionStaminaTier(value).label;
   }

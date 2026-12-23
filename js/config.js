@@ -14,7 +14,12 @@ const GAME_VERSION = "0.32";
 //    飲み物利益は最低1Gの水準に縮小し、生成料理の利益は
 //    レア度ごとの幅でばらつくようになった。旧セーブ（2以下）の
 //    所持中の生成料理の利益は、読み込み時に÷4.5（四捨五入）で移行する
-const STATE_VERSION = 4;
+// 4：依頼システムを派遣調査に置き換えた（2026-12-23）。
+//    旧セーブ（3以下）の進行中依頼は破棄し、不在状態を解除する
+// 5：派遣の結果報告を翌朝にし、スタミナを持続・回復する形にした
+//    （2026-12-23）。旧セーブ（4以下）には報告待ちが無く、
+//    スタミナは満タンから始まる
+const STATE_VERSION = 5;
 
 // セーブデータの保存先
 const SAVE_STORAGE_KEY = "tavernGame_save_v1";
@@ -1589,8 +1594,18 @@ const DISPATCH_LARGE_SURVEY_GAIN = 25;
 const DISPATCH_DRAGON_SURVEY_GAIN = 5;
 
 // 派遣した冒険者が来店しない期間（ターン）【仮置き】
-// 到達した調査度が深いほど長くなる（境目未満／50％以上／踏破）
-const DISPATCH_ABSENCE_TURNS = { shallow: 2, deep: 3, complete: 4 };
+// 到達した調査度が深いほど長くなる（50％未満／50％以上／踏破）。
+// 結果報告は翌朝（朝の行動の前）で、不在はそのあとも続く
+const DISPATCH_ABSENCE_TURNS = { shallow: 1, deep: 2, complete: 3 };
+
+// スタミナの回復【仮置き】
+// スタミナは派遣で消費した分が残り、1ターン（1日）ごとに回復する
+// （不在中も回復する）。来店して料理を食べると追加で回復し、
+// お気に入りの料理では回復量が増える（飲み物は対象外）。
+// 上限は生成時に決まるスタミナ値（DISPATCH_STAMINA_BY_RANK）
+const DISPATCH_STAMINA_RECOVERY_PER_TURN = 25;
+const DISPATCH_STAMINA_RECOVERY_DISH = 10;
+const DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE = 20;
 const DISPATCH_ABSENCE_DEEP_SURVEY = 50;
 
 // ランクアップ：獲得した調査度の加算式【仮置き】
@@ -1884,7 +1899,7 @@ const PAIR_FRIENDSHIP_GAIN = 2;
 
 // ===== 地方・情報度・調査度・開拓度の設定（第4段階）=====
 // 地方（3×3 の9地方）ごとに、情報度（地方全体の理解度）と
-// 調査度（街道・場所6つ・大型モンスター・竜の理解度）を 0〜100 で持ち、
+// 調査度（街道・場所9つ・大型モンスター・竜の理解度）を 0〜100 で持ち、
 // 開拓度 ＝（情報度＋調査度の合計）÷（要素数×100）×100％ とする。
 // 地方の名前（街道・場所・大型モンスター・竜）は data/regions.json がマスター。
 // 場所の後半には解放条件がある（同じ地方の他の場所の調査度が一定以上で

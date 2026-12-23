@@ -793,7 +793,7 @@ function advanceField(adventurer, field, amount) {
         "）とわかった。"
       );
     }
-    return field.label + "の正確な値が " + value + " と判明した。";
+    return field.label + "の上限が " + value + " と判明した。";
   }
 
   const display = getAbilityRevealDisplay(value, after);

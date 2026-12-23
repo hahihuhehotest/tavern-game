@@ -11,8 +11,12 @@
 //   営業後（全員の対応終了後）に派遣フェイズが開く。
 //   来店者ごとに派遣先（解放済み地域の発見済み場所）を選ぶか
 //   「派遣しない」を選ぶ。不機嫌な冒険者は受けない（それ以外は必ず受ける）。
-//   確定するとその場で結果が判明し、礼金・評判・調査度が加算される。
-//   派遣した冒険者は2〜4ターン来店しない。
+//   確定した夜は出発までで、結果は出さない。判定（進行・イベント抽選）は
+//   派遣時に内部で確定して state.pendingDispatchReports に保持し、
+//   翌朝、朝の行動の前に「派遣の報告」ステップで表示・反映する
+//   （礼金・評判・調査度・獲得物・ランクアップはその時点で加算。
+//     リロードしても結果は変わらない）。
+//   派遣した冒険者は1〜3ターン来店しない（到達区画の深さ連動【仮置き】）。
 //
 // 調査の進み方：
 //   場所の調査度は25％ごとの4区画。未踏区画の踏破にはスタミナ60、
@@ -22,9 +26,14 @@
 //   判定に失敗するとそこで帰還する。突破したら次回以降は素通り。
 //   道中イベントでスタミナ増減・調査度追加・地域限定の品の獲得がある。
 //
-// スタミナは能力「力」とは独立のパラメータ（adventurer.expeditionStamina）。
-// 生成時にランクごとの範囲で決まり、能力の会話・噂話で判明する
-// （段階1：低／中／高、段階2：正確な数字）。
+// スタミナは能力「力」とは独立のパラメータ。
+// 上限は adventurer.expeditionStamina（生成時にランクごとの範囲で決まる）、
+// 現在値は adventurerProgress.currentStamina に保持する。
+// 派遣で消費した分が残り、1ターンごとに回復する（不在中も回復）。
+// 来店して料理を食べると追加で回復する（お気に入りは多め。tavern.js）。
+// 能力の会話・噂話で判明する（段階1：上限の帯 低／中／高、
+// 段階2：現在値／上限の正確な数字）。未判明の間は派遣画面でも
+// 現在値と到達見込みを出さない。
 //
 // ランクアップは、獲得した調査度の加算式で判定する
 // （今のランクで稼いだ新規調査度の累計が閾値を超えたら上がる。
@@ -36,6 +45,7 @@
 //   state.lastDispatchByAdventurer：冒険者ごとの前回の派遣先
 //     （「前回と同じ」を繰り返す導線用）
 //   state.dispatchHistory：派遣の記録（新しい順、保持件数は上限あり）
+//   state.pendingDispatchReports：報告待ちの派遣結果（翌朝に反映・表示）
 //   state.adventurerProgress[id]：rank（ランクアップ後のランク）、
 //     totalSurvey（累計獲得調査度）、surveySinceRankUp（今のランクで
 //     稼いだ調査度）、totalDispatches（派遣回数）、awayUntilDay
@@ -64,6 +74,7 @@ function getAdventurerProgress(adventurerId) {
       surveySinceRankUp: 0,
       totalDispatches: 0,
       awayUntilDay: 0,
+      currentStamina: null,
     };
   }
 
@@ -156,15 +167,119 @@ function getExpeditionStaminaTier(value) {
   return DISPATCH_STAMINA_TIERS[DISPATCH_STAMINA_TIERS.length - 1];
 }
 
-// スタミナの表示（判明段階に応じて「？」／帯名／正確な数字）
-function getExpeditionStaminaDisplay(adventurer) {
+// スタミナの上限（生成時に決まる値）
+function getMaxExpeditionStamina(adventurer) {
+  return ensureExpeditionStamina(adventurer);
+}
+
+// スタミナの現在値（記録が無ければ満タン。0〜上限に収める）
+function getCurrentExpeditionStamina(adventurer) {
+  const max = getMaxExpeditionStamina(adventurer);
+  const progress =
+    state && isPlainObject(state.adventurerProgress)
+      ? state.adventurerProgress[adventurer.id]
+      : null;
+  if (!progress || !Number.isInteger(progress.currentStamina)) {
+    return max;
+  }
+  return Math.min(max, Math.max(0, progress.currentStamina));
+}
+
+// スタミナの現在値を記録する（0〜上限に収める）
+function setCurrentExpeditionStamina(adventurer, value) {
+  const max = getMaxExpeditionStamina(adventurer);
+  const progress = getAdventurerProgress(adventurer.id);
+  const clamped = Math.min(max, Math.max(0, Math.floor(value)));
+  if (progress) progress.currentStamina = clamped;
+  return clamped;
+}
+
+// スタミナを回復する。戻り値：実際に回復した量（上限で頭打ち）
+function recoverExpeditionStamina(adventurer, amount) {
+  const before = getCurrentExpeditionStamina(adventurer);
+  const after = setCurrentExpeditionStamina(adventurer, before + amount);
+  return after - before;
+}
+
+// 1ターンぶんのスタミナ回復（日付が進むときに全員へ。不在中も回復する）
+function recoverAllExpeditionStamina() {
+  if (!Array.isArray(adventurers)) return;
+  adventurers.forEach(function (adventurer) {
+    recoverExpeditionStamina(
+      adventurer,
+      DISPATCH_STAMINA_RECOVERY_PER_TURN,
+    );
+  });
+}
+
+// スタミナの判明段階（0：未判明／1：上限の帯／2：正確な数字）
+function getExpeditionStaminaKnowledgeStage(adventurer) {
   const entry = knowledge[adventurer.id];
-  const stage = entry ? entry.expeditionStamina || 0 : 0;
+  return entry ? entry.expeditionStamina || 0 : 0;
+}
+
+// スタミナの表示（判明段階に応じて「？」／上限の帯名／現在値／上限）
+function getExpeditionStaminaDisplay(adventurer) {
+  const stage = getExpeditionStaminaKnowledgeStage(adventurer);
   if (stage === 0) return "？";
 
-  const value = ensureExpeditionStamina(adventurer);
-  if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) return String(value);
-  return getExpeditionStaminaTier(value).label;
+  const max = getMaxExpeditionStamina(adventurer);
+  if (stage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
+    return getCurrentExpeditionStamina(adventurer) + "／" + max;
+  }
+  return getExpeditionStaminaTier(max).label;
+}
+
+// 残りスタミナでその場所をどこまで進めるかの見込み（調査度の到達目安）
+// チェックポイント判定と道中イベントは含めない、素の進行だけの計算。
+// initialSurvey は現在の調査度（報告待ちの分を含む見込み値でもよい）
+function estimateDispatchReachSurvey(stamina, initialSurvey) {
+  let survey = 0;
+  let remaining = stamina;
+
+  while (survey < 100 && remaining > 0) {
+    const nextBoundary = Math.min(
+      100,
+      (Math.floor(survey / DISPATCH_SEGMENT_SIZE) + 1) *
+        DISPATCH_SEGMENT_SIZE,
+    );
+    const knownPart = Math.max(
+      0,
+      Math.min(nextBoundary, initialSurvey) - survey,
+    );
+    const newPart = nextBoundary - survey - knownPart;
+    const cost =
+      (knownPart * DISPATCH_STAMINA_COST_KNOWN_SEGMENT +
+        newPart * DISPATCH_STAMINA_COST_NEW_SEGMENT) /
+      DISPATCH_SEGMENT_SIZE;
+
+    if (remaining < cost) {
+      // 境目までは届かない。残りで進める分だけ進む
+      let left = remaining;
+      if (knownPart > 0) {
+        const advance = Math.min(
+          knownPart,
+          (left * DISPATCH_SEGMENT_SIZE) /
+            DISPATCH_STAMINA_COST_KNOWN_SEGMENT,
+        );
+        survey += advance;
+        left -=
+          (advance * DISPATCH_STAMINA_COST_KNOWN_SEGMENT) /
+          DISPATCH_SEGMENT_SIZE;
+      }
+      if (left > 0 && survey >= initialSurvey) {
+        survey +=
+          (left * DISPATCH_SEGMENT_SIZE) /
+          DISPATCH_STAMINA_COST_NEW_SEGMENT;
+      }
+      break;
+    }
+
+    remaining -= cost;
+    survey = nextBoundary;
+  }
+
+  return Math.min(100, Math.floor(survey));
 }
 
 // ===== 機嫌・不在 =====
@@ -226,8 +341,41 @@ function isAdventurerAway(adventurerId) {
 
 // ===== 派遣先とチェックポイント =====
 
+// 報告待ちの派遣結果の一覧（翌朝の報告で反映・表示する）
+function getPendingDispatchReports() {
+  if (!state || !Array.isArray(state.pendingDispatchReports)) return [];
+  return state.pendingDispatchReports;
+}
+
+// 報告待ちの分まで含めた、その場所の調査度の見込み値
+// （同じ夜に複数人を同じ場所へ派遣しても、進行が二重にならないように）
+function getProjectedPlaceSurvey(area, placeIndex) {
+  let survey = getRegionProgress(area).places[placeIndex] || 0;
+  getPendingDispatchReports().forEach(function (report) {
+    if (report.area === area && report.placeIndex === placeIndex) {
+      survey = Math.max(survey, report.finalSurvey || 0);
+    }
+  });
+  return survey;
+}
+
+// 報告待ちで突破が確定しているチェックポイントか
+function isCheckpointPendingCleared(area, placeIndex, boundary) {
+  return getPendingDispatchReports().some(function (report) {
+    return (
+      report.area === area &&
+      report.placeIndex === placeIndex &&
+      Array.isArray(report.clearedCheckpoints) &&
+      report.clearedCheckpoints.some(function (cp) {
+        return cp.boundary === boundary;
+      })
+    );
+  });
+}
+
 // 派遣できる場所の一覧（解放済み地域の、発見済み場所）
-// 戻り値：[{ area, placeIndex, placeName, survey, checkpoints }]
+// survey は現在の調査度、projectedSurvey は報告待ち分を含む見込み値
+// 戻り値：[{ area, placeIndex, placeName, survey, projectedSurvey, checkpoints }]
 function getDispatchDestinations() {
   const destinations = [];
 
@@ -238,6 +386,7 @@ function getDispatchDestinations() {
         placeIndex: placeIndex,
         placeName: getRegionPlaceName(area, placeIndex),
         survey: getRegionProgress(area).places[placeIndex] || 0,
+        projectedSurvey: getProjectedPlaceSurvey(area, placeIndex),
         checkpoints: getPlaceCheckpoints(area, placeIndex),
       });
     });
@@ -302,10 +451,18 @@ function checkpointKey(area, placeIndex, boundary) {
 
 // そのチェックポイントを突破済みか
 function isCheckpointCleared(area, placeIndex, boundary) {
-  if (!state || !Array.isArray(state.dispatchCheckpoints)) return false;
-  return state.dispatchCheckpoints.includes(
-    checkpointKey(area, placeIndex, boundary),
-  );
+  if (
+    state &&
+    Array.isArray(state.dispatchCheckpoints) &&
+    state.dispatchCheckpoints.includes(
+      checkpointKey(area, placeIndex, boundary),
+    )
+  ) {
+    return true;
+  }
+  // 報告待ちの派遣で突破が確定している分も、突破済みとして扱う
+  // （同じ夜の次の派遣や、報告前の表示で二重に判定しないため）
+  return isCheckpointPendingCleared(area, placeIndex, boundary);
 }
 
 // チェックポイントを突破済みとして記録する
@@ -350,12 +507,16 @@ function rollCheckpoint(adventurer, checkpoint) {
   };
 }
 
-// ===== 派遣の実行 =====
+// ===== 派遣の実行（夜に確定し、翌朝の報告で反映する）=====
 
-// 派遣1件を実行し、結果を返す（礼金・評判・調査度・友好度・不在を反映する）
+// 派遣1件の判定を確定し、報告待ちとして保持する。
+// その夜は出発までで、礼金・評判・調査度・獲得物・ランクアップは
+// 翌朝の報告（applyPendingDispatchReports）で反映する。
+// スタミナの消費と不在の設定だけは派遣時に確定する
+// （翌朝の回復・来店判定に使うため）。
 // adventurerIndex は来店者としての添字（機嫌判定用。省略時は機嫌を問わない）
-// 戻り値：結果オブジェクト。受けなかった場合は { accepted: false, reason }
-function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
+// 戻り値：報告待ち結果オブジェクト。受けなかった場合は { accepted: false, reason }
+function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
   const placeName = getRegionPlaceName(area, placeIndex);
 
   // 不機嫌な冒険者は受けない（それ以外は必ず受ける）
@@ -365,7 +526,8 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
   ) {
     return {
       accepted: false,
-      adventurer: adventurer,
+      adventurerId: adventurer.id,
+      adventurerName: adventurer.name,
       area: area,
       placeIndex: placeIndex,
       placeName: placeName,
@@ -376,11 +538,13 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     };
   }
 
-  const progress = getRegionProgress(area);
-  const initialSurvey = progress.places[placeIndex] || 0;
+  // 報告待ちの分まで含めた調査度から進む
+  // （同じ夜に複数人を同じ場所へ派遣しても二重に進まない）
+  const initialSurvey = getProjectedPlaceSurvey(area, placeIndex);
   const checkpoints = getPlaceCheckpoints(area, placeIndex);
 
-  let stamina = ensureExpeditionStamina(adventurer);
+  const staminaBefore = getCurrentExpeditionStamina(adventurer);
+  let stamina = staminaBefore;
   // 入口（0％）から進む。調査済み部分は通過コスト15／区画、
   // 未踏部分は60／区画。スタミナが切れたらそこで帰還する
   let survey = 0;
@@ -406,11 +570,6 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     if (standingCheckpoint) {
       const result = rollCheckpoint(adventurer, standingCheckpoint);
       if (result.success) {
-        markCheckpointCleared(
-          area,
-          placeIndex,
-          standingCheckpoint.boundary,
-        );
         standingCheckpoint.cleared = true;
         clearedNow.push(standingCheckpoint);
         lines.push(
@@ -484,7 +643,6 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     if (checkpoint) {
       const result = rollCheckpoint(adventurer, checkpoint);
       if (result.success) {
-        markCheckpointCleared(area, placeIndex, checkpoint.boundary);
         checkpoint.cleared = true;
         clearedNow.push(checkpoint);
         lines.push(
@@ -561,7 +719,7 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     }
   });
 
-  // 調査度と地域連動（情報度・街道・大型・竜）を反映する
+  // 地域連動（情報度・街道・大型・竜）の加算量。反映は翌朝の報告で
   let largeGain = 0;
   clearedNow.forEach(function (checkpoint) {
     if (checkpoint.kind === "large") {
@@ -574,29 +732,27 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
   const roadGain =
     gained > 0 ? Math.ceil(gained * DISPATCH_REGION_ROAD_RATE) : 0;
 
-  addRegionInfo(area, {
-    info: infoGain,
-    road: roadGain,
-    place: gained,
-    placeIndex: placeIndex,
-    large: largeGain,
-    dragon: dragonGain,
-  });
-
-  // 地域限定の品の獲得（条件を満たした状態で探索したら、確率で入手）
+  // 地域限定の品の獲得抽選（入手の反映は翌朝の報告で。
+  // 報告待ちで予約済みのイベントは候補から外す）
   let itemEvent = null;
   if (
     typeof getEligibleRegionEventsForDispatch === "function" &&
     Math.random() < DISPATCH_ITEM_EVENT_CHANCE
   ) {
-    const eligible = getEligibleRegionEventsForDispatch(area, placeIndex);
+    const reservedIds = getPendingDispatchReports()
+      .map(function (report) {
+        return report.itemEventId;
+      })
+      .filter(Boolean);
+    const eligible = getEligibleRegionEventsForDispatch(
+      area,
+      placeIndex,
+    ).filter(function (event) {
+      return !reservedIds.includes(event.id);
+    });
     if (eligible.length > 0) {
-      const event = pickRandom(eligible);
-      const master = grantRegionEventReward(event);
-      if (master) {
-        itemEvent = event;
-        lines.push(event.text || formatRegionEventRewardText(event));
-      }
+      itemEvent = pickRandom(eligible);
+      lines.push(itemEvent.text || formatRegionEventRewardText(itemEvent));
     }
   }
 
@@ -609,14 +765,12 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     (DISPATCH_REWARD_BASE + gained * DISPATCH_REWARD_PER_SURVEY) *
       (1 + rewardBonusRate),
   );
-  money += reward;
 
   // 評判（区画到達・踏破・チェックポイント初突破）
   const reputationGain =
     segmentsReached * DISPATCH_REPUTATION_SEGMENT +
     (completed ? DISPATCH_REPUTATION_COMPLETE : 0) +
     clearedNow.length * DISPATCH_REPUTATION_CHECKPOINT;
-  reputation += reputationGain;
 
   // 友好度（完了で+5、踏破・突破で追加）
   const friendshipGain =
@@ -624,21 +778,19 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     (completed || clearedNow.length > 0
       ? FRIENDSHIP_GAIN_DISPATCH_BONUS
       : 0);
-  if (typeof addFriendship === "function") {
-    addFriendship(adventurer.id, friendshipGain);
-  }
 
-  // 実績・ランクアップ・不在
-  const advProgress = getAdventurerProgress(adventurer.id);
-  advProgress.totalDispatches++;
-  const rankUps = addSurveyToProgress(adventurer, gained);
-
+  // 不在（到達区画の深さ連動）。来店判定に使うので派遣時に確定する
   const absenceTurns = completed
     ? DISPATCH_ABSENCE_TURNS.complete
     : finalSurvey >= DISPATCH_ABSENCE_DEEP_SURVEY
       ? DISPATCH_ABSENCE_TURNS.deep
       : DISPATCH_ABSENCE_TURNS.shallow;
+  const advProgress = getAdventurerProgress(adventurer.id);
   advProgress.awayUntilDay = day + absenceTurns;
+
+  // スタミナの消費を確定する（残りは持続し、ターンごとに回復する。
+  // 道中イベントで増えた分も上限を超えない）
+  const staminaAfter = setCurrentExpeditionStamina(adventurer, stamina);
 
   // 前回の派遣先として記録（繰り返し導線用）
   if (!isPlainObject(state.lastDispatchByAdventurer)) {
@@ -649,14 +801,12 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     placeIndex: placeIndex,
   };
 
-  // 手土産（友好度に応じた確率。装飾品の gift 区分）
-  if (typeof maybeGiveDecorationGift === "function") {
-    maybeGiveDecorationGift(adventurer);
-  }
-
-  const result = {
+  const report = {
     accepted: true,
-    adventurer: adventurer,
+    dispatchDay: day,
+    reportDay: day + 1,
+    adventurerId: adventurer.id,
+    adventurerName: adventurer.name,
     area: area,
     placeIndex: placeIndex,
     placeName: placeName,
@@ -665,42 +815,173 @@ function runDispatch(adventurer, area, placeIndex, adventurerIndex) {
     gained: gained,
     completed: completed,
     segmentsReached: segmentsReached,
-    clearedCheckpoints: clearedNow,
-    stoppedAtCheckpoint: stoppedAtCheckpoint,
-    itemEvent: itemEvent,
+    clearedCheckpoints: clearedNow.map(function (cp) {
+      return { boundary: cp.boundary, kind: cp.kind, label: cp.label };
+    }),
+    stoppedCheckpointLabel: stoppedAtCheckpoint
+      ? stoppedAtCheckpoint.label
+      : null,
+    itemEventId: itemEvent ? itemEvent.id : null,
     reward: reward,
     reputationGain: reputationGain,
     friendshipGain: friendshipGain,
-    rankUps: rankUps,
     absenceTurns: absenceTurns,
+    staminaBefore: staminaBefore,
+    staminaAfter: staminaAfter,
+    regionGains: {
+      info: infoGain,
+      road: roadGain,
+      large: largeGain,
+      dragon: dragonGain,
+    },
     lines: lines,
   };
 
-  // 記録とログ
-  recordDispatchHistory(result);
-  addLog(day + "日目：" + formatDispatchResultText(result));
-  if (reputationGain > 0 && typeof pushTelop === "function") {
-    pushTelop(
-      area + "「" + placeName + "」の調査が進み、評判が上がった",
-    );
+  if (!Array.isArray(state.pendingDispatchReports)) {
+    state.pendingDispatchReports = [];
   }
-  rankUps.forEach(function (rank) {
-    addLog(
-      day +
-        "日目：" +
-        adventurer.name +
-        "のランクが" +
-        rank +
-        "に上がった。",
-    );
-    if (typeof pushTelop === "function") {
-      pushTelop(adventurer.name + "のランクが" + rank + "に上がった");
+  state.pendingDispatchReports.push(report);
+  saveGame();
+  return report;
+}
+
+// 報告待ちのうち、報告日を迎えたものを反映する（翌朝の報告ステップで呼ぶ）
+// 戻り値：反映した報告の一覧（rankUps を付けたもの）。無ければ空
+function applyPendingDispatchReports() {
+  const pending = getPendingDispatchReports();
+  const due = pending.filter(function (report) {
+    return report.reportDay <= day;
+  });
+  if (due.length === 0) return [];
+
+  // 先に一覧から外してから反映する（反映中の保存で二重にならないように）
+  state.pendingDispatchReports = pending.filter(function (report) {
+    return report.reportDay > day;
+  });
+
+  const applied = [];
+  due.forEach(function (report) {
+    const adventurer = adventurers.find(function (a) {
+      return a.id === report.adventurerId;
+    });
+
+    // 調査度と地域連動を反映する
+    const gains = report.regionGains || {};
+    addRegionInfo(report.area, {
+      info: gains.info || 0,
+      road: gains.road || 0,
+      place: report.gained,
+      placeIndex: report.placeIndex,
+      large: gains.large || 0,
+      dragon: gains.dragon || 0,
+    });
+
+    // チェックポイント突破を記録する
+    (report.clearedCheckpoints || []).forEach(function (cp) {
+      markCheckpointCleared(report.area, report.placeIndex, cp.boundary);
+    });
+
+    // 地域限定の品の入手
+    if (report.itemEventId && typeof getRegionEvents === "function") {
+      const event = getRegionEvents().find(function (e) {
+        return e.id === report.itemEventId;
+      });
+      if (event) grantRegionEventReward(event);
     }
+
+    // 礼金と評判
+    money += report.reward || 0;
+    reputation += report.reputationGain || 0;
+
+    // 友好度・実績・ランクアップ
+    let rankUps = [];
+    if (adventurer) {
+      if (typeof addFriendship === "function") {
+        addFriendship(adventurer.id, report.friendshipGain || 0);
+      }
+      const advProgress = getAdventurerProgress(adventurer.id);
+      advProgress.totalDispatches++;
+      rankUps = addSurveyToProgress(adventurer, report.gained);
+
+      // 手土産（友好度に応じた確率。装飾品の gift 区分）
+      if (typeof maybeGiveDecorationGift === "function") {
+        maybeGiveDecorationGift(adventurer);
+      }
+    }
+
+    const result = Object.assign({}, report, { rankUps: rankUps });
+    applied.push(result);
+
+    // 記録とログ
+    recordDispatchHistory(result);
+    addLog(
+      day + "日目：派遣の報告。" + formatDispatchResultText(result),
+    );
+    if (report.reputationGain > 0 && typeof pushTelop === "function") {
+      pushTelop(
+        report.area +
+          "「" +
+          report.placeName +
+          "」の調査が進み、評判が上がった",
+      );
+    }
+    rankUps.forEach(function (rank) {
+      addLog(
+        day +
+          "日目：" +
+          report.adventurerName +
+          "のランクが" +
+          rank +
+          "に上がった。",
+      );
+      if (typeof pushTelop === "function") {
+        pushTelop(report.adventurerName + "のランクが" + rank + "に上がった");
+      }
+    });
   });
 
   saveGame();
   updateStatus();
-  return result;
+  return applied;
+}
+
+// 報告日を迎えた報告待ちがあるか
+function hasDueDispatchReports() {
+  return getPendingDispatchReports().some(function (report) {
+    return report.reportDay <= day;
+  });
+}
+
+// 翌朝の「派遣の報告」ステップを表示する（報告が無ければ false）
+// 反映はこの時点で済ませ、画面には結果の一覧を出す
+function showDispatchReportStep() {
+  if (!hasDueDispatchReports()) return false;
+
+  phase = "dispatchReport";
+  const applied = applyPendingDispatchReports();
+  const list = document.getElementById("dispatchReportList");
+  if (list) {
+    list.replaceChildren();
+    applied.forEach(function (result) {
+      const row = document.createElement("div");
+      row.className = "brokerage-row";
+      const line = document.createElement("p");
+      line.textContent = formatDispatchResultText(result);
+      row.appendChild(line);
+      list.appendChild(row);
+    });
+  }
+
+  updateStatus();
+  scrollToTop();
+  return true;
+}
+
+// 派遣の報告を終えて、朝の行動へ進む
+function finishDispatchReport() {
+  if (phase !== "dispatchReport") return;
+  phase = "morning";
+  updateStatus();
 }
 
 // 道中イベントの内容を1つ選ぶ
@@ -716,7 +997,7 @@ function rollDispatchEventOutcome() {
   return DISPATCH_EVENT_OUTCOMES[DISPATCH_EVENT_OUTCOMES.length - 1];
 }
 
-// 派遣結果の要約文（ログ・記録・結果表示で共用）
+// 派遣結果の要約文（ログ・記録・報告表示で共用）
 function formatDispatchResultText(result) {
   if (!result.accepted) {
     return result.lines.join("");
@@ -724,7 +1005,7 @@ function formatDispatchResultText(result) {
 
   const parts = [];
   parts.push(
-    result.adventurer.name +
+    result.adventurerName +
       "は" +
       result.area +
       "「" +
@@ -737,7 +1018,7 @@ function formatDispatchResultText(result) {
       (result.completed ? "・踏破" : "") +
       "）。",
   );
-  result.lines.forEach(function (line) {
+  (result.lines || []).forEach(function (line) {
     parts.push(line);
   });
   parts.push(
@@ -747,11 +1028,9 @@ function formatDispatchResultText(result) {
       (result.reputationGain > 0
         ? "、評判+" + result.reputationGain
         : "") +
-      "。次に来店するのは" +
-      (result.absenceTurns + 1) +
-      "日後。",
+      "。",
   );
-  if (result.rankUps.length > 0) {
+  if (result.rankUps && result.rankUps.length > 0) {
     parts.push(
       "ランクが" + result.rankUps[result.rankUps.length - 1] + "に上がった。",
     );
@@ -765,9 +1044,9 @@ function recordDispatchHistory(result) {
     state.dispatchHistory = [];
   }
   state.dispatchHistory.unshift({
-    day: day,
-    adventurerId: result.adventurer.id,
-    adventurerName: result.adventurer.name,
+    day: result.dispatchDay || day,
+    adventurerId: result.adventurerId,
+    adventurerName: result.adventurerName,
     area: result.area,
     placeName: result.placeName,
     initialSurvey: result.initialSurvey,
@@ -831,7 +1110,12 @@ function renderDispatchStatus(container) {
       [
         dest.area,
         dest.placeName,
-        dest.survey + "％" + (dest.survey >= 100 ? "（踏破）" : ""),
+        dest.survey +
+          "％" +
+          (dest.survey >= 100 ? "（踏破）" : "") +
+          (dest.projectedSurvey > dest.survey
+            ? "（報告待ちで" + dest.projectedSurvey + "％）"
+            : ""),
         checkpointText,
       ],
       false,
@@ -856,6 +1140,28 @@ function renderDispatchStatus(container) {
           .join("、")
       : "派遣で不在の冒険者はいません。";
   container.appendChild(absentLine);
+
+  // 報告待ちの派遣（翌朝の報告で反映される）
+  const pending = getPendingDispatchReports();
+  if (pending.length > 0) {
+    const pendingLine = document.createElement("p");
+    pendingLine.textContent =
+      "報告待ちの派遣：" +
+      pending
+        .map(function (report) {
+          return (
+            report.adventurerName +
+            "（" +
+            report.area +
+            "・" +
+            report.placeName +
+            "）"
+          );
+        })
+        .join("、") +
+      "。結果は翌朝の報告で分かる。";
+    container.appendChild(pendingLine);
+  }
 }
 
 // 派遣の記録タブ：最近の派遣結果
