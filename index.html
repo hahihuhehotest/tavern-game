@@ -235,7 +235,7 @@
           <div id="plazaAdventurerInfo" class="info-box"></div>
         </details>
         <p class="action-note">
-          対応は、好みの会話・能力の会話・情報交換・雑談のうち1つだけです。（朝の広場での対応は、夜の営業中の対応とは別枠です。依頼の斡旋は広場ではしません）
+          対応は、好みの会話・能力の会話・情報交換・雑談のうち1つだけです。（朝の広場での対応は、夜の営業中の対応とは別枠です。調査派遣は広場では頼めません）
         </p>
         <button id="plazaPrefTalkButton" type="button">好みの会話</button>
         <button id="plazaAbilityTalkButton" type="button">能力の会話</button>
@@ -307,8 +307,8 @@
 
     <section id="tavernSection" hidden>
       <!-- ステップ1：営業中（冒険者への対応）。
-           全員の対応を終えると、依頼斡旋フェイズ→冒険者同士のイベント画面
-           →冒険者の様子（ある日だけ）→リザルト画面へ進む。
+           全員の対応を終えると、派遣フェイズ→冒険者同士のイベント画面
+           →リザルト画面へ進む。
            ステップの切り替えは tavern.js の setTavernClosingStep が行う -->
       <div id="tavernBusinessStep">
         <h2>酒場の営業</h2>
@@ -336,14 +336,19 @@
         </button>
       </div>
 
-      <!-- ステップ2：依頼斡旋フェイズ（全員の対応の後に、冒険者が自分で依頼を受ける） -->
-      <div id="questBrokerageStep" hidden>
-        <h2>依頼の斡旋</h2>
+      <!-- ステップ2：派遣フェイズ（全員の対応の後に、来店者へ調査派遣を頼む） -->
+      <div id="dispatchStep" hidden>
+        <h2>調査派遣</h2>
         <p class="action-note">
-          今日来ている冒険者が、今日の依頼の中から受けたいものを自分で受けました。
+          今日来ている冒険者に、場所を指定して調査を頼めます。開拓本部から礼金が出るので、店が払うことはありません。不機嫌な冒険者は受けません。
         </p>
-        <div id="questBrokerageList"></div>
-        <button id="finishBrokerageButton" type="button">次へ進む</button>
+        <div id="dispatchList"></div>
+        <button id="confirmDispatchButton" type="button">
+          この派遣で確定する
+        </button>
+        <button id="finishDispatchButton" type="button" hidden>
+          次へ進む
+        </button>
       </div>
 
       <!-- ステップ3：冒険者同士のイベント（状況→会話→結果） -->
@@ -355,16 +360,7 @@
         <button id="showDayResultButton" type="button">営業結果を見る</button>
       </div>
 
-      <!-- ステップ4：冒険者の様子（依頼遂行中・完了の場面。ある日だけ） -->
-      <div id="adventureScenesStep" hidden>
-        <h2>冒険者の様子</h2>
-        <div id="roadEventScenes" class="info-box" hidden></div>
-        <button id="showDayResultFromAdventureButton" type="button">
-          営業結果を見る
-        </button>
-      </div>
-
-      <!-- ステップ5：リザルト（今日の売上） -->
+      <!-- ステップ4：リザルト（今日の売上） -->
       <div id="dayResultStep" hidden>
         <h2>営業結果</h2>
         <div id="daySummary" class="info-box" hidden></div>
@@ -378,29 +374,27 @@
     </section>
     </div><!-- /viewMain -->
 
-    <!-- ===== 依頼状況のビュー（3種類はタブ切り替えで1つだけ出す） ===== -->
+    <!-- ===== 調査状況のビュー（3種類はタブ切り替えで1つだけ出す） ===== -->
     <section id="viewQuests" hidden>
-      <h2>依頼状況</h2>
+      <h2>調査状況</h2>
 
-      <div class="tab-bar" id="questTabBar">
-        <button type="button" data-quest-tab="today" class="active">
-          今日の依頼
+      <div class="tab-bar" id="dispatchTabBar">
+        <button type="button" data-dispatch-tab="progress" class="active">
+          調査進捗
         </button>
-        <button type="button" data-quest-tab="active">進行中の依頼</button>
-        <button type="button" data-quest-tab="shop">店主への依頼</button>
+        <button type="button" data-dispatch-tab="history">派遣の記録</button>
+        <button type="button" data-dispatch-tab="shop">店主への依頼</button>
       </div>
 
-      <div id="questPanelToday">
-        <div id="questTodayMorning" class="info-box"></div>
-        <!-- 依頼傾向の設定（quests.js の renderQuestTendencySettings が描く。折りたたみ） -->
-        <div id="questTendencyBox" class="info-box"></div>
+      <div id="dispatchPanelProgress">
+        <div id="dispatchStatus" class="info-box"></div>
       </div>
 
-      <div id="questPanelActive" hidden>
-        <div id="activeQuestsMorning" class="info-box"></div>
+      <div id="dispatchPanelHistory" hidden>
+        <div id="dispatchHistory" class="info-box"></div>
       </div>
 
-      <div id="questPanelShop" hidden>
+      <div id="dispatchPanelShop" hidden>
         <div id="shopRequestsMorning" class="info-box"></div>
       </div>
     </section>
@@ -425,7 +419,7 @@
 
     <!-- ===== 下部固定ナビ（どの画面からでも押せる） ===== -->
     <nav id="bottomNav">
-      <button type="button" data-view="quests">依頼状況</button>
+      <button type="button" data-view="quests">調査状況</button>
       <button type="button" data-view="shop">店の情報</button>
       <button type="button" data-view="main" class="active">メイン</button>
       <button type="button" data-view="adventurers">冒険者の情報</button>
@@ -446,7 +440,7 @@
           "js/data-loader.js",
           "js/generation.js",
           "js/ui.js",
-          "js/quests.js",
+          "js/dispatch.js",
           "js/regions.js",
           "js/commerce.js",
           "js/region-events.js",
