@@ -2063,7 +2063,7 @@ function talkTo(index, kind) {
   );
 
   // 冒険者同士の出来事は、ここでは発生させない
-  // （依頼斡旋フェイズの後に発生させる）
+  // （全員の対応終了後、派遣フェイズの前に発生させる）
 }
 
 function nextAdventurer(index) {
@@ -2279,7 +2279,7 @@ function renderDispatchPhase() {
   });
 }
 
-// 派遣フェイズへ進む（全員の対応終了後）
+// 派遣フェイズへ進む（冒険者同士のイベントの後。ペアが無い日は対応終了後）
 // 初期選択は前回と同じ派遣先（まだ派遣できる場所のときだけ）
 function startDispatchPhase() {
   if (!dispatchSelections) {
@@ -2332,15 +2332,10 @@ function confirmDispatch() {
   updateStatus();
 }
 
-// 派遣を終えて、冒険者同士のイベント（ペアが組めない日はリザルト）へ進む
+// 派遣を終えてリザルトへ進む（冒険者同士のイベントは派遣の前に済んでいる）
 function finishDispatchPhase() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== "dispatch") return;
-
-  if (hasPendingPairEvent()) {
-    tryFirePairEvent();
-    return;
-  }
 
   // showDayResult は派遣中（"dispatch"）の呼び出しを弾くので、
   // 派遣を終えた印としてステップを戻してから進む
@@ -2943,7 +2938,7 @@ function renderDaySummary(container) {
   container.appendChild(table);
 }
 
-// ===== 営業の締め（全員の対応終了→派遣→イベント→リザルト→翌朝） =====
+// ===== 営業の締め（全員の対応終了→イベント→派遣→リザルト→翌朝） =====
 
 // 営業画面のステップ表示を切り替える
 // step：null（営業中）／"dispatch"（派遣）／
@@ -2982,28 +2977,41 @@ function showPairEventStep(result) {
     result.resultLines.join("\n");
 
   document.getElementById("showDayResultButton").textContent =
-    "営業結果を見る";
+    getTodaysVisitorCount() > 0 ? "依頼を出す" : "営業結果を見る";
 
   setTavernClosingStep("pair");
 }
 
 // 全員の対応が終わったときの入り口（「全員の対応を終える」ボタン、
 // 来客0人の日の「営業結果を見る」ボタン）。
-// 来客がいる日は派遣フェイズへ進む。
-// 来客が無い日は、冒険者同士のイベント画面
-// （ペアが組めない日は直接リザルト）へ進む
+// 冒険者同士のイベント画面→派遣フェイズ→リザルトの順に進む。
+// ペアが組めない日は派遣へ直接進み、来客が無い日は直接リザルトへ進む
 function finishTavernBusiness() {
   if (phase !== "tavern") return;
   if (tavernClosingStep !== null) return;
   if (handledCount < getTodaysVisitorCount()) return;
+
+  if (hasPendingPairEvent()) {
+    tryFirePairEvent();
+    return;
+  }
 
   if (getTodaysVisitorCount() > 0) {
     startDispatchPhase();
     return;
   }
 
-  if (hasPendingPairEvent()) {
-    tryFirePairEvent();
+  showDayResult();
+}
+
+// 冒険者同士のイベント画面を終えて、派遣フェイズ
+// （来客が無い日はリザルト）へ進む
+function finishPairEventStep() {
+  if (phase !== "tavern") return;
+  if (tavernClosingStep !== "pair") return;
+
+  if (getTodaysVisitorCount() > 0) {
+    startDispatchPhase();
     return;
   }
 
@@ -3112,7 +3120,7 @@ function endDay() {
   if (tavernClosingStep === "result") {
     goToNextDay();
   } else if (tavernClosingStep === "pair") {
-    showDayResult();
+    finishPairEventStep();
   } else if (tavernClosingStep === "dispatch") {
     finishDispatchPhase();
   } else {

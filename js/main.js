@@ -16,7 +16,7 @@ function setupEventListeners() {
       showView("shop");
     });
 
-  // 営業の締め：全員の対応終了→派遣→冒険者同士のイベント
+  // 営業の締め：全員の対応終了→冒険者同士のイベント→派遣
   // →営業結果→次の日
   // （endDayButton は来客0人の日だけ押せる。その日は直接営業結果へ）
   document
@@ -30,7 +30,7 @@ function setupEventListeners() {
     .addEventListener("click", finishDispatchPhase);
   document
     .getElementById("showDayResultButton")
-    .addEventListener("click", showDayResult);
+    .addEventListener("click", finishPairEventStep);
   document
     .getElementById("nextDayButton")
     .addEventListener("click", goToNextDay);
