@@ -1571,9 +1571,11 @@ const DISPATCH_ITEM_EVENT_CHANCE = 0.35;
 
 // 礼金（開拓本部から酒場へ）【仮置き】
 // 基礎報酬＋新規に進んだ調査度1％あたりの額。
+// イメージは、冒険者への委託料10万円＋出来高最高10万円に対する
+// 斡旋料5％（基礎5,000円＝50G、出来高も最大50G程度）。
 // 装飾品 questRewardBonus が割合で乗る
-const DISPATCH_REWARD_BASE = 100;
-const DISPATCH_REWARD_PER_SURVEY = 5;
+const DISPATCH_REWARD_BASE = 50;
+const DISPATCH_REWARD_PER_SURVEY = 1;
 
 // 評判の上昇【仮置き】
 // 区画到達（25／50／75／100％）ごとに SEGMENT、場所踏破（100％到達）で
@@ -1598,14 +1600,22 @@ const DISPATCH_DRAGON_SURVEY_GAIN = 5;
 // 結果報告は翌朝（朝の行動の前）で、不在はそのあとも続く
 const DISPATCH_ABSENCE_TURNS = { shallow: 1, deep: 2, complete: 3 };
 
-// 撤退ライン（行動志向で決まる）【仮置き】
+// 撤退ライン（行動志向×判断志向で決まる）【仮置き】
 // スタミナの残りが上限のこの割合まで減ったら、そこで撤退して帰還する。
-// 慎重は温存して回転を速くし、勇敢は限界まで進む代わりに
-// 回復が遅く、スタミナ0帰還のペナルティも受けやすい
-const DISPATCH_RETREAT_STAMINA_RATE = {
-  cautious: 0.3,
-  normal: 0.15,
-  brave: 0
+// 基準は普通×普通＝30％。勇敢・直感は各-10％（深く行く方向）、
+// 慎重・熟考は各+10％（温存する方向）で、結果は10〜50％になる。
+// 温存して戻る冒険者は回復が速く回転し、深く行く冒険者は
+// 進行が進む代わりに回復に時間がかかる
+const DISPATCH_RETREAT_STAMINA_BASE_RATE = 0.3;
+const DISPATCH_RETREAT_BRAVERY_OFFSET = {
+  cautious: 0.1,
+  normal: 0,
+  brave: -0.1
+};
+const DISPATCH_RETREAT_JUDGMENT_OFFSET = {
+  deliberation: 0.1,
+  normal: 0,
+  intuition: -0.1
 };
 
 // スタミナの回復【仮置き】

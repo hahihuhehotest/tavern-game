@@ -2310,62 +2310,72 @@ function renderDispatchPhase() {
           : "なし";
       // 到達見込みはスタミナが正確に判明しているときだけ出す
       // （未判明・帯のみのときは、残量も見込みも出さない）。
-      // 撤退ラインは行動志向で決まる。志向が正確に判明していれば
-      // ライン込みの見込みを出し、未判明のときは志向を漏らさないよう
-      // 全志向ぶんの幅（慎重〜勇敢）で出す
+      // 撤退ラインは行動志向×判断志向で決まる。判明している軸だけを
+      // 反映し、未判明の軸はあり得る範囲の幅で出す（真の値を漏らさない）
       const staminaStage = getExpeditionStaminaKnowledgeStage(adventurer);
       const braveryLabels = { cautious: "慎重", normal: "普通", brave: "勇敢" };
+      const judgmentLabels = {
+        deliberation: "熟考",
+        normal: "普通",
+        intuition: "直感"
+      };
+      const retreatRange = getDispatchRetreatRateRange(adventurer);
+      const knownAxisText = [
+        retreatRange.braveryKnown
+          ? braveryLabels[adventurer.personality.bravery]
+          : null,
+        retreatRange.judgmentKnown
+          ? judgmentLabels[adventurer.personality.judgment]
+          : null
+      ]
+        .filter(Boolean)
+        .join("・");
+      const retreatRateText =
+        retreatRange.min === retreatRange.max
+          ? Math.round(retreatRange.min * 100) + "％"
+          : Math.round(retreatRange.min * 100) +
+            "〜" +
+            Math.round(retreatRange.max * 100) +
+            "％";
+      const retreatText =
+        (knownAxisText ? knownAxisText + "なので" : "") +
+        "スタミナ残り" +
+        retreatRateText +
+        "で撤退" +
+        (retreatRange.min === retreatRange.max
+          ? ""
+          : "（未判明の志向による）");
       let estimateText;
       if (staminaStage >= ABILITY_KNOWLEDGE_MAX_STAGE) {
         const currentStamina = getCurrentExpeditionStamina(adventurer);
         const maxStamina = getMaxExpeditionStamina(adventurer);
         const baseText =
           "残りスタミナ" + currentStamina + "／" + maxStamina + "で、";
-        if (isBraveryKnown(adventurer)) {
-          const bravery = adventurer.personality.bravery;
-          const retreatRate = getDispatchRetreatRate(adventurer);
-          estimateText =
-            baseText +
-            "調査度" +
-            estimateDispatchReachSurvey(
-              currentStamina,
-              dest.projectedSurvey,
-              getDispatchRetreatStamina(adventurer),
-            ) +
-            "％あたりまで進める見込み（" +
-            braveryLabels[bravery] +
-            "なので残り" +
-            Math.round(retreatRate * 100) +
-            "％で撤退。チェックポイントと道中イベントで前後する）。";
-        } else {
-          const cautiousReach = estimateDispatchReachSurvey(
-            currentStamina,
-            dest.projectedSurvey,
-            Math.ceil(maxStamina * DISPATCH_RETREAT_STAMINA_RATE.cautious),
-          );
-          const braveReach = estimateDispatchReachSurvey(
-            currentStamina,
-            dest.projectedSurvey,
-            0,
-          );
-          estimateText =
-            baseText +
-            "調査度" +
-            (cautiousReach === braveReach
-              ? cautiousReach + "％あたり"
-              : cautiousReach + "〜" + braveReach + "％あたり") +
-            "まで進める見込み（撤退の判断は行動志向による。チェックポイントと道中イベントで前後する）。";
-        }
+        // 温存する側（ラインが高い）ほど到達は浅く、深く行く側ほど深い
+        const shallowReach = estimateDispatchReachSurvey(
+          currentStamina,
+          dest.projectedSurvey,
+          Math.ceil(maxStamina * retreatRange.max),
+        );
+        const deepReach = estimateDispatchReachSurvey(
+          currentStamina,
+          dest.projectedSurvey,
+          Math.ceil(maxStamina * retreatRange.min),
+        );
+        estimateText =
+          baseText +
+          "調査度" +
+          (shallowReach === deepReach
+            ? shallowReach + "％あたり"
+            : shallowReach + "〜" + deepReach + "％あたり") +
+          "まで進める見込み（" +
+          retreatText +
+          "。チェックポイントと道中イベントで前後する）。";
       } else {
-        estimateText = "スタミナが正確に判明すると、到達見込みが分かる。";
-        if (isBraveryKnown(adventurer)) {
-          const bravery = adventurer.personality.bravery;
-          estimateText +=
-            braveryLabels[bravery] +
-            "なので、スタミナ残り" +
-            Math.round(getDispatchRetreatRate(adventurer) * 100) +
-            "％で撤退する。";
-        }
+        estimateText =
+          "スタミナが正確に判明すると、到達見込みが分かる。" +
+          retreatText +
+          "する。";
       }
       note.textContent =
         (isRepeat ? "前回と同じ派遣先。" : "") +

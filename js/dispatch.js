@@ -21,9 +21,10 @@
 // 調査の進み方：
 //   場所の調査度は25％ごとの4区画。未踏区画の踏破にはスタミナ60、
 //   調査済み区画の通過には15かかる【仮置き】。区画の途中でも
-//   進んだ分だけ調査度が加算される。撤退ラインは行動志向で決まり
-//   （慎重30％／普通15％／勇敢0％【仮置き】）、残りがそこまで
-//   減ったら撤退して帰還する。スタミナ0で帰還すると休養が長引く。
+//   進んだ分だけ調査度が加算される。撤退ラインは行動志向×判断志向で
+//   決まり（普通×普通30％、勇敢・直感は各-10％、慎重・熟考は各+10％で
+//   10〜50％【仮置き】）、残りがそこまで減ったら撤退して帰還する。
+//   スタミナ0で帰還すると休養が長引く。
 //   区画の境目にはチェックポイント（固定イベント）があり、
 //   判定に失敗するとそこで帰還する。突破したら次回以降は素通り。
 //   道中イベントでスタミナ増減・調査度追加・地域限定の品の獲得がある。
@@ -33,7 +34,7 @@
 // 現在値は adventurerProgress.currentStamina に保持する。
 // 派遣で消費した分が残り、1ターンごとに回復する（不在中も回復）。
 // 回復量は残量が多いほど増える【仮置き】ので、温存して戻る
-// 慎重な冒険者は回転が速く、使い果たす勇敢な冒険者は回復が遅い。
+// 冒険者は回転が速く、深く行く冒険者は回復が遅い。
 // 来店して料理を食べると追加で回復する（お気に入りは多め。tavern.js）。
 // 能力の会話・噂話で判明する（段階1：上限の帯 低／中／高、
 // 段階2：現在値／上限の正確な数字）。未判明の間は派遣画面でも
@@ -229,17 +230,25 @@ function recoverAllExpeditionStamina() {
   });
 }
 
-// 撤退ラインの割合（行動志向で決まる）【仮置き】
-// 慎重30％／普通15％／勇敢0％。志向が不明なデータは普通扱い
+// 撤退ラインの割合（行動志向×判断志向で決まる）【仮置き】
+// 基準は普通×普通＝30％。勇敢・直感は各-10％、慎重・熟考は各+10％で、
+// 勇敢×直感＝10％から慎重×熟考＝50％までの範囲になる。
+// 志向が不明なデータは、その軸を普通扱いにする
+function getDispatchRetreatRateFor(bravery, judgment) {
+  const braveryOffset = DISPATCH_RETREAT_BRAVERY_OFFSET[bravery];
+  const judgmentOffset = DISPATCH_RETREAT_JUDGMENT_OFFSET[judgment];
+  const rate =
+    DISPATCH_RETREAT_STAMINA_BASE_RATE +
+    (typeof braveryOffset === "number" ? braveryOffset : 0) +
+    (typeof judgmentOffset === "number" ? judgmentOffset : 0);
+  // 浮動小数点の誤差を落として、10〜50％の範囲に収める
+  return Math.min(0.5, Math.max(0.1, Math.round(rate * 100) / 100));
+}
+
 function getDispatchRetreatRate(adventurer) {
-  const bravery =
-    adventurer && adventurer.personality
-      ? adventurer.personality.bravery
-      : null;
-  const rate = DISPATCH_RETREAT_STAMINA_RATE[bravery];
-  return typeof rate === "number"
-    ? rate
-    : DISPATCH_RETREAT_STAMINA_RATE.normal;
+  const personality =
+    adventurer && adventurer.personality ? adventurer.personality : {};
+  return getDispatchRetreatRateFor(personality.bravery, personality.judgment);
 }
 
 // 撤退ラインのスタミナ値（残りがここまで減ったら撤退する）
@@ -250,11 +259,40 @@ function getDispatchRetreatStamina(adventurer) {
   );
 }
 
-// 行動志向が正確に判明しているか（段階3で確定）
-// 撤退ラインの表示は、判明しているときだけ志向名とあわせて出す
-function isBraveryKnown(adventurer) {
+// 志向が正確に判明しているか（段階3で確定）
+// 撤退ラインの表示は、判明している軸だけを反映し、
+// 未判明の軸は可能な範囲の幅として出す（真の値を漏らさない）
+function isPersonalityAxisKnown(adventurer, axis) {
   const entry = knowledge[adventurer.id];
-  return !!entry && (entry.bravery || 0) >= 3;
+  return !!entry && (entry[axis] || 0) >= 3;
+}
+
+// 判明している志向だけからあり得る撤退ラインの範囲
+// 両軸とも判明していれば min＝max、片方だけならその軸を固定した幅、
+// 両方未判明なら10〜50％の全体の幅になる
+function getDispatchRetreatRateRange(adventurer) {
+  const personality =
+    adventurer && adventurer.personality ? adventurer.personality : {};
+  const braveryKnown = isPersonalityAxisKnown(adventurer, "bravery");
+  const judgmentKnown = isPersonalityAxisKnown(adventurer, "judgment");
+  const braveryValues = braveryKnown
+    ? [personality.bravery]
+    : Object.keys(DISPATCH_RETREAT_BRAVERY_OFFSET);
+  const judgmentValues = judgmentKnown
+    ? [personality.judgment]
+    : Object.keys(DISPATCH_RETREAT_JUDGMENT_OFFSET);
+  const rates = [];
+  braveryValues.forEach(function (bravery) {
+    judgmentValues.forEach(function (judgment) {
+      rates.push(getDispatchRetreatRateFor(bravery, judgment));
+    });
+  });
+  return {
+    min: Math.min.apply(null, rates),
+    max: Math.max.apply(null, rates),
+    braveryKnown: braveryKnown,
+    judgmentKnown: judgmentKnown
+  };
 }
 
 // スタミナの判明段階（0：未判明／1：上限の帯／2：正確な数字）
@@ -591,7 +629,7 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
 
   const staminaBefore = getCurrentExpeditionStamina(adventurer);
   let stamina = staminaBefore;
-  // 撤退ライン（行動志向で決まる）。残りがここまで減ったら撤退する
+  // 撤退ライン（行動志向×判断志向で決まる）。残りがここまで減ったら撤退する
   const retreatStamina = getDispatchRetreatStamina(adventurer);
   // 入口（0％）から進む。調査済み部分は通過コスト15／区画、
   // 未踏部分は60／区画。撤退ラインまで減ったらそこで帰還する
