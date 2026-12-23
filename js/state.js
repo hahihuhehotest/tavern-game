@@ -413,6 +413,9 @@ function normalizeState(saved) {
   // メニュー設定（無い古いセーブでは未設定＝null で、先頭の手持ちが
   // 既定として出る。配列のときは文字列IDだけを重複なしで残す。
   // 空配列は「出さない」の明示的な設定としてそのまま残す。
+  // 飲み物は現行マスターに無いIDを除去する（旧セーブに残った
+  // drink_056 のような不明IDが注文候補に混ざらないように）。
+  // 料理は生成料理のIDがマスターに無いので、ここでは除去しない。
   // 手持ちにないIDや枠数超過は、表示・取得側で外れる）
   const savedMenuSelection = isPlainObject(s.menuSelection)
     ? s.menuSelection
@@ -423,9 +426,21 @@ function normalizeState(saved) {
       return typeof id === "string" && id !== "" && ids.indexOf(id) === index;
     });
   };
+  const drinkMasterIds = new Set(
+    drinks.map(function (drink) {
+      return drink.id;
+    }),
+  );
   result.menuSelection = {
     dishIds: normalizeMenuIds(savedMenuSelection.dishIds),
-    drinkIds: normalizeMenuIds(savedMenuSelection.drinkIds),
+    drinkIds: (function () {
+      const ids = normalizeMenuIds(savedMenuSelection.drinkIds);
+      return ids === null
+        ? null
+        : ids.filter(function (id) {
+            return drinkMasterIds.has(id);
+          });
+    })(),
   };
 
   // 店主への依頼（無い古いセーブでは空にする）

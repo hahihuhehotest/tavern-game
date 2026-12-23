@@ -22,7 +22,11 @@ const GAME_VERSION = "0.32";
 // 6：場所の調査を4エリア（各0〜25）制にした（2026-12-24）。
 //    旧セーブ（5以下）の場所調査度合計は、読み込み時に
 //    Aから順に25ずつ配分してエリア調査度にする
-const STATE_VERSION = 6;
+// 7：派遣後の不在を到達した深さで1〜6ターンにし、スタミナが
+//    受諾ラインまで回復していない間は派遣を断る形にした
+//    （2026-12-24）。旧セーブの不在状態はそのまま引き継ぎ、
+//    メニュー設定に残ったマスターに無い飲み物IDは除去する
+const STATE_VERSION = 7;
 
 // セーブデータの保存先
 const SAVE_STORAGE_KEY = "tavernGame_save_v1";
@@ -1606,9 +1610,38 @@ const DISPATCH_LARGE_SURVEY_GAIN = 25;
 const DISPATCH_DRAGON_SURVEY_GAIN = 5;
 
 // 派遣した冒険者が来店しない期間（ターン）【仮置き】
-// 到達した調査度が深いほど長くなる（50％未満／50％以上／踏破）。
-// 結果報告は翌朝（朝の行動の前）で、不在はそのあとも続く
-const DISPATCH_ABSENCE_TURNS = { shallow: 1, deep: 2, complete: 3 };
+// 到達した深さ（0〜100）で決まる：0〜19％で1ターン、以後20％ごとに
+// +1ターン、踏破（100％）で6ターン。浅い派遣は短く、深い派遣は長い。
+// 名簿は1プレイ約53人いる前提なので、最大でも同時不在は18人程度で
+// 来客は枯渇しない。結果報告は翌朝（朝の行動の前）で、不在はそのあとも
+// 続く。不在が明ければ、スタミナが回復していなくても来店する
+const DISPATCH_ABSENCE_MIN_TURNS = 1;
+const DISPATCH_ABSENCE_MAX_TURNS = 6;
+const DISPATCH_ABSENCE_DEPTH_PER_TURN = 20;
+// スタミナ0で帰還した場合の追加不在（ターン）【仮置き】
+// 最大6ターンの範囲に収める。本格的な行方不明・負傷は未実装で、
+// まずは休養が長引く程度に留める
+const DISPATCH_EXHAUSTED_EXTRA_ABSENCE_TURNS = 1;
+
+// 派遣の受諾ライン（行動志向×判断志向で決まる）【仮置き】
+// 不在が明けて来店しても、スタミナが上限のこの割合まで回復して
+// いない冒険者は、派遣の依頼を断る。
+// 基準は普通×普通＝75％。慎重+15％・熟考+10％（慎重×熟考＝100％、
+// しっかり回復しないと行きたくない）、勇敢-15％・直感-10％
+// （勇敢×直感＝50％、半分あれば行ける）で、結果は50〜100％になる。
+// 会話・料理・ペアイベントは回復中でも通常どおりでき、
+// 料理のスタミナ回復で受諾ラインに届かせることもできる
+const DISPATCH_ACCEPT_STAMINA_BASE_RATE = 0.75;
+const DISPATCH_ACCEPT_BRAVERY_OFFSET = {
+  cautious: 0.15,
+  normal: 0,
+  brave: -0.15
+};
+const DISPATCH_ACCEPT_JUDGMENT_OFFSET = {
+  deliberation: 0.1,
+  normal: 0,
+  intuition: -0.1
+};
 
 // 撤退ライン（行動志向×判断志向で決まる）【仮置き】
 // スタミナの残りが上限のこの割合まで減ったら、そこで撤退して帰還する。
@@ -1645,11 +1678,6 @@ const DISPATCH_STAMINA_RECOVERY_BASE = 10;
 const DISPATCH_STAMINA_RECOVERY_RATE = 30;
 const DISPATCH_STAMINA_RECOVERY_DISH_RATE = 0.1;
 const DISPATCH_STAMINA_RECOVERY_DISH_FAVORITE_RATE = 0.2;
-
-// スタミナ0で帰還した場合の追加不在（ターン）【仮置き】
-// 本格的な行方不明・負傷は未実装で、まずは休養が長引く程度に留める
-const DISPATCH_EXHAUSTED_EXTRA_ABSENCE_TURNS = 2;
-const DISPATCH_ABSENCE_DEEP_SURVEY = 50;
 
 // ランクアップ：獲得した調査度の加算式【仮置き】
 // 今のランクから次のランクへ上がるのに必要な、そのランクで稼いだ

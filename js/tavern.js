@@ -1812,7 +1812,8 @@ function openTavern() {
     dispatchSelections = null;
 
     // 今日来店する冒険者を決める（派遣で不在の人は来ない。
-    // 評判がしきい値に達していないランク帯の人も、まだ来店しない）
+    // 評判がしきい値に達していないランク帯の人も、まだ来店しない。
+    // 不在が明ければ、スタミナ未回復でも来店候補に戻る）
     // 来られる冒険者の中から、1日 VISITORS_PER_DAY 人までを抽選する
     checkRankUnlocks();
     const availableIndexes = [];
@@ -2147,8 +2148,9 @@ function nextAdventurer(index) {
 // 前回と同じ派遣先は初期選択として繰り返せる。
 // 確定した夜は出発までで、結果は翌朝の報告で判明する
 // （判定は dispatch.js の planDispatch が確定して保持する）。
-// スタミナは消費した分が残り、1日ごとに回復するので、
-// 半端な残量で派遣するか、回復を待つかを選べる。
+// スタミナは消費した分が残り、1日ごとに回復する。派遣後は到達した
+// 深さで1〜6ターン不在になり、不在が明けて来店しても受諾ラインまで
+// 回復していない間は断る（料理回復で届かせることもできる）。
 
 // その日の派遣の選択（来店者の添字→"地方:場所番号"、"" は派遣しない）と出発記録
 var dispatchSelections = null;
@@ -2222,6 +2224,7 @@ function renderDispatchPhase() {
     row.className = "brokerage-row";
 
     const heading = document.createElement("p");
+    heading.className = "dispatch-heading";
     heading.textContent =
       adventurer.name +
       "（ランク" +
@@ -2235,7 +2238,71 @@ function renderDispatchPhase() {
 
     if (mood === "bad") {
       const note = document.createElement("p");
+      note.className = "dispatch-note";
       note.textContent = "機嫌が悪く、調査の依頼を受けない。";
+      row.appendChild(note);
+      list.appendChild(row);
+      return;
+    }
+
+    // スタミナが受諾ラインまで回復していない人は派遣先を選べない。
+    // 現在割合はスタミナが正確に判明しているときだけ出し、
+    // 受諾ラインは判明している志向の軸だけを反映した幅で出す
+    // （未判明の志向・スタミナの真の値を漏らさない）
+    if (!canAcceptDispatch(adventurer)) {
+      if (dispatchSelections) dispatchSelections[index] = "";
+      const note = document.createElement("p");
+      note.className = "dispatch-note";
+      const acceptRange = getDispatchAcceptRateRange(adventurer);
+      const braveryLabels = { cautious: "慎重", normal: "普通", brave: "勇敢" };
+      const judgmentLabels = {
+        deliberation: "熟考",
+        normal: "普通",
+        intuition: "直感"
+      };
+      const knownAxisText = [
+        acceptRange.braveryKnown
+          ? braveryLabels[adventurer.personality.bravery]
+          : null,
+        acceptRange.judgmentKnown
+          ? judgmentLabels[adventurer.personality.judgment]
+          : null
+      ]
+        .filter(Boolean)
+        .join("・");
+      const acceptRateText =
+        acceptRange.min === acceptRange.max
+          ? Math.round(acceptRange.min * 100) + "％"
+          : Math.round(acceptRange.min * 100) +
+            "〜" +
+            Math.round(acceptRange.max * 100) +
+            "％";
+      let staminaText = "";
+      if (
+        getExpeditionStaminaKnowledgeStage(adventurer) >=
+        ABILITY_KNOWLEDGE_MAX_STAGE
+      ) {
+        const currentStamina = getCurrentExpeditionStamina(adventurer);
+        const maxStamina = getMaxExpeditionStamina(adventurer);
+        staminaText =
+          "スタミナは現在" +
+          currentStamina +
+          "／" +
+          maxStamina +
+          "（" +
+          Math.floor((currentStamina / maxStamina) * 100) +
+          "％）。";
+      }
+      note.textContent =
+        "まだ回復していないので、調査の依頼を受けない。" +
+        staminaText +
+        (knownAxisText ? knownAxisText + "なので、" : "") +
+        "スタミナが上限の" +
+        acceptRateText +
+        "まで回復すれば受けられる" +
+        (acceptRange.min === acceptRange.max
+          ? "。"
+          : "（未判明の志向による）。");
       row.appendChild(note);
       list.appendChild(row);
       return;

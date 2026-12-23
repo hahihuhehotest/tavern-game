@@ -10,13 +10,17 @@
 // 流れ：
 //   営業後（全員の対応終了後）に派遣フェイズが開く。
 //   来店者ごとに派遣先（解放済み地域の発見済み場所）を選ぶか
-//   「派遣しない」を選ぶ。不機嫌な冒険者は受けない（それ以外は必ず受ける）。
+//   「派遣しない」を選ぶ。不機嫌な冒険者と、スタミナが受諾ラインまで
+//   回復していない冒険者は受けない。
 //   確定した夜は出発までで、結果は出さない。判定（進行・イベント抽選）は
 //   派遣時に内部で確定して state.pendingDispatchReports に保持し、
 //   翌朝、朝の行動の前に「派遣の報告」ステップで表示・反映する
 //   （礼金・評判・調査度・獲得物・ランクアップはその時点で加算。
 //     リロードしても結果は変わらない）。
-//   派遣した冒険者は1〜3ターン来店しない（到達した深さ連動【仮置き】）。
+//   派遣した冒険者は到達した深さで1〜6ターン来店しない【仮置き】。
+//   不在が明ければスタミナ未回復でも来店するが、受諾ライン
+//   （志向2軸で決まる50〜100％【仮置き】）まで回復していない間は
+//   派遣の依頼を断る。料理のスタミナ回復で届かせることもできる。
 //
 // 調査の進み方（2026-12-24、4エリア制に変更）：
 //   場所は4つのエリア（A〜D）に分かれ、各エリアに調査度0〜25がある。
@@ -30,7 +34,7 @@
 //   完全調査にはならない。撤退ラインは行動志向×判断志向で
 //   決まり（普通×普通30％、勇敢・直感は各-10％、慎重・熟考は各+10％で
 //   10〜50％【仮置き】）、残りがそこまで減ったら撤退して帰還する。
-//   スタミナ0で帰還すると休養が長引く。
+//   スタミナ0で帰還すると休養が長引く（不在+1、最大6ターン）。
 //   エリアの境目にはチェックポイント（固定イベント）があり、
 //   境界に到達した派遣で判定し、失敗するとそこで帰還する。
 //   突破したら次回以降は素通り。
@@ -61,7 +65,8 @@
 //   state.adventurerProgress[id]：rank（ランクアップ後のランク）、
 //     totalSurvey（累計獲得調査度）、surveySinceRankUp（今のランクで
 //     稼いだ調査度）、totalDispatches（派遣回数）、awayUntilDay
-//     （この日までは派遣の都合で来店しない）
+//     （この日までは派遣の都合で来店しない）、currentStamina
+//     （スタミナの現在値。null は満タン）
 
 // ===== ランク・実績 =====
 
@@ -313,6 +318,72 @@ function getDispatchRetreatRateRange(adventurer) {
   };
 }
 
+// 受諾ラインの割合（行動志向×判断志向で決まる）【仮置き】
+// 基準は普通×普通＝75％。慎重+15％・熟考+10％、勇敢-15％・直感-10％で、
+// 勇敢×直感＝50％から慎重×熟考＝100％までの範囲になる。
+// スタミナが上限のこの割合まで回復していない冒険者は派遣を断る
+// （来店・会話・料理は通常どおり。料理回復で届かせることもできる）。
+// 志向が不明なデータは、その軸を普通扱いにする
+function getDispatchAcceptRateFor(bravery, judgment) {
+  const braveryOffset = DISPATCH_ACCEPT_BRAVERY_OFFSET[bravery];
+  const judgmentOffset = DISPATCH_ACCEPT_JUDGMENT_OFFSET[judgment];
+  const rate =
+    DISPATCH_ACCEPT_STAMINA_BASE_RATE +
+    (typeof braveryOffset === "number" ? braveryOffset : 0) +
+    (typeof judgmentOffset === "number" ? judgmentOffset : 0);
+  // 浮動小数点の誤差を落として、50〜100％の範囲に収める
+  return Math.min(1, Math.max(0.5, Math.round(rate * 100) / 100));
+}
+
+function getDispatchAcceptRate(adventurer) {
+  const personality =
+    adventurer && adventurer.personality ? adventurer.personality : {};
+  return getDispatchAcceptRateFor(personality.bravery, personality.judgment);
+}
+
+// 受諾ラインのスタミナ値（現在値がここ以上なら派遣を受ける）
+function getDispatchAcceptStamina(adventurer) {
+  return Math.ceil(
+    getMaxExpeditionStamina(adventurer) *
+      getDispatchAcceptRate(adventurer),
+  );
+}
+
+// 今この冒険者が派遣を受けられるか（スタミナが受諾ライン以上か）
+function canAcceptDispatch(adventurer) {
+  return (
+    getCurrentExpeditionStamina(adventurer) >=
+    getDispatchAcceptStamina(adventurer)
+  );
+}
+
+// 判明している志向だけからあり得る受諾ラインの範囲
+// （撤退ラインの範囲と同じ考え方で、未判明の軸は幅で出す）
+function getDispatchAcceptRateRange(adventurer) {
+  const personality =
+    adventurer && adventurer.personality ? adventurer.personality : {};
+  const braveryKnown = isPersonalityAxisKnown(adventurer, "bravery");
+  const judgmentKnown = isPersonalityAxisKnown(adventurer, "judgment");
+  const braveryValues = braveryKnown
+    ? [personality.bravery]
+    : Object.keys(DISPATCH_ACCEPT_BRAVERY_OFFSET);
+  const judgmentValues = judgmentKnown
+    ? [personality.judgment]
+    : Object.keys(DISPATCH_ACCEPT_JUDGMENT_OFFSET);
+  const rates = [];
+  braveryValues.forEach(function (bravery) {
+    judgmentValues.forEach(function (judgment) {
+      rates.push(getDispatchAcceptRateFor(bravery, judgment));
+    });
+  });
+  return {
+    min: Math.min.apply(null, rates),
+    max: Math.max.apply(null, rates),
+    braveryKnown: braveryKnown,
+    judgmentKnown: judgmentKnown
+  };
+}
+
 // スタミナの判明段階（0：未判明／1：上限の帯／2：正確な数字）
 function getExpeditionStaminaKnowledgeStage(adventurer) {
   const entry = knowledge[adventurer.id];
@@ -441,6 +512,18 @@ function isAdventurerAway(adventurerId) {
     typeof progress.awayUntilDay === "number" &&
     progress.awayUntilDay >= day
   );
+}
+
+// 派遣後の不在期間（ターン）。到達した深さ（0〜100）で決まる【仮置き】
+// 0〜19％で1ターン、以後20％ごとに+1、踏破（100％）で6ターン。
+// スタミナ0帰還は+1ターンするが、最大6ターンの範囲に収める
+function getDispatchAbsenceTurns(reachedDepth, exhausted) {
+  const depth = Math.min(100, Math.max(0, reachedDepth || 0));
+  let turns =
+    DISPATCH_ABSENCE_MIN_TURNS +
+    Math.floor(depth / DISPATCH_ABSENCE_DEPTH_PER_TURN);
+  if (exhausted) turns += DISPATCH_EXHAUSTED_EXTRA_ABSENCE_TURNS;
+  return Math.min(DISPATCH_ABSENCE_MAX_TURNS, turns);
 }
 
 // ===== 派遣先とチェックポイント =====
@@ -655,12 +738,14 @@ function rollCheckpoint(adventurer, checkpoint) {
 // 翌朝の報告（applyPendingDispatchReports）で反映する。
 // スタミナの消費と不在の設定だけは派遣時に確定する
 // （翌朝の回復・来店判定に使うため）。
+// 不機嫌な冒険者と、スタミナが受諾ラインまで回復していない
+// 冒険者は受けない（不在が明ければ来店自体はする）。
 // adventurerIndex は来店者としての添字（機嫌判定用。省略時は機嫌を問わない）
 // 戻り値：報告待ち結果オブジェクト。受けなかった場合は { accepted: false, reason }
 function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
   const placeName = getRegionPlaceName(area, placeIndex);
 
-  // 不機嫌な冒険者は受けない（それ以外は必ず受ける）
+  // 不機嫌な冒険者は受けない
   if (
     typeof adventurerIndex === "number" &&
     getTodaysMood(adventurerIndex) === "bad"
@@ -675,6 +760,24 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
       reason: "不機嫌で受けなかった",
       lines: [
         adventurer.name + "は機嫌が悪く、調査の依頼を受けなかった。",
+      ],
+    };
+  }
+
+  // スタミナが受諾ラインまで回復していない冒険者は受けない
+  // （来店・会話・料理はできる。料理回復で届けば受けられる）
+  if (!canAcceptDispatch(adventurer)) {
+    return {
+      accepted: false,
+      adventurerId: adventurer.id,
+      adventurerName: adventurer.name,
+      area: area,
+      placeIndex: placeIndex,
+      placeName: placeName,
+      reason: "まだ回復していない",
+      lines: [
+        adventurer.name +
+          "はまだ回復していないので、調査の依頼を受けなかった。",
       ],
     };
   }
@@ -890,8 +993,8 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
       ? FRIENDSHIP_GAIN_DISPATCH_BONUS
       : 0);
 
-  // スタミナ0で帰還したら、休養が長引く【仮置き】
-  // （本格的な行方不明・負傷は未実装）
+  // スタミナ0で帰還したら、休養が長引く【仮置き。不在+1、最大6ターン】
+  // （本格的な行方不明・負傷は未実装で、まずは休養が長引く程度に留める）
   const exhausted = stamina <= 0;
   const extraAbsenceTurns = exhausted
     ? DISPATCH_EXHAUSTED_EXTRA_ABSENCE_TURNS
@@ -904,14 +1007,9 @@ function planDispatch(adventurer, area, placeIndex, adventurerIndex) {
     );
   }
 
-  // 不在（到達した深さ連動＋スタミナ0の追加分）。
+  // 不在（到達した深さで1〜6ターン＋スタミナ0の追加分、最大6）。
   // 来店判定に使うので派遣時に確定する
-  const absenceTurns =
-    (completed
-      ? DISPATCH_ABSENCE_TURNS.complete
-      : reachedSurvey >= DISPATCH_ABSENCE_DEEP_SURVEY
-        ? DISPATCH_ABSENCE_TURNS.deep
-        : DISPATCH_ABSENCE_TURNS.shallow) + extraAbsenceTurns;
+  const absenceTurns = getDispatchAbsenceTurns(reachedSurvey, exhausted);
   const advProgress = getAdventurerProgress(adventurer.id);
   advProgress.awayUntilDay = day + absenceTurns;
 
