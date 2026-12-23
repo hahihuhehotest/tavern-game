@@ -92,6 +92,19 @@
       </p>
     </section>
 
+    <!-- 派遣の報告（翌朝、朝の行動の前に出す。報告が無い朝は出ない。
+         dispatch.js の showDispatchReportStep が描く） -->
+    <section id="dispatchReportSection" hidden>
+      <h2>派遣の報告</h2>
+      <p class="action-note">
+        昨夜派遣した冒険者から、調査の報告が届いた。
+      </p>
+      <div id="dispatchReportList"></div>
+      <button id="finishDispatchReportButton" type="button">
+        朝の行動へ進む
+      </button>
+    </section>
+
     <section id="morningSection" hidden>
       <h2>朝の行動</h2>
       <p>今日の行動を1つ選んでください。</p>
@@ -340,7 +353,7 @@
       <div id="dispatchStep" hidden>
         <h2>調査派遣</h2>
         <p class="action-note">
-          今日来ている冒険者に、場所を指定して調査を頼めます。開拓本部から礼金が出るので、店が払うことはありません。不機嫌な冒険者は受けません。
+          今日来ている冒険者に、場所を指定して調査を頼めます。開拓本部から礼金が出るので、店が払うことはありません。不機嫌な冒険者は受けません。結果は明日の朝、朝の行動の前に報告されます。スタミナは派遣で減り、1日ごとに回復します。
         </p>
         <div id="dispatchList"></div>
         <button id="confirmDispatchButton" type="button">
