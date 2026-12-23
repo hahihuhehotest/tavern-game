@@ -307,7 +307,7 @@
 
     <section id="tavernSection" hidden>
       <!-- ステップ1：営業中（冒険者への対応）。
-           全員の対応を終えると、派遣フェイズ→冒険者同士のイベント画面
+           全員の対応を終えると、冒険者同士のイベント画面→派遣フェイズ
            →リザルト画面へ進む。
            ステップの切り替えは tavern.js の setTavernClosingStep が行う -->
       <div id="tavernBusinessStep">
@@ -336,7 +336,7 @@
         </button>
       </div>
 
-      <!-- ステップ2：派遣フェイズ（全員の対応の後に、来店者へ調査派遣を頼む） -->
+      <!-- ステップ3：派遣フェイズ（冒険者同士のイベントの後に、来店者へ調査派遣を頼む） -->
       <div id="dispatchStep" hidden>
         <h2>調査派遣</h2>
         <p class="action-note">
@@ -347,11 +347,11 @@
           この派遣で確定する
         </button>
         <button id="finishDispatchButton" type="button" hidden>
-          次へ進む
+          営業結果を見る
         </button>
       </div>
 
-      <!-- ステップ3：冒険者同士のイベント（状況→会話→結果） -->
+      <!-- ステップ2：冒険者同士のイベント（状況→会話→結果） -->
       <div id="pairEventStep" hidden>
         <h2>冒険者同士の出来事</h2>
         <p id="pairEventSituation"></p>
