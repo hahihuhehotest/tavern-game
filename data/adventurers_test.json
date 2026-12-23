@@ -10,6 +10,7 @@
       "speed": 6,
       "experience": 4
     },
+    "expeditionStamina": 100,
     "personality": {
       "bravery": "brave",
       "judgment": "intuition"
@@ -47,6 +48,7 @@
       "speed": 6,
       "experience": 3
     },
+    "expeditionStamina": 85,
     "personality": {
       "bravery": "cautious",
       "judgment": "deliberation"
@@ -84,6 +86,7 @@
       "speed": 3,
       "experience": 5
     },
+    "expeditionStamina": 95,
     "personality": {
       "bravery": "normal",
       "judgment": "normal"
