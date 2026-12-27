@@ -135,6 +135,19 @@ function createPrefTable(adventurer, category) {
     maxColumns = Math.max(maxColumns, info.values[key].length);
   });
 
+  // 列幅を明示する（見出し列20％＋値の列で残りを等分）。
+  // 度数のように値が5つある行でも、表の右枠からはみ出さないようにする
+  const colgroup = document.createElement("colgroup");
+  const labelCol = document.createElement("col");
+  labelCol.style.width = "20%";
+  colgroup.appendChild(labelCol);
+  for (let i = 0; i < maxColumns; i++) {
+    const col = document.createElement("col");
+    col.style.width = 80 / maxColumns + "%";
+    colgroup.appendChild(col);
+  }
+  table.appendChild(colgroup);
+
   keys.forEach(function(key) {
     const row = document.createElement("tr");
 
