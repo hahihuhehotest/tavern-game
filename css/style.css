@@ -562,6 +562,84 @@ section {
   scroll-margin-top: 132px;
 }
 
+/* ---------- 営業中（冒険者対応）の圧縮 ----------
+   メニュー要約とカードを詰めて、会話ボタンが画面内に収まるようにする。
+   情報は消さず、詳細は折りたたみ（メニューの詳細／冒険者の情報）に残す */
+#tavernBusinessStep h2 {
+  margin-bottom: 6px;
+}
+#tavernBusinessStep h3 {
+  margin: 10px 0 4px;
+}
+#tavernResult:empty {
+  display: none;
+}
+#tavernBusinessStep #activeMenu {
+  padding: 8px 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#activeMenuDetails summary {
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--heading);
+  cursor: pointer;
+}
+#talkCount {
+  margin: 4px 0;
+}
+#adventurerList .adventurer {
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+#adventurerList .adventurer .progress {
+  margin: 0;
+  font-size: 14px;
+}
+#adventurerList .adventurer h3 {
+  margin: 2px 0 0;
+}
+.race-inline {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: normal;
+  color: var(--muted);
+}
+#adventurerList .adventurer-info-details summary {
+  margin: 4px 0;
+}
+#adventurerList .dialogue {
+  padding: 8px 10px;
+  line-height: 1.5;
+}
+/* 対応ボタンと「次の冒険者へ」の行は、下部ナビの上に貼り付けて
+   スクロール中でも押せるようにする（ボタンが全部隠れている間は
+   高さ0になるので、帯だけが残ることはない） */
+#adventurerList .action-buttons {
+  position: sticky;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+}
+#adventurerList .action-buttons button {
+  padding: 10px 12px;
+}
+
+/* ---------- 派遣フェイズの確定ボタン ----------
+   一覧が縦に伸びても、下部ナビの上に貼り付いて常に見えるようにする */
+#confirmDispatchButton,
+#finishDispatchButton {
+  position: sticky;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+#confirmDispatchButton[hidden],
+#finishDispatchButton[hidden] {
+  display: none;
+}
+
 /* ---------- 冒険者一覧の表（情報ビュー） ---------- */
 .roster-toggle-bar {
   display: flex;
