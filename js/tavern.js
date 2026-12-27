@@ -1817,18 +1817,14 @@ function openTavern() {
     // 来られる冒険者の中から、1日 VISITORS_PER_DAY 人までを抽選する
     checkRankUnlocks();
     const availableIndexes = [];
+    let awayCount = 0;
     adventurers.forEach(function (adventurer, index) {
       if (!isAdventurerUnlocked(adventurer)) {
         // 未解禁のランク帯。静かに候補から外すだけ（記録には出さない）
       } else if (isAdventurerAway(adventurer.id)) {
-        addLog(
-          day +
-            "日目：" +
-            adventurer.name +
-            "は" +
-            "調査派遣で不在" +
-            "のため、本日は来店しない。",
-        );
+        // 不在者は名前を列挙せず、人数だけ後で1行にまとめる
+        // （53人いると名前の列挙で記録が埋まってしまうため）
+        awayCount++;
       } else {
         availableIndexes.push(index);
       }
@@ -1840,21 +1836,18 @@ function openTavern() {
     // （初期描画の時点では来客が未確定で、ロスター全員の人数になっている）
     updateAllTalkedMessage();
 
-    if (todaysVisitorIndexes.length < availableIndexes.length) {
-      const notDrawn = availableIndexes.filter(function (index) {
-        return !todaysVisitorIndexes.includes(index);
-      });
+    const notDrawnCount =
+      availableIndexes.length - todaysVisitorIndexes.length;
+    if (awayCount > 0 || notDrawnCount > 0) {
       addLog(
         day +
           "日目：本日の来店は" +
           todaysVisitorIndexes.length +
-          "人（抽選）。" +
-          notDrawn
-            .map(function (index) {
-              return adventurers[index].name;
-            })
-            .join("、") +
-          "は本日は来店しなかった。",
+          "人（抽選）。派遣で不在" +
+          awayCount +
+          "人、本日来店しなかった" +
+          notDrawnCount +
+          "人。",
       );
     }
 

@@ -440,8 +440,12 @@ function renderAdventurers() {
     const heading = document.createElement("h3");
     heading.textContent = adventurer.name;
 
-    const race = document.createElement("p");
-    race.textContent = "種族：" + adventurer.race;
+    // 種族は見出しの横に小さく添える（別行にするとカードが縦に伸び、
+    // 会話ボタンが画面下に隠れるため。詳しい情報は下の折りたたみにある）
+    const race = document.createElement("span");
+    race.className = "race-inline";
+    race.textContent = "（" + adventurer.race + "）";
+    heading.appendChild(race);
 
     // 冒険者の情報パネルは大きいので、アコーディオン（details）にして
     // 普段は閉じておく。営業中のカードが1画面に収まるようにするため。
@@ -510,21 +514,23 @@ function renderAdventurers() {
 
     const nextButton = document.createElement("button");
     nextButton.id = "nextButton" + index;
+    nextButton.className = "next-button";
     nextButton.textContent = "次の冒険者へ";
     nextButton.hidden = true;
     nextButton.addEventListener("click", function() {
       nextAdventurer(index);
     });
+    // 「次の冒険者へ」も対応ボタンと同じ行（画面下に貼り付く帯）に入れる。
+    // 会話文の下に置くと、スクロールしないと押せなくなるため
+    actionButtons.appendChild(nextButton);
 
     card.appendChild(progress);
     card.appendChild(heading);
-    card.appendChild(race);
     card.appendChild(infoDetails);
     card.appendChild(reaction);
     card.appendChild(actionNote);
     card.appendChild(actionButtons);
     card.appendChild(dialogue);
-    card.appendChild(nextButton);
     list.appendChild(card);
   });
 
