@@ -493,8 +493,10 @@ label {
   font-weight: bold;
 }
 .pref-table td.pref-empty {
-  border: none;
-  background: transparent;
+  /* 空セルにも枠線と地色を付ける。透明だと値が4つの行の右端が
+     度数（値5つ）の行より手前で終わって見え、度数行だけが
+     右へ突出して見えるため、全行の右端をそろえる */
+  background: rgba(255, 255, 255, 0.02);
 }
 .pref-name {
   display: block;
@@ -626,10 +628,28 @@ section {
 /* ボタンが全部隠れている間は帯を出さない */
 #adventurerList .action-buttons:has(> button:not([hidden])) {
   padding: 8px 6px;
+  /* 下の疑似要素（28px）が自然位置で会話文やカード下端を覆わないよう、
+     そのぶんの余白を流れの中に確保する */
+  margin-bottom: 28px;
   background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
   border-top: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: 8px 8px 0 0;
   box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.55);
+}
+/* ボタン列の下端から下部ナビまでの隙間を背景で覆い、本文の断片が
+   半分見えないようにする。ボタン列は bottom:84px に貼り付き、
+   下部ナビの上端は約61px（＋セーフエリア）なので、隙間は約23px。
+   疑似要素を28px伸ばしてナビの裏まで届かせる（ナビは z-index 30 で
+   上にあるため、ナビ自体を覆うことはない） */
+#adventurerList .action-buttons:has(> button:not([hidden]))::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 28px;
+  background: var(--panel-bottom);
+  pointer-events: none;
 }
 #adventurerList .action-buttons button {
   padding: 10px 12px;
