@@ -471,6 +471,7 @@ label {
 /* 好みの表 */
 .pref-table {
   width: 100%;
+  max-width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
   margin: 6px 0 10px;
@@ -486,7 +487,7 @@ label {
   overflow-wrap: anywhere;
 }
 .pref-table th {
-  width: 22%;
+  /* 列幅は colgroup（ui.js の createPrefTable）で明示する */
   background: #3a2410;
   color: var(--heading);
   font-weight: bold;
@@ -614,23 +615,45 @@ section {
 }
 /* 対応ボタンと「次の冒険者へ」の行は、下部ナビの上に貼り付けて
    スクロール中でも押せるようにする（ボタンが全部隠れている間は
-   高さ0になるので、帯だけが残ることはない） */
+   高さ0になるので、帯だけが残ることはない）。
+   背景と上境界線を付け、スクロール時に背後の本文がボタンの
+   隙間から透けて重なっても読めるようにする */
 #adventurerList .action-buttons {
   position: sticky;
   bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   z-index: 25;
+}
+/* ボタンが全部隠れている間は帯を出さない */
+#adventurerList .action-buttons:has(> button:not([hidden])) {
+  padding: 8px 6px;
+  background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom));
+  border-top: 1px solid var(--panel-border);
+  border-radius: 8px;
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.55);
 }
 #adventurerList .action-buttons button {
   padding: 10px 12px;
 }
 
 /* ---------- 派遣フェイズの確定ボタン ----------
-   一覧が縦に伸びても、下部ナビの上に貼り付いて常に見えるようにする */
+   一覧が縦に伸びても、下部ナビの上に常に見えるようにする。
+   ボタンは #dispatchStep の末尾にあり、sticky では親の範囲を
+   超えて貼り付けられない（大きくスクロールすると一緒に流れる）
+   ため fixed にする。派遣ステップやメイン表示が隠れれば
+   祖先ごと隠れるので、他の画面に残ることはない */
+#dispatchStep {
+  /* fixed の確定ボタンに最後の行が隠れないよう下に余白を持つ */
+  padding-bottom: 64px;
+}
 #confirmDispatchButton,
 #finishDispatchButton {
-  position: sticky;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
   bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   z-index: 25;
+  width: min(680px, calc(100% - 28px));
+  margin: 0;
   box-shadow:
     0 4px 14px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
@@ -638,6 +661,11 @@ section {
 #confirmDispatchButton[hidden],
 #finishDispatchButton[hidden] {
   display: none;
+}
+/* 汎用の button:active の translateY で中央寄せが崩れないようにする */
+#confirmDispatchButton:active:not(:disabled),
+#finishDispatchButton:active:not(:disabled) {
+  transform: translateX(-50%) translateY(1px);
 }
 
 /* ---------- 冒険者一覧の表（情報ビュー） ---------- */
